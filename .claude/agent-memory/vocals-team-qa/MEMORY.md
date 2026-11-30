@@ -44,3 +44,7 @@
 - 재판정할 때 확인할 것은 세 가지다: 개발 수정 커밋이 말한 범위뿐인지(`git show --stat`), main merge 뒤 `apps/mobile`과 인수 테스트가 바뀌었는지(`git diff --stat <지난 판정 head> HEAD -- apps/mobile`), head sha의 CI check 로그 요약 수. 이 셋이 맞고 바뀐 앱 코드가 없으면 앞 판정의 통과 근거를 그대로 쓴다(#56).
 - CI 강제 검증은 필수 검사 목록(rulesets API, 읽기만)을 먼저 확인하고, payload 값(draft 등)으로 판정하는 워크플로는 지연·이벤트 순서 역전·cancel-in-progress 조합까지 본다. 측정 스크립트는 실제 데이터로 step별 분류를 출력해 손으로 대조한다(#61).
 - 워크플로 run 블록을 로컬에서 검증할 때는 awk로 run 블록만 뽑고 PATH 앞에 가짜 gh를 둬서 응답별(성공·403·빈 응답·주입)로 돌린다. 하네스 파일을 python으로 읽으면 QA 훅에 막힌다. 종료 코드는 `rc=$?`로 먼저 받는다(#61).
+- 앱 인수 테스트의 `renderRouter`(expo-router/testing-library)는 렌더 때 `jest.useFakeTimers()`와 `setSystemTime(Date.now())`를 켠다. 렌더 뒤 `setTimeout` 대기는 멈추므로 `act(() => jest.advanceTimersByTime(ms))`로 흘려보내고, "지금"은 렌더 전에 Date를 옮겨 맞춘다. (#63)
+- 이름을 개발이 정하는 파일(더미 SQL)의 인수 테스트는 머리말 문구로 파일을 찾는다. 찾는 호출(`dummyFile()`)은 `errorOf(() => …)` 밖에서 미리 한다. 안에서 부르면 "파일 없음" 오류가 기대한 오류로 잡혀 거짓 통과한다. (#63 D5)
+- 더미 SQL 인수 테스트는 `supabase/tests/scratch/`에 견본 SQL(.txt)과 locator를 바꾼 테스트 사본을 두고 미리 돌려 볼 수 있다. 회차 kind='regular'는 fixed_schedule_id가 필요하다(lesson_sessions_kind_check). (#63)
+- /tmp 검증 복사본에 node_modules를 `ln -s`로 붙이면 QA 훅이 막는다. (#63)
