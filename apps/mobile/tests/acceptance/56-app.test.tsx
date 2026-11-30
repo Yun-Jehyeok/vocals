@@ -2,7 +2,8 @@
 // 근거: 이슈 #56 완료 조건 "자동 확인", docs/tech-stack.md 3.12, docs/screens.md 1장, docs/design.md C-02 아트보드, docs/decisions.md 2026-11-23.
 //
 // 테스트 대역(제품 코드의 mock이 아니다): 앱이 밖과 만나는 라이브러리 경계만 바꾼다.
-//   @supabase/supabase-js createClient → 아래 가짜 클라이언트(auth만. from·rpc는 부르면 실패)
+//   @supabase/supabase-js createClient → 아래 가짜 클라이언트(auth. from은 #63부터 users 조회만 "행 없음"으로 답하고
+//     다른 테이블·rpc는 부르면 실패. #56 계정은 users 행이 없는 로그인 직후 계정이다 — #63 완료 조건 C1)
 //   expo-web-browser openAuthSessionAsync, expo-auth-session makeRedirectUri, expo-secure-store,
 //   @react-native-async-storage/async-storage(공식 jest 대역)
 // 가짜 클라이언트는 앱이 createClient에 넘긴 저장소(options.auth.storage)로 세션을 읽고 쓴다(supabase-js처럼).
@@ -254,11 +255,55 @@ function mockSupabaseModule() {
           startAutoRefresh: async () => void s.auth.startAutoRefresh(),
           stopAutoRefresh: async () => void s.auth.stopAutoRefresh(),
         },
-        from: denied("from"),
+        // #63: 로그인 뒤 users 행을 조회한다(AUTH-02). #56 계정은 users 행이 없다 → "가입 이어서 하기" 유지(C1)
+        from: (table: string) =>
+          table === "users" ? mockNoRowQuery(s, table) : denied("from")(table),
         rpc: denied("rpc"),
       };
     },
   };
+}
+
+/**
+ * users 조회 대역(#63): 어떤 조건으로 불러도 행이 없다(RLS로 본 users 행 없음과 같다).
+ * supabase-js 쿼리 빌더처럼 메서드를 이어 부를 수 있고 await하면 결과를 준다. 쓰기(insert 등)는 실패한다.
+ */
+function mockNoRowQuery(s: Doubles, table: string): unknown {
+  s.from(table);
+  let mode: "many" | "maybeSingle" | "single" = "many";
+  const result = () =>
+    mode === "single"
+      ? {
+          data: null,
+          error: {
+            code: "PGRST116",
+            message: "JSON object requested, multiple (or no) rows returned",
+          },
+          count: null,
+          status: 406,
+          statusText: "Not Acceptable",
+        }
+      : { data: mode === "many" ? [] : null, error: null, count: 0, status: 200, statusText: "OK" };
+  const builder: unknown = new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (prop === "then") {
+          return (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
+            Promise.resolve(result()).then(resolve, reject);
+        }
+        if (prop === "maybeSingle") return () => ((mode = "maybeSingle"), builder);
+        if (prop === "single") return () => ((mode = "single"), builder);
+        if (typeof prop === "string" && ["insert", "update", "upsert", "delete"].includes(prop)) {
+          return () => {
+            throw new Error(`QA 대역: #56 계정은 ${table}에 쓰지 않는다(${prop})`);
+          };
+        }
+        return () => builder;
+      },
+    },
+  );
+  return builder;
 }
 
 function mockWebBrowserModule() {
