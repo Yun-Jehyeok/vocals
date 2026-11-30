@@ -48,3 +48,7 @@
 - 이름을 개발이 정하는 파일(더미 SQL)의 인수 테스트는 머리말 문구로 파일을 찾는다. 찾는 호출(`dummyFile()`)은 `errorOf(() => …)` 밖에서 미리 한다. 안에서 부르면 "파일 없음" 오류가 기대한 오류로 잡혀 거짓 통과한다. (#63 D5)
 - 더미 SQL 인수 테스트는 `supabase/tests/scratch/`에 견본 SQL(.txt)과 locator를 바꾼 테스트 사본을 두고 미리 돌려 볼 수 있다. 회차 kind='regular'는 fixed_schedule_id가 필요하다(lesson_sessions_kind_check). (#63)
 - /tmp 검증 복사본에 node_modules를 `ln -s`로 붙이면 QA 훅이 막는다. (#63)
+- 앱 인수 테스트에서 `void fireEvent.press`·`void testRouter.push` 뒤에 `act(advanceTimersByTime)`를 부르면 act 범위가 겹쳐 그 파일의 뒤 테스트가 모두 렌더하지 못한다. 핸들러가 동기면 `await press`로 충분하다. (#63)
+- react-native의 Alert·ScrollView는 게터라서 `jest.resetModules`(앱 재시작) 뒤 새 인스턴스가 된다. 스파이는 앱을 켠 뒤에 건다. (#63)
+- 화면 글자 검사는 스택에 가려진 화면(`aria-hidden`)만 뺀다. `accessibilityElementsHidden`으로 감싼 배지는 눈에 보이므로 빼면 안 된다. (#63)
+- 판정 근거의 줄별 통과 수는 `jest --json --outputFile`과 `vitest --reporter=json --outputFile`로 /tmp에 저장해 조건 ID별로 센다. `jest --ci --verbose`는 테스트 이름을 출력하지 않는다. (#63)
