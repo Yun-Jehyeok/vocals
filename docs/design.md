@@ -152,7 +152,7 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 | 숙제 | 제출됨 | 제출 기록 1개 이상 (HW-11) | success |
 | 숙제 마감 | 마감 임박 | 마감 24시간 이내·미제출 (결정 2026-11-22) | warning |
 | 숙제 마감 | 마감 지남 | 마감 지남·미제출. 마감 뒤에도 제출할 수 있다 (결정 2026-11-22) | danger |
-| 출결 | 미체크 | lesson_participants.attendance = none (지난 회차) | warning |
+| 출결 | 미체크 | session_attendees.attendance = none (지난 회차) | warning |
 | 출결 | 출석 | attendance = present | success |
 | 출결 | 결석 | attendance = absent | danger |
 | 출결 | 보강 | attendance = makeup | primary |
