@@ -40,3 +40,10 @@
 - Expo SDK 58은 URL·URLSearchParams 표준 구현을 전역에 넣는다. `react-native-url-polyfill`은 필요 없다(#56).
 - PR이 main과 충돌하면(`mergeable_state: dirty`) GitHub가 pull_request CI를 돌리지 않고 pull_request_target(Harness guard)만 돈다. push 뒤 CI가 안 보이면 mergeable_state부터 본다(#56).
 - CI는 로컬보다 느려 jest 기본 5초 한도를 넘는 렌더 테스트가 있다. 앱 렌더 테스트는 파일 안에 `jest.setTimeout(30_000)`을 둔다(#56).
+- worktree에서 일해도 훅 로그의 브랜치는 세션 cwd(메인 체크아웃)의 브랜치다(명령 안의 cd /tmp/wt-… 무관). 로그가 다른 브랜치 이름 파일에 섞일 수 있다(#61).
+- 트레일러 글자가 든 테스트·문서는 Bash heredoc(python)이 아니라 Edit·Write로 고친다. 테스트에서는 글자를 쪼개지 말고 상수 하나에 담아 Edit로 쓴다(#61).
+- 임시 vocals 모양 저장소(plugin.json 마커+docs/)는 개발 역할로 rm -rf가 막힌다. 실험 저장소에는 docs/를 만들지 않거나 마커 없이 만든다(#61).
+- vocals 모양 저장소(plugin.json 마커가 있는 git 저장소)는 docs/가 없어도 개발 역할의 rm -rf가 막힌다. 실험은 마커 없이 하거나 지우기를 팀장에게 맡긴다(#61).
+- 커밋 메시지·grep 패턴의 글자도 훅 검사 대상이다. 보호 경로 글자와 pnpm을 한 명령에 두지 않고, 트레일러 단어는 grep 대신 Read로 찾는다(#61).
+- GitHub 워크플로의 판정에 PR 상태(draft·라벨)를 쓸 때는 payload가 아니라 실행 시점에 API로 읽는다. 늦게 큐에 들어간 실행이 concurrency로 새 실행을 취소하면 오래된 payload가 최신 결과가 된다(#61 QA 반려).
+- 보고의 before 수치는 --days만 쓰면 실행 날짜에 따라 기간이 밀린다. 비교용은 --now로 기준 시각을 고정해 낸다(#61).

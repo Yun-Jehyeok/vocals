@@ -1,0 +1,2 @@
+{"ts":"2026-11-28T08:07:38.167Z","session":"673715e8","event":"block","rule":"commit.acceptance-text","role":"developer","tool":"Bash","target":null}
+{"ts":"2026-11-28T08:12:17.266Z","session":"673715e8","event":"block","rule":"developer.opaque-write","role":"developer","tool":"Bash","target":"apps/mobile/tests/acceptance/"}
