@@ -261,6 +261,8 @@ interface WorldOptions {
     | "waitingRemainingOne";
   /** 목록에 나올 트레이너를 비운다(비노출·정지만 남김) */
   noListedTrainers?: boolean;
+  /** 이 트레이너들의 후기를 비운다 */
+  noReviewsFor?: string[];
 }
 
 function buildWorld(o: WorldOptions = {}): Tables {
@@ -355,7 +357,9 @@ function buildWorld(o: WorldOptions = {}): Tables {
     ...Array.from({ length: 9 }, (_, i) =>
       review(T.S, id(500 + (i % 12)), `정지 후기 ${i}`, kst("2026-11-01T10:00:00")),
     ),
-  ].filter((r) => profiles.some((p) => p.user_id === r.trainer_id));
+  ]
+    .filter((r) => profiles.some((p) => p.user_id === r.trainer_id))
+    .filter((r) => !(o.noReviewsFor ?? []).includes(r.trainer_id as string));
   const newestA = reviews.find((r) => r.body === "시점마다 코멘트를 달아 주셔서 바로 알겠어요.");
   const replies: Row[] = newestA
     ? [
@@ -937,6 +941,7 @@ async function startApp() {
   jest.resetModules();
   for (const [name, mod] of sharedLibs) jest.doMock(name, () => mod);
   await routerTesting.renderRouter("./app", { initialUrl: "/" });
+  alertSpies.push(jest.spyOn(sharedRN.Alert, "alert").mockImplementation(() => undefined));
   current = { lib: routerTesting, rn: sharedRN, screen: routerTesting.screen };
   return current;
 }
@@ -968,10 +973,22 @@ async function press(app: App, node: unknown) {
 function rootOf(app: App): Node {
   return app.screen.root as unknown as Node;
 }
+/**
+ * 눈에 보이는 요소만 본다: 스택 아래로 가려진 화면(aria-hidden)과 display none은 뺀다.
+ * 상세 화면을 탭 위 스택으로 열면 아래 탭 화면은 트리에 남지만 보이지 않는다.
+ */
+function hidden(app: App, n: Node): boolean {
+  const p = n.props;
+  // 스택에 가려진 화면(react-native-screens의 aria-hidden). 배지처럼 눈에는 보이고 스크린 리더에서만
+  // 숨긴 요소(accessibilityElementsHidden 등)는 보이는 글자로 센다.
+  if (p["aria-hidden"] === true) return true;
+  const style = (app.rn.StyleSheet.flatten(p.style as never) ?? {}) as Record<string, unknown>;
+  return style.display === "none";
+}
 function allNodes(app: App): Node[] {
   const out: Node[] = [];
   const walk = (n: Node | string) => {
-    if (typeof n === "string") return;
+    if (typeof n === "string" || hidden(app, n)) return;
     out.push(n);
     n.children.forEach(walk);
   };
@@ -982,7 +999,7 @@ function allText(app: App): string {
   const parts: string[] = [];
   const walk = (n: Node | string) => {
     if (typeof n === "string") parts.push(n);
-    else n.children.forEach(walk);
+    else if (!hidden(app, n)) n.children.forEach(walk);
   };
   walk(rootOf(app));
   return parts.join("\n");
@@ -1057,11 +1074,15 @@ function tabSelected(app: App, label: string): boolean {
 }
 
 // "준비 중" 안내
-let alertSpy: jest.SpyInstance;
+// react-native의 Alert·ScrollView 등은 게터가 모듈 레지스트리에서 읽는다. jest.resetModules()(앱 재시작) 뒤에는
+// 새 인스턴스라서 스파이는 앱을 켠 뒤에 건다(startApp 안).
+let alertSpies: jest.SpyInstance[] = [];
 function preparingCount(app: App): number {
-  const fromAlert = alertSpy.mock.calls.filter((c) =>
-    c.slice(0, 2).some((v: unknown) => typeof v === "string" && v.includes("준비 중")),
-  ).length;
+  const fromAlert = alertSpies
+    .flatMap((spy) => spy.mock.calls)
+    .filter((c) =>
+      c.slice(0, 2).some((v: unknown) => typeof v === "string" && v.includes("준비 중")),
+    ).length;
   const fromScreen = app.screen.queryAllByText(/준비 중이에요/).length;
   return fromAlert + fromScreen;
 }
@@ -1208,7 +1229,7 @@ beforeEach(() => {
   installClock();
   process.env.EXPO_PUBLIC_SUPABASE_URL = TEST_SUPABASE_URL;
   process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = TEST_PUBLISHABLE_KEY;
-  alertSpy = jest.spyOn(sharedRN.Alert, "alert").mockImplementation(() => undefined);
+  alertSpies = [];
 });
 
 afterEach(async () => {
@@ -1451,7 +1472,7 @@ describe("#63 S-20 트레이너 찾기 — MKT-01, MKT-02, MKT-03, MKT-04, MKT-0
     const app = await loginToHome();
     const gate = deferred();
     d().hold = { match: (t) => !isLanding(t), gate };
-    void app.lib.fireEvent.press(tab(app, "찾기") as never);
+    await press(app, tab(app, "찾기"));
     let seen = false;
     for (let i = 0; i < 4; i++) {
       await sleep(app, 50);
@@ -1466,7 +1487,7 @@ describe("#63 S-20 트레이너 찾기 — MKT-01, MKT-02, MKT-03, MKT-04, MKT-0
     const app = await loginToHome();
     const gate = deferred();
     d().hold = { match: (t) => !isLanding(t), gate };
-    void app.lib.fireEvent.press(tab(app, "찾기") as never);
+    await press(app, tab(app, "찾기"));
     await sleep(app, 500);
     expect(loadingShown(app)).toBe(true);
     await app.lib.act(async () => gate.resolve());
@@ -1517,6 +1538,15 @@ describe("#63 S-01 트레이너 프로필 — TRN-01, TRN-03, TRN-05, TRN-06, TR
     expect(text).toMatch(/후기 3개/);
     expect(text).toContain(CAREER_A);
     expect(text).toContain(PLACE_A);
+  });
+
+  it("C10 디자인 답(2026-11-30): S-01에는 하단 탭바가 없고, 뒤로 가기로 찾기 탭(S-20)에 돌아간다", async () => {
+    const app = await openProfileA();
+    expect(app.screen.queryAllByRole("tab")).toHaveLength(0);
+    await app.lib.act(async () => app.lib.testRouter.back());
+    await flush(app);
+    expect(await app.screen.findByText(S20.count(5))).toBeOnTheScreen();
+    expect(tabSelected(app, "찾기")).toBe(true);
   });
 
   it("C10 TRN-07 영상 자리는 프로필 영상 수만큼(2개), 재생·썸네일 없음", async () => {
@@ -1577,6 +1607,7 @@ describe("#63 S-01 트레이너 프로필 — TRN-01, TRN-03, TRN-05, TRN-06, TR
   });
 
   it("C11 [상품 고르기]는 레슨 상품 섹션으로 스크롤만 한다('준비 중' 안내 없음, 화면 그대로)", async () => {
+    const app = await openProfileA();
     const proto = (name: string) =>
       (sharedRN as unknown as Record<string, { prototype?: Record<string, unknown> }>)[name]
         ?.prototype;
@@ -1591,7 +1622,6 @@ describe("#63 S-01 트레이너 프로필 — TRN-01, TRN-03, TRN-05, TRN-06, TR
         if (p && typeof p[m] === "function") spies.push(jest.spyOn(p as never, m as never));
       }
     }
-    const app = await openProfileA();
     const before = preparingCount(app);
     await press(app, app.screen.getByText(S01.choose));
     expect(preparingCount(app)).toBe(before);
@@ -1600,14 +1630,16 @@ describe("#63 S-01 트레이너 프로필 — TRN-01, TRN-03, TRN-05, TRN-06, TR
     expect(d().writes).toEqual([]);
   });
 
-  it("C12 빈 프로필: 영상·상품·후기 섹션의 빈 모양", async () => {
-    const app = await loginToHome();
+  it("C12 빈 프로필: 소개·영상·상품·후기가 없는 프로필의 각 섹션 빈 모양", async () => {
+    // 강다온: 소개·경력·장소·영상·상품 없음. 이 테스트에서만 후기도 비운다(#63 판정 전 QA 수정: 처음 쓴 테스트는 후기 2개인 채로 빈 후기를 기대했다)
+    const app = await loginToHome({ noReviewsFor: [T.E] });
     await goToFind(app);
     await press(app, app.screen.getByText("강다온"));
     expect(await app.screen.findByText(S01.noVideo)).toBeOnTheScreen();
     expect(app.screen.getByText(S01.noProduct)).toBeOnTheScreen();
     expect(app.screen.getByText(S01.noReview)).toBeOnTheScreen();
-    // 강다온은 후기 2개가 있다(빈 후기 모양은 아래 서하람)
+    expect(allText(app)).toMatch(/후기 0개/);
+    expect(videoCards(app)).toHaveLength(0);
   });
 
   it("C12 후기 0개 프로필은 '아직 후기가 없어요.'", async () => {
@@ -1638,7 +1670,7 @@ describe("#63 S-01 트레이너 프로필 — TRN-01, TRN-03, TRN-05, TRN-06, TR
     const app = await loginToHome();
     const gate = deferred();
     d().hold = { match: (t) => !isLanding(t), gate };
-    void openRoute(app, routeFor(/trainer/i, T.A));
+    await openRoute(app, routeFor(/trainer/i, T.A));
     await sleep(app, 500);
     expect(loadingShown(app)).toBe(true);
     await app.lib.act(async () => gate.resolve());
@@ -1711,11 +1743,9 @@ describe("#63 S-04 홈 — SCH-09, HW-11, PAY-07, NOTI-02", () => {
     await press(app, app.screen.getAllByText(HW_TITLE.LATER)[0]);
     expect(await app.screen.findByText(new RegExp(HW_BODY.LATER))).toBeOnTheScreen();
     expect(app.screen.getByText(S14.submit)).toBeOnTheScreen();
-    // 홈으로 돌아가 '전체 보기'
-    await press(app, tab(app, "홈"));
-    if (!app.screen.queryByText(S04.todo)) {
-      await app.lib.act(async () => app.lib.testRouter.back());
-    }
+    // S-14에는 탭바가 없다(디자인 답 2026-11-30). 뒤로 가기로 홈에 돌아가 '전체 보기'
+    await app.lib.act(async () => app.lib.testRouter.back());
+    await flush(app);
     await app.screen.findByText(S04.todo);
     await press(app, app.screen.getByText("전체 보기"));
     expect(await app.screen.findByText(S13.done)).toBeOnTheScreen();
@@ -1914,7 +1944,7 @@ describe("#63 S-13 숙제 목록 — HW-11", () => {
     const gate = deferred();
     d().failing = null;
     d().hold = { match: (t) => !isLanding(t), gate };
-    void app.lib.fireEvent.press(app.screen.getByRole("button", { name: RETRY }) as never);
+    await press(app, app.screen.getByRole("button", { name: RETRY }));
     await sleep(app, 500);
     expect(loadingShown(app)).toBe(true);
     await app.lib.act(async () => gate.resolve());
@@ -1947,6 +1977,13 @@ describe("#63 S-14 숙제 상세 — HW-02, HW-07, HW-12", () => {
     expect(text).not.toContain("고음에서 목이 조여요"); // 질문 내용 대신 '질문 있음' 표시
     expect(app.screen.getByText(S14.submit)).toBeOnTheScreen();
     expect(text).not.toContain("마감 지남"); // 제출됨에는 마감 배지가 없다
+  });
+
+  it("C20 디자인 답(2026-11-30): S-14에는 하단 탭바가 없고 아래 탭 화면의 글자도 보이지 않는다", async () => {
+    const app = await openHomework(HW.DONE);
+    await app.screen.findByText(HW_TITLE.DONE);
+    expect(app.screen.queryAllByRole("tab")).toHaveLength(0);
+    expect(app.screen.queryByText(S04.upcoming)).toBeNull();
   });
 
   it("C20 HW-07 [제출하기]·제출 기록 줄·예시 영상은 '준비 중' 안내만, 데이터를 쓰지 않는다", async () => {
@@ -1995,7 +2032,7 @@ describe("#63 S-14 숙제 상세 — HW-02, HW-07, HW-12", () => {
     const app = await loginToHome();
     const gate = deferred();
     d().hold = { match: (t) => !isLanding(t), gate };
-    void openRoute(app, routeFor(/homework/i, HW.DONE));
+    await openRoute(app, routeFor(/homework/i, HW.DONE));
     await sleep(app, 500);
     expect(loadingShown(app)).toBe(true);
     await app.lib.act(async () => gate.resolve());
