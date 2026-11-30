@@ -9,15 +9,18 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AccountProvider, useAccount } from "../src/account/AccountProvider";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
+import { NoticeHost } from "../src/components/NoticeHost";
 import { colors, fontFamilies } from "../src/theme";
 
-// 글꼴과 세션 확인이 끝날 때까지 스플래시를 유지한다(결정 2)
+// 글꼴과 세션 확인, 로그인 뒤 갈 화면 확인(#63)이 끝날 때까지 스플래시를 유지한다(결정 2)
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function HideSplashWhenReady() {
   const { state } = useAuth();
-  const ready = state.status !== "loading";
+  const { account } = useAccount();
+  const ready = state.status !== "loading" && account.status !== "loading";
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);
@@ -36,11 +39,17 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <HideSplashWhenReady />
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}
-        />
+        <AccountProvider>
+          <HideSplashWhenReady />
+          <StatusBar style="dark" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
+          <NoticeHost />
+        </AccountProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );
