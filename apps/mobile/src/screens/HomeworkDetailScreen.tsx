@@ -4,6 +4,7 @@
 // 내가 대상이 아닌 숙제는 RLS로 0행이라 권한 없음(lock) 상태다(HW-12).
 import { formatSeoulDate, formatSeoulTime12, formatSeoulTime24 } from "@vocals/shared";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useStudent } from "../account/AccountProvider";
 import { useAuth } from "../auth/AuthProvider";
@@ -184,8 +185,9 @@ function Detail({ homework }: { homework: HomeworkDetailData }) {
 }
 
 function BottomBar({ onSubmit, disabled = false }: { onSubmit: () => void; disabled?: boolean }) {
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.bottomBar}>
+    <View style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.space3 }]}>
       <Button label="제출하기" disabled={disabled} onPress={onSubmit} />
     </View>
   );

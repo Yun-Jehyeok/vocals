@@ -4,6 +4,7 @@
 // [상품 고르기]는 레슨 상품 섹션으로 스크롤만 한다(design 5장). 정지·없는 트레이너는 '볼 수 없음'(ADM-02).
 import { formatSeoulDot, perSessionPrice } from "@vocals/shared";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import type { ScrollViewInstance } from "react-native";
@@ -72,6 +73,7 @@ export function TrainerProfileScreen({ trainerId }: { trainerId: string }) {
 }
 
 function Profile({ profile }: { profile: TrainerProfileData }) {
+  const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
   const productsY = useRef(0);
   const hasPrivate = profile.products.some((p) => p.lesson_type === "private");
@@ -189,7 +191,7 @@ function Profile({ profile }: { profile: TrainerProfileData }) {
         </Section>
       </ScrollView>
 
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.space3 }]}>
         <View style={styles.fill}>
           <Button label="문의하기" variant="secondary" onPress={() => showPreparing("문의하기")} />
         </View>

@@ -1,8 +1,9 @@
-// 학생 화면 틀: 지금 화면 하나(Slot) + 하단 탭(screens 1장, design 3장 TabBar).
-// 홈·찾기·레슨 탭은 같은 주소(/home) 안에서 바로 바꾼다(탭을 누르면 그 자리에서 열린다).
-// 탭 안에서 연 화면(S-01, S-14)도 탭바를 그대로 두고, 탭을 누르면 그 화면을 닫고 탭으로 돌아간다.
+// 학생 화면 틀(screens 1장, design 3장 TabBar, 디자인 답 2026-11-30).
+// 하단 탭바는 탭의 첫 화면(S-04·S-05·S-20·S-13)에만 있다. 홈·찾기·레슨 탭은 /home 안에서 바로 바꾼다.
+// 상세(S-01, S-14)는 탭 위 스택으로 열고 뒤로 가기로 돌아간다(탭 선택은 그대로 남는다).
 // 채팅·내 정보 탭은 이번 범위 밖이라 누르면 "준비 중" 안내만(이슈 #63).
-import { Slot, usePathname, useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
+import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { TabBar } from "../components/TabBar";
@@ -20,55 +21,68 @@ const PREPARING_TABS: Record<string, string> = { chat: "채팅", me: "내 정보
 
 interface StudentTabsValue {
   tab: StudentTabKey;
-  goToTab: (key: StudentTabKey) => void;
+  /** 탭 화면 안에서 탭 바꾸기 */
+  selectTab: (key: StudentTabKey) => void;
 }
 
 const StudentTabsContext = createContext<StudentTabsValue | null>(null);
 
-export function useStudentTab(): StudentTabKey {
-  return useContext(StudentTabsContext)?.tab ?? "home";
-}
-
-/** 탭으로 가기: 탭 안에서 연 화면이면 닫고 탭 화면으로 돌아간다 */
-export function useGoToTab(): (key: StudentTabKey) => void {
+function useStudentTabs(): StudentTabsValue {
   const value = useContext(StudentTabsContext);
   if (!value) throw new Error("StudentShell 안에서 써야 합니다");
-  return value.goToTab;
+  return value;
 }
 
-export function StudentShell() {
-  const pathname = usePathname();
+export function useStudentTab(): StudentTabKey {
+  return useStudentTabs().tab;
+}
+
+/** 탭으로 가기: 상세 화면에서 부르면 스택을 닫고 탭 화면으로 돌아간다 */
+export function useGoToTab(): (key: StudentTabKey) => void {
+  const { selectTab } = useStudentTabs();
   const router = useRouter();
-  const [tab, setTab] = useState<StudentTabKey>("home");
-
-  const goToTab = useCallback(
+  return useCallback(
     (key: StudentTabKey) => {
-      markUserRequest();
-      setTab(key);
-      if (pathname !== STUDENT_HOME_PATH) router.dismissTo(STUDENT_HOME_PATH);
+      selectTab(key);
+      if (router.canDismiss()) router.dismissTo(STUDENT_HOME_PATH);
     },
-    [pathname, router],
+    [selectTab, router],
   );
-  const value = useMemo(() => ({ tab, goToTab }), [tab, goToTab]);
+}
 
+/** 학생 화면 스택. 탭 선택은 스택 위에 두어 상세를 열고 닫아도 남는다 */
+export function StudentShell() {
+  const [tab, setTab] = useState<StudentTabKey>("home");
+  const selectTab = useCallback((key: StudentTabKey) => {
+    markUserRequest();
+    setTab(key);
+  }, []);
+  const value = useMemo(() => ({ tab, selectTab }), [tab, selectTab]);
+  return (
+    <StudentTabsContext.Provider value={value}>
+      <Stack
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}
+      />
+    </StudentTabsContext.Provider>
+  );
+}
+
+/** 탭 화면(/home): 지금 탭의 첫 화면 + 하단 탭바 */
+export function StudentTabsScreen({ children }: { children: ReactNode }) {
+  const { tab, selectTab } = useStudentTabs();
   const onSelect = (key: string) => {
     const preparing = PREPARING_TABS[key];
     if (preparing) {
       showPreparing(preparing);
       return;
     }
-    if ((STUDENT_TABS as readonly string[]).includes(key)) goToTab(key as StudentTabKey);
+    if ((STUDENT_TABS as readonly string[]).includes(key)) selectTab(key as StudentTabKey);
   };
-
   return (
-    <StudentTabsContext.Provider value={value}>
-      <View style={styles.root}>
-        <View style={styles.content}>
-          <Slot />
-        </View>
-        <TabBar tabs={ROLE_TABS.student} selectedKey={tab} onSelect={onSelect} />
-      </View>
-    </StudentTabsContext.Provider>
+    <View style={styles.root}>
+      <View style={styles.content}>{children}</View>
+      <TabBar tabs={ROLE_TABS.student} selectedKey={tab} onSelect={onSelect} />
+    </View>
   );
 }
 
