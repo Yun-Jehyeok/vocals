@@ -425,14 +425,25 @@ describe("harness-report: CI 실패 — 예상된 실패와 실제 실패 (이�
     expect(classifyStep("check", "Lint", { pr: null, afterAcceptance: true })).toBe("real");
   });
 
-  it("qaReproAfterRejection: head가 test: 커밋이고 그 전에 [QA 반려]가 있어야 참 (#61 QA 반려 F3)", () => {
+  it("qaReproAfterRejection: head가 test: 커밋이고 그 전 또는 다음 구현 커밋 전에 [QA 반려]가 있어야 참 (#61 QA 반려 F3)", () => {
     const commits = [
       { sha: "f", message: "fix: #48 고침", date: "2026-11-22T01:00:00Z" },
       { sha: "t", message: "test: #48 반려 재현", date: "2026-11-22T03:00:00Z" },
+      { sha: "c", message: "chore: #48 메모리", date: "2026-11-22T03:30:00Z" },
+      { sha: "g", message: "fix: #48 다시 고침", date: "2026-11-22T05:00:00Z" },
     ];
-    expect(qaReproAfterRejection(commits, "t", ["2026-11-22T02:00:00Z"])).toBe(true);
-    expect(qaReproAfterRejection(commits, "t", ["2026-11-22T04:00:00Z"])).toBe(false); // 반려가 뒤
+    expect(qaReproAfterRejection(commits, "t", ["2026-11-22T02:00:00Z"])).toBe(true); // 커밋 전
+    // 커밋 뒤 다음 구현 커밋(g) 전 — 재현 커밋을 올린 직후 반려(PR #50, 27초 뒤)
+    expect(qaReproAfterRejection(commits, "t", ["2026-11-22T03:00:27Z"])).toBe(true);
+    expect(qaReproAfterRejection(commits, "t", ["2026-11-22T04:30:00Z"])).toBe(true); // chore 뒤여도 g 전
+    expect(qaReproAfterRejection(commits, "t", ["2026-11-22T05:00:00Z"])).toBe(false); // g 뒤의 반려
     expect(qaReproAfterRejection(commits, "t", [])).toBe(false);
+    // 다음 구현 커밋이 없으면 뒤의 반려도 인정
+    expect(qaReproAfterRejection(commits.slice(0, 2), "t", ["2026-11-23T00:00:00Z"])).toBe(true);
+    // 다음 구현 커밋의 시각을 모르면 창을 열지 않는다
+    const unknown = [...commits.slice(0, 2), { sha: "h", message: "feat: x" }];
+    expect(qaReproAfterRejection(unknown, "t", ["2026-11-22T04:00:00Z"])).toBe(false);
+    expect(qaReproAfterRejection(unknown, "t", ["2026-11-22T02:00:00Z"])).toBe(true);
     expect(qaReproAfterRejection(commits, "f", ["2026-11-22T00:00:00Z"])).toBe(false); // head가 fix:
     expect(
       qaReproAfterRejection([{ sha: "s", message: "test(shared): 재현" }], "s", [

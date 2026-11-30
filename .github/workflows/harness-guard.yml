@@ -4,6 +4,8 @@ name: Harness guard
 #   - PR 코드 checkout(작업 트리), pnpm install 등 PR의 코드·lockfile·스크립트 실행
 #   - run: 안의 ${{ }} 보간(값은 env:로 넘기고 "$VAR"로 인용한다)
 #   - permissions 확대(contents: read 밖), 시크릿·GITHUB_TOKEN 사용, setup-node cache
+#     예외(#61): "Read PR state (실행 시점)" 단계에서만 `pull-requests: read` 권한의 토큰(github.token)을 그 단계 env로 받아
+#     `gh api`로 PR을 GET 한 번 읽는다(draft·라벨). 쓰기 권한·다른 단계의 토큰·시크릿은 여전히 쓰지 않는다.
 #   - 액션을 태그로 쓰기(커밋 SHA로 고정하고 주석에 버전을 적는다)
 # 이 규칙은 scripts/harness-guard-workflow.test.ts가 검사한다.
 

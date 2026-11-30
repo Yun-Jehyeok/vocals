@@ -463,19 +463,28 @@ const TEST_COMMIT = /^test(\([^)]*\))?!?:/;
 
 /**
  * head 커밋이 "QA 반려 뒤의 QA 재현 테스트 커밋"인가(#61 QA 반려 F3, QA 추천 A).
- * head가 `test:` 커밋이고(트레일러 없음도 포함) 그 PR에 그 커밋보다 먼저 쓴 `[QA 반려]`가 있으면 참.
- * 재현 테스트는 버그를 보이려고 일부러 실패하므로 그때의 Test 실패는 예상된 것이다.
+ * head가 `test:` 커밋이고(트레일러 없음도 포함) 그 PR에 `[QA 반려]`가 그 커밋보다 먼저 있거나, 그 커밋 뒤
+ * 다음 구현 커밋(feat·fix·refactor) 전까지 있으면 참(QA가 재현 커밋을 올린 직후 반려를 쓰는 순서, QA 답 2026-11-30).
+ * 다음 구현 커밋이 없으면 그 뒤의 반려는 모두 인정한다. 재현 테스트는 일부러 실패하므로 그때의 Test 실패는 예상된 것이다.
  */
 export function qaReproAfterRejection(
   commits: CommitInfo[],
   headSha: string,
   rejectedAt: string[],
 ): boolean {
-  const head = commits.find((c) => c.sha === headSha) ?? commits.at(-1);
+  let index = commits.findIndex((c) => c.sha === headSha);
+  if (index < 0) index = commits.length - 1;
+  const head = commits[index];
   if (!head || !TEST_COMMIT.test(head.message)) return false;
   const at = Date.parse(head.date ?? "");
   if (Number.isNaN(at)) return false;
-  return rejectedAt.some((ts) => Date.parse(ts) < at);
+  const next = commits.slice(index + 1).find((c) => IMPLEMENTATION.test(c.message));
+  // 다음 구현 커밋의 시각을 모르면 창을 열지 않는다(커밋 전 반려만)
+  const until = next ? Date.parse(next.date ?? "") : Number.POSITIVE_INFINITY;
+  return rejectedAt.some((ts) => {
+    const t = Date.parse(ts);
+    return t < at || (!Number.isNaN(until) && t >= at && t < until);
+  });
 }
 
 export const ACCEPTANCE_TRAILER = /^Acceptance:\s*qa\s*$/im;

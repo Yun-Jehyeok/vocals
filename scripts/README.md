@@ -23,7 +23,7 @@
   - 라벨 단계(`Harness change label`, harness-guard job): PR이 지금 `harness` 라벨을 가졌거나 열려 있으면 예상된 실패(라벨 전 push). 라벨 없이 닫히거나 merge된 PR, PR을 모르는 실행은 실제 실패.
   - draft 판정 보류(#61)가 main의 `harness-guard.yml`에 들어간 뒤(`git log origin/main --first-parent`로 merge 시각을 찾는다)의 실행은, draft의 라벨 누락이 실패가 아니라 경고라 목록에 없다. 그 뒤의 라벨 단계 실패는 ready 상태에서 라벨이 없던 것이라 실제 실패로 센다.
   - `check › Test`: PR 커밋 목록에서 실행의 head부터 거슬러 `Acceptance: qa` 커밋을 구현 커밋(feat·fix·refactor)보다 먼저 만나면 예상된 실패(인수 테스트 커밋 뒤 구현 전). chore·docs·test·merge 커밋은 건너뛴다.
-  - `check › Test`(QA 재현, #61): head가 `test:` 커밋이고 그 PR에 그 커밋보다 먼저 쓴 `[QA 반려]`가 있으면 예상된 실패(QA 재현 테스트는 일부러 실패한다).
+  - `check › Test`(QA 재현, #61): head가 `test:` 커밋이고 그 PR에 `[QA 반려]`가 그 커밋보다 먼저 있거나 그 커밋 뒤 다음 구현 커밋(feat·fix·refactor) 전까지 있으면 예상된 실패(QA 재현 테스트는 일부러 실패한다).
 - 이슈별(#61): 범위(기본: 기간 안에 만들어졌거나 닫혔거나 연결 PR이 merge된 이슈)마다 연결 PR, 리드타임(이슈 생성 → 마지막 연결 PR merge), QA 반려, PM 질문, merge 뒤 결함(`escaped` 라벨 이슈 본문의 `원래 이슈: #번호`. 원래 번호가 PR이면 그 PR의 이슈). 연결은 PR 제목의 `#번호`, 본문의 `이슈: #번호`·`Closes #번호`만 본다(본문의 근거·관련 번호는 연결이 아님).
 - 지난 보고 대비(#61): 같은 길이의 바로 앞 기간을 같은 스크립트로 다시 계산해 지표를 나란히 쓴다. 승인 대기·PM 질문·escaped는 #61부터 기록돼 그 전 기간의 0은 "측정 안 됨"이다(보고에 첫 기록일을 적는다).
 - 반복된 실수: 같은 규칙·같은 실제 실패 step이 2회 이상이면 린트·훅·테스트 승격 제안.
