@@ -52,3 +52,5 @@
 - react-native의 Alert·ScrollView는 게터라서 `jest.resetModules`(앱 재시작) 뒤 새 인스턴스가 된다. 스파이는 앱을 켠 뒤에 건다. (#63)
 - 화면 글자 검사는 스택에 가려진 화면(`aria-hidden`)만 뺀다. `accessibilityElementsHidden`으로 감싼 배지는 눈에 보이므로 빼면 안 된다. (#63)
 - 판정 근거의 줄별 통과 수는 `jest --json --outputFile`과 `vitest --reporter=json --outputFile`로 /tmp에 저장해 조건 ID별로 센다. `jest --ci --verbose`는 테스트 이름을 출력하지 않는다. (#63)
+- `expo-router/testing-library`는 expo-linking을 전역 대역으로 바꾼다(createURL → "yourscheme://…", `build/testing-library/mocks.js`). 딥링크·돌아올 주소를 검증하려면 앱을 새로 읽을 때 `jest.doMock("expo-linking", () => jest.requireActual("expo-linking"))`로 되돌린다. #56은 이 대역과 `makeRedirectUri` 대역 때문에 #67을 놓쳤다. (#67)
+- jest-expo 프리셋은 네이티브 모듈 `ExpoGo`를 늘 넣어 둔다(`isRunningInExpoGo()`가 true). Expo Go가 아닌 장면은 expo-modules-core를 감싸 `requireNativeModule("ExpoGo")`를 실패하게 만든다. (#67)
