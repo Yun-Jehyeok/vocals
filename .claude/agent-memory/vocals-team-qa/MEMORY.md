@@ -44,3 +44,5 @@
 - 재판정할 때 확인할 것은 세 가지다: 개발 수정 커밋이 말한 범위뿐인지(`git show --stat`), main merge 뒤 `apps/mobile`과 인수 테스트가 바뀌었는지(`git diff --stat <지난 판정 head> HEAD -- apps/mobile`), head sha의 CI check 로그 요약 수. 이 셋이 맞고 바뀐 앱 코드가 없으면 앞 판정의 통과 근거를 그대로 쓴다(#56).
 - CI 강제 검증은 필수 검사 목록(rulesets API, 읽기만)을 먼저 확인하고, payload 값(draft 등)으로 판정하는 워크플로는 지연·이벤트 순서 역전·cancel-in-progress 조합까지 본다. 측정 스크립트는 실제 데이터로 step별 분류를 출력해 손으로 대조한다(#61).
 - 워크플로 run 블록을 로컬에서 검증할 때는 awk로 run 블록만 뽑고 PATH 앞에 가짜 gh를 둬서 응답별(성공·403·빈 응답·주입)로 돌린다. 하네스 파일을 python으로 읽으면 QA 훅에 막힌다. 종료 코드는 `rc=$?`로 먼저 받는다(#61).
+- `expo-router/testing-library`는 expo-linking을 전역 대역으로 바꾼다(createURL → "yourscheme://…", `build/testing-library/mocks.js`). 딥링크·돌아올 주소를 검증하려면 앱을 새로 읽을 때 `jest.doMock("expo-linking", () => jest.requireActual("expo-linking"))`로 되돌린다. #56은 이 대역과 `makeRedirectUri` 대역 때문에 #67을 놓쳤다. (#67)
+- jest-expo 프리셋은 네이티브 모듈 `ExpoGo`를 늘 넣어 둔다(`isRunningInExpoGo()`가 true). Expo Go가 아닌 장면은 expo-modules-core를 감싸 `requireNativeModule("ExpoGo")`를 실패하게 만든다. (#67)
