@@ -103,31 +103,23 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     ]);
   });
 
-  it("이슈 범위: 앱 코드가 DB 테이블을 읽거나 쓰지 않는다(.from( · .rpc( · .schema( 호출 없음)", () => {
-    const BUILTINS = new Set([
-      "Array",
-      "Buffer",
-      "Uint8Array",
-      "Uint16Array",
-      "Uint32Array",
-      "Int8Array",
-      "Int16Array",
-      "Int32Array",
-      "Float32Array",
-      "Float64Array",
-      "Object",
-      "String",
-      "Set",
-      "Map",
-    ]);
+  // #63부터 앱이 DB를 읽는다(AUTH-02 로그인 뒤 분기, 학생 첫 흐름 화면). 쓰기·rpc·schema는 아직 범위 밖이다
+  // (#63 "만들지 않는 것": 다른 화면으로 가는 버튼은 '준비 중' 안내만, 데이터를 쓰지 않는다).
+  it("이슈 범위(#56→#63): 앱 코드가 DB에 쓰지 않는다(.insert( · .update( · .upsert( · .delete( · .rpc( · .schema( 호출 없음)", () => {
     const hits: string[] = [];
     for (const file of appSourceFiles()) {
       const text = stripComments(read(file));
-      for (const m of text.matchAll(/([A-Za-z_$][\w$]*|\))\s*\??\.\s*from\s*\(/g)) {
-        if (!BUILTINS.has(m[1] as string)) hits.push(`${rel(file)}: ${m[0]}`);
+      for (const m of text.matchAll(/\??\.\s*(insert|update|upsert|delete|rpc|schema)\s*\(/g)) {
+        // 내장 객체(Map·Set의 delete 등)는 빼고 본다: 같은 문장에 .from(이 있거나 supabase.로 부를 때만 센다
+        const before = text.slice(Math.max(0, (m.index ?? 0) - 200), m.index ?? 0);
+        if (
+          /\.from\s*\([^)]*\)[^;]*$/.test(before) ||
+          /supabase\s*$/.test(before) ||
+          /^(rpc|schema)$/.test(m[1] as string)
+        ) {
+          hits.push(`${rel(file)}: ${m[0]}`);
+        }
       }
-      for (const m of text.matchAll(/\??\.\s*(rpc|schema)\s*\(/g))
-        hits.push(`${rel(file)}: ${m[0]}`);
     }
     expect(hits).toEqual([]);
   });

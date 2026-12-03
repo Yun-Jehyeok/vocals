@@ -2,3 +2,6 @@
 - 디자인 산출물은 생성 스크립트로 만든다. 원본은 `/tmp/vocals-gen`(tokens.py, gen_ds.py, ds_add.py, gen_screens.py, gen_screens2.py, gen_doc54.py), 올린 사본은 `/home/claude/vocals-work`. publish 도구가 `/tmp` 아래 파일을 받지 않아 사본을 `/home/claude` 아래에 둔다. 세션이 바뀌면 이 파일들이 사라지므로 아티팩트의 현재 파일(list_files·read_file)이 기준이다(#49·#54).
 - PR 브랜치에 이어서 커밋할 때는 worktree를 `origin/<브랜치>`에서 만들기 전에 그 브랜치를 fetch한다(#54).
 - 캔버스 아트보드를 다시 생성할 때 생성 스크립트가 행 제목 노트를 덮어쓰므로, `canvas.json`은 라이브 버전을 읽어 와 새 항목만 더한다(#54).
+- 디자인 캔버스는 artifact 도구에 짧은 id 대신 UUID slug `b60d87bc-d298-4438-8627-050c772712b1`로 보낸다(publish_files가 짧은 id를 거부함). (#63)
+- 아트보드는 publish_files(patch)로 올리고, canvas.json은 다시 읽은 뒤 edit_version(path 지정)으로 고친다. (#63)
+- 메인 체크아웃에 커밋 안 된 메모리 변경이 있으면 `git pull --rebase`가 실패한다. `git pull --rebase --autostash origin <브랜치>`로 쓴다. (#63)

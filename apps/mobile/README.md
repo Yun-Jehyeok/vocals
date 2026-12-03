@@ -71,16 +71,21 @@ pnpm --filter @vocals/mobile start --tunnel
 
 ## 코드 구조
 
-| 위치             | 내용                                                                                      |
-| ---------------- | ----------------------------------------------------------------------------------------- |
-| `app/`           | 화면 주소. `index`(첫 화면 분기), `auth/callback`(로그인 뒤 돌아오는 주소), `tab-preview` |
-| `src/theme`      | 디자인 토큰(`docs/design.md` 2장 이름을 camelCase로)                                      |
-| `src/components` | Button, SocialLoginButton, StateView, TabBar, Icon                                        |
-| `src/auth`       | Supabase 클라이언트, 카카오 로그인, 암호화 세션 저장소, 로그인 상태(AuthProvider)         |
-| `src/screens`    | C-02 로그인, "가입 이어서 하기" 자리 표시, 설정 오류, 탭 미리보기                         |
-| `src/navigation` | 역할별 하단 탭 이름·순서·아이콘(`docs/screens.md` 1장)                                    |
+| 위치             | 내용                                                                                          |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `app/`           | 화면 주소. `index`(첫 화면 분기), `auth/callback`(로그인 뒤 돌아오는 주소), `tab-preview`     |
+| `app/(student)/` | 학생 화면(#63). `home`(홈·찾기·레슨 탭), `trainer/[id]`(S-01), `homework/[id]`(S-14)          |
+| `src/theme`      | 디자인 토큰(`docs/design.md` 2장 이름을 camelCase로)                                          |
+| `src/components` | Button, StateView, TabBar, Icon, AppBar, StatusBadge, Skeleton, BottomSheet, Chips 등         |
+| `src/auth`       | Supabase 클라이언트, 카카오 로그인, 암호화 세션 저장소, 로그인 상태(AuthProvider)             |
+| `src/account`    | 로그인 뒤 갈 화면(AUTH-02): 내 `users` 행·수강 관계 수 → shared `landingScreen`               |
+| `src/data`       | 학생 화면 조회(테이블·컬럼은 `docs/erd.md`). 쓰기는 없다                                      |
+| `src/screens`    | C-02, 가입 이어서 하기, 역할 준비 중, S-04·S-05, S-20, S-01, S-13, S-14, 탭 미리보기          |
+| `src/navigation` | 역할별 하단 탭(`docs/screens.md` 1장), 학생 틀(StudentShell: 탭 위 스택, 탭바는 탭 첫 화면만) |
+| `src/lib`        | 표시 형식, 불러오기 상태(스켈레톤 300ms), "준비 중이에요" 안내                                |
 
-- 첫 화면: 세션 확인 중에는 스플래시 → 로그인 안 됨이면 C-02, 됨이면 "가입 이어서 하기"(결정 2). 탭 미리보기는 개발 모드에서만.
+- 첫 화면: 세션 확인 중에는 스플래시 → 로그인 안 됨이면 C-02 → 로그인됨이면 `users` 행 확인(스플래시 유지) → 행 없음 "가입 이어서 하기", 학생 `/home`(수강 관계 0개면 S-05), 트레이너·운영자·탈퇴 "준비 중" 자리 표시. `users` 조회 실패는 오류 + [다시 시도](#63 결정 1). 탭 미리보기는 개발 모드에서만.
+- 이번 범위 밖 화면(결제·영상 재생·제출·피드백·채팅 등)으로 가는 버튼·줄은 "준비 중이에요" 안내(Alert)만 띄운다(이슈 #63). S-01·S-14는 탭 위 스택으로 열고 탭바가 없다(디자인 답 2026-11-30). 실기기에서 테스트 프로젝트 데이터로 보려면 `supabase/README.md` "테스트 프로젝트 더미 데이터".
 - 세션: 암호화 키(32바이트)는 `expo-secure-store`, AES-256-GCM 암호문은 AsyncStorage(결정 6). 토큰 자동 갱신은 앱이 앞에 있을 때만.
 
 ## 테스트

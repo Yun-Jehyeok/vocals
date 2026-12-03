@@ -1,0 +1,66 @@
+/**
+ * 시각 표시는 기기 시간대와 상관없이 Asia/Seoul로 한다(2026-11-21 결정 #32).
+ * 한국은 일광 절약 시간이 없어 UTC+9로 고정해 계산한다(Intl 시간대 데이터가 없는 기기에서도 같다).
+ */
+
+const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
+
+export interface SeoulParts {
+  year: number;
+  /** 1~12 */
+  month: number;
+  day: number;
+  /** 0 = 일요일 */
+  weekday: number;
+  hour: number;
+  minute: number;
+}
+
+/** ISO 시각 → Asia/Seoul 달력·시각 */
+export function seoulParts(at: string | Date): SeoulParts {
+  const shifted = new Date(new Date(at).getTime() + SEOUL_OFFSET_MS);
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+    weekday: shifted.getUTCDay(),
+    hour: shifted.getUTCHours(),
+    minute: shifted.getUTCMinutes(),
+  };
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** "11월 25일 (수)" */
+export function formatSeoulDate(at: string | Date): string {
+  const p = seoulParts(at);
+  return `${p.month}월 ${p.day}일 (${WEEKDAYS[p.weekday]})`;
+}
+
+/** "23:59" (24시간 표기, 숙제 마감) */
+export function formatSeoulTime24(at: string | Date): string {
+  const p = seoulParts(at);
+  return `${pad2(p.hour)}:${pad2(p.minute)}`;
+}
+
+/** "오후 7:00" (레슨 시작·제출 시각) */
+export function formatSeoulTime12(at: string | Date): string {
+  const p = seoulParts(at);
+  const half = p.hour < 12 ? "오전" : "오후";
+  const hour = p.hour % 12 === 0 ? 12 : p.hour % 12;
+  return `${half} ${hour}:${pad2(p.minute)}`;
+}
+
+/** "2026.11.18" (후기 작성일) */
+export function formatSeoulDot(at: string | Date): string {
+  const p = seoulParts(at);
+  return `${p.year}.${pad2(p.month)}.${pad2(p.day)}`;
+}
+
+/** 같은 Asia/Seoul 날짜인지 */
+export function isSameSeoulDay(a: string | Date, b: string | Date): boolean {
+  const x = seoulParts(a);
+  const y = seoulParts(b);
+  return x.year === y.year && x.month === y.month && x.day === y.day;
+}

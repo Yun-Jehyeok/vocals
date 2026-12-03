@@ -2,6 +2,7 @@
 
 - `migrations/` — DB 스키마 (`docs/erd.md` 기준). 실제 Supabase에 그대로 적용할 수 있는 SQL이다.
 - `seed.sql` — 로컬 개발·테스트용 더미 데이터. 원격(테스트·운영) DB에는 넣지 않는다.
+- `test-project/` — 테스트 프로젝트(`vocals-test`) 전용 더미 데이터와 지우는 SQL(이슈 #63). PM이 직접 적용한다(아래 "테스트 프로젝트 더미 데이터"). 로컬 `pnpm db:reset`·CI는 쓰지 않는다.
 - `config.toml` — Supabase CLI 설정. 테스트 프로젝트에 마이그레이션을 올릴 때만 쓴다(아래 "테스트 프로젝트에 올리기").
 - `tests/` — 권한(RLS)·스키마 테스트와 로컬 DB용 Supabase shim
 - `tests/acceptance/` — 이슈별 인수 테스트. QA만 쓴다(아래 "인수 테스트")
@@ -68,7 +69,7 @@ psql -v ON_ERROR_STOP=1 -d vocals_local -f supabase/tests/supabase-shim.sql \
 
 마이그레이션을 Supabase 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`)에 올리는 방법. PM이 자기 컴퓨터에서 Supabase CLI로 한다(PM 결정 2026-11-23, 이슈 #59). 에이전트와 CI는 원격 DB에 올리지 않는다.
 
-- 올리는 것은 `migrations/`뿐이다. `seed.sql`(더미 데이터)은 올리지 않는다. 원격 seed는 다음 이슈에서 따로 정한다.
+- 올리는 것은 `migrations/`뿐이다. `seed.sql`(더미 데이터)은 올리지 않는다. 테스트 프로젝트에 쓰는 더미는 따로 있다(아래 "테스트 프로젝트 더미 데이터", PM이 적용).
 - 운영 프로젝트는 아직 없다. 생기면 이 절차를 다시 정한다.
 
 ### 준비물
@@ -126,6 +127,75 @@ supabase migration list --remote                       # Local과 Remote 칸이 
 - `supabase config push`: `config.toml`의 최소 설정으로 원격의 Auth 등 설정을 덮어쓴다.
 - 팀장과 정하지 않은 `supabase migration repair`, `db pull`, `db push --include-all`: 원격의 마이그레이션 이력이나 로컬 파일을 바꾼다.
 - 대시보드(테이블 편집기·SQL 편집기)에서 스키마를 직접 바꾸기. 스키마는 `migrations/`의 새 파일로만 바꾼다.
+
+## 테스트 프로젝트 더미 데이터
+
+실기기(Expo Go)에서 첫 흐름 화면(트레이너 찾기 → 프로필, 학생 홈, 숙제 목록·상세)을 테스트 프로젝트에 붙여 보기 위한 더미 데이터다(팀장 결정 2026-11-30, 이슈 #63). PM이 직접 적용한다. 에이전트와 CI는 원격 DB에 적용하지 않는다.
+
+- 넣는 파일: `supabase/test-project/dummy-data.sql`
+- 지우는 파일: `supabase/test-project/dummy-data-cleanup.sql`
+- "원격에 seed는 넣지 않는다"(2026-11-23)는 `seed.sql`에 대해 그대로다. **원격에 넣는 더미는 이 파일 하나뿐이다.** `seed.sql`은 넣지 않는다.
+
+### 넣는 것
+
+- 가짜 트레이너 8명: 목록 트레이너 6명(지역 4곳, 가장 싼 1회당 가격이 가격대 구간마다 있고 경계값 30,000·50,000·70,000 포함, 후기 수 0~5개), `listed = false` 1명, `pending` 1명. 1:1·그룹, 정기권·일회권, 나누어떨어지지 않는 정기권, 판매 중지 상품
+- 가짜 후기 학생 6명과 후기 16개(가린 후기 1개, 답글 1개). 후기마다 그 학생의 수강권·출석 회차가 있다
+- PM의 카카오 계정을 학생으로 연결: `users` 행(닉네임 "노래하는 고래"), 가짜 트레이너 2명(한소리·윤가람)과 수강 관계·`active` 수강권(한소리는 1회 남음), 지난 회차 5개·다가오는 회차 2개, 숙제 5개(마감 임박·미제출·마감 지남·미제출·제출됨), 제출 2번과 텍스트·시점 피드백, 읽지 않은 `feedback_added` 알림
+- 회차 시각·숙제 마감·제출 시각은 **적용한 시각 기준**이다. 며칠 지나 마감 임박이 사라지면 다시 적용한다(행이 늘지 않고 시각만 다시 맞춘다).
+- 가짜 사용자는 `auth.users`에 `id`, `email`(`dummy63-user-…@example.test`) 두 컬럼만 넣는다(identity가 없어 로그인할 수 없다). 개인정보 행(`user_private_profiles` 등)은 만들지 않는다. 처음 적용할 때 `auth.users`에서 오류가 나면 오류 메시지 전체를 팀장에게 보낸다.
+- PM의 실명·전화번호·카카오 프로필 값은 읽거나 복사하지 않는다. PM의 auth 사용자 id는 파일에 적혀 있지 않다. 파일이 `auth.identities`에서 카카오로 로그인한 사용자를 찾아, **정확히 1명일 때만** 그 사람으로 넣는다. 0명·2명 이상이면 아무것도 넣지 않고 "지금 n명" 오류로 멈춘다.
+- 파일 전체가 한 번에 실행되어 중간에 실패하면 아무것도 남지 않는다. 결제(`payments`)·수수료율·회차 금액은 넣지 않는다(결제·정산 금액 계산이 아니다).
+- 더미 행의 id는 모두 `00000000-0000-4063-a`로 시작한다.
+
+### 적용 전에 확인할 것
+
+1. 대상이 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`)인지 확인한다. 대시보드 주소(`/project/lzymeasuarakudsbsvpt/…`)나 연결 문자열의 ref를 본다. 운영 프로젝트(생기면)에는 절대 적용하지 않는다.
+2. 마이그레이션이 모두 올라가 있어야 한다(위 "테스트 프로젝트에 올리기"). `supabase migration list --remote`에서 Local과 Remote 칸이 모두 채워졌는지 본다. 빠진 것이 있으면 먼저 `db push`한다.
+3. PM이 앱(Expo Go)에서 카카오로 한 번 로그인해 둔다("가입 이어서 하기" 화면까지). 그래야 `auth.identities`에 카카오 사용자가 생긴다.
+
+### 넣기 — SQL 편집기
+
+1. 대시보드 → 테스트 프로젝트 → SQL 편집기(SQL Editor) → New query
+2. `supabase/test-project/dummy-data.sql` 내용을 **전부** 붙여 넣고 Run. "Success. No rows returned"면 끝이다.
+3. 앱을 다시 켜면(또는 로그아웃 뒤 다시 로그인) 학생 홈(S-04)이 보인다.
+
+### 넣기 — CLI(psql)
+
+연결 문자열은 대시보드 → Connect → Session pooler의 URI다. 비밀번호 부분은 빼고 쓰고, psql이 물을 때 터미널에만 입력한다(명령·파일·채팅에 적지 않는다). 레포 루트에서 실행한다.
+
+```sh
+psql "postgresql://postgres.lzymeasuarakudsbsvpt@<Session pooler 호스트>:5432/postgres" \
+  -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/dummy-data.sql
+```
+
+### 카카오 사용자가 2명 이상일 때
+
+"카카오 로그인 사용자가 정확히 1명이어야 한다(지금 2명)" 오류가 나면, 더미를 붙일 사람의 auth 사용자 id를 대시보드 → Authentication → Users에서 찾아 **파일 맨 앞에** 아래 한 줄을 붙여 함께 실행한다(id는 파일에 저장하지 않는다).
+
+```sql
+set local vocals.dummy_pm_user_id = '<더미를 붙일 사람의 auth 사용자 id>';
+```
+
+- SQL 편집기: 새 쿼리 첫 줄에 이 줄을 쓰고, 그 아래에 파일 내용을 붙여 넣어 한 번에 Run.
+- psql: `( echo "set local vocals.dummy_pm_user_id = '<id>';"; cat supabase/test-project/dummy-data.sql ) | psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction`
+- `set local`은 같은 실행 안에서만 쓰이고 끝나면 사라진다. 따로 실행하면 쓰이지 않는다.
+
+### 지우기
+
+더미 행과 PM의 `users` 행만 지운다. PM의 auth 사용자·카카오 로그인은 남는다. 지우면 PM 계정은 로그인 뒤 "가입 이어서 하기"로 돌아간다. 지역 행은 남긴다.
+
+```sh
+# SQL 편집기: supabase/test-project/dummy-data-cleanup.sql 내용을 전부 붙여 넣고 Run
+# psql:
+psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/dummy-data-cleanup.sql
+```
+
+### 하지 말 것
+
+- 운영 프로젝트(생기면)나 테스트 프로젝트가 아닌 곳에 적용하기
+- `seed.sql`을 원격에 넣기(`db push --include-seed`, `supabase seed`, SQL 편집기에 붙여넣기)
+- 더미 파일을 마이그레이션(`migrations/`)으로 옮기거나 `db push`로 올리기
+- 실패했을 때 파일을 고쳐 다시 실행하기. 오류 메시지 전체를 팀장에게 보낸다(비밀번호·사용자 id는 빼고).
 
 ## 권한 테스트
 
@@ -213,6 +283,7 @@ describeRlsMatrix({
 로컬에는 Supabase가 제공하는 것이 없어서 `tests/supabase-shim.sql`로 흉내 낸다. 마이그레이션에는 넣지 않는다.
 
 - `auth.users`는 `id`, `email`, `created_at`만 있다. 실제 테이블은 컬럼이 더 많고 Supabase Auth가 행을 만든다.
+- `auth.identities`는 `id`, `user_id`, `provider`, `provider_id`, `identity_data`, `created_at`만 있다(실제와 같은 이름, 이슈 #63). 실제에는 `last_sign_in_at`, `updated_at`, `email`(생성 컬럼)이 더 있다.
 - `auth.uid()`, `auth.role()`, `auth.jwt()`는 `request.jwt.claims` 설정값만 읽는다. 실제로는 PostgREST가 JWT 서명을 검증한 뒤 넣는다.
 - 역할은 `anon`, `authenticated`, `service_role`(RLS 무시)만 있다. `authenticator`, `supabase_admin` 등은 없다.
 - 기본 권한은 Supabase의 옛 방식대로 public 스키마의 새 테이블·시퀀스·함수에 세 역할 모두 권한을 준다. Supabase는 2026-10-30부터 모든 프로젝트에서 새 테이블·시퀀스에 이 기본 권한을 주지 않는다([changelog #45329](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically)). `tests/role-grants.test.ts`가 두 방식에서 마이그레이션 적용 결과 권한이 같은지 확인한다.

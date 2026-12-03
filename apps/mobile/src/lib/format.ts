@@ -1,0 +1,86 @@
+// 화면 표시 형식. 시각은 packages/shared의 Asia/Seoul 함수를 쓴다(2026-11-21 결정 #32).
+import { displayWon, formatSeoulDate, formatSeoulTime24, isSameSeoulDay } from "@vocals/shared";
+
+/** 240000 → "240,000" (원 미만은 버림, 2026-11-30 결정 6) */
+export function won(value: number): string {
+  return String(displayWon(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+/** 초 → "1:12" */
+export function duration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return "";
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/** 숙제 마감 "오늘 23:59까지" · "11월 25일 (수) 23:59까지" */
+export function dueLabel(dueAt: string, now: Date): string {
+  const day = isSameSeoulDay(dueAt, now) ? "오늘" : formatSeoulDate(dueAt);
+  return `${day} ${formatSeoulTime24(dueAt)}까지`;
+}
+
+/** "2시간 전" · "어제" · "11월 20일 (금)" */
+export function relativeTime(at: string, now: Date): string {
+  const diff = now.getTime() - new Date(at).getTime();
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 1) return "방금";
+  if (minutes < 60) return `${minutes}분 전`;
+  if (isSameSeoulDay(at, now)) return `${Math.floor(minutes / 60)}시간 전`;
+  const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  if (isSameSeoulDay(at, yesterday)) return "어제";
+  return formatSeoulDate(at);
+}
+
+/** 시·도 이름을 짧게: "서울특별시" → "서울", "경기도" → "경기" (design S-20 "경기 성남시") */
+export function shortSido(sido: string): string {
+  const fixed: Record<string, string> = {
+    서울특별시: "서울",
+    부산광역시: "부산",
+    대구광역시: "대구",
+    인천광역시: "인천",
+    광주광역시: "광주",
+    대전광역시: "대전",
+    울산광역시: "울산",
+    세종특별자치시: "세종",
+    경기도: "경기",
+    강원특별자치도: "강원",
+    강원도: "강원",
+    충청북도: "충북",
+    충청남도: "충남",
+    전북특별자치도: "전북",
+    전라북도: "전북",
+    전라남도: "전남",
+    경상북도: "경북",
+    경상남도: "경남",
+    제주특별자치도: "제주",
+  };
+  return fixed[sido] ?? sido;
+}
+
+/** "경기 성남시" */
+export function regionLabel(region: { sido: string; sigungu: string } | null | undefined): string {
+  return region ? `${shortSido(region.sido)} ${region.sigungu}` : "";
+}
+
+/** 사진 자리 글자: 트레이너 이름은 뒤 두 글자(“한소리” → “소리”), 닉네임은 앞 두 글자 */
+export function initials(name: string, from: "end" | "start"): string {
+  const chars = [...name.trim()];
+  if (chars.length <= 2) return chars.join("");
+  return from === "end" ? chars.slice(-2).join("") : chars.slice(0, 2).join("");
+}
+
+/** 1:1·그룹 */
+export function lessonTypeLabel(lessonType: string): string {
+  return lessonType === "group" ? "그룹" : "1:1";
+}
+
+/** "1:1 정기권 8회" · "1:1 일회권" (수강권 이름) */
+export function ticketName(ticket: {
+  lesson_type: string;
+  ticket_type: string;
+  total_sessions: number;
+}): string {
+  const kind = ticket.ticket_type === "single" ? "일회권" : `정기권 ${ticket.total_sessions}회`;
+  return `${lessonTypeLabel(ticket.lesson_type)} ${kind}`;
+}
