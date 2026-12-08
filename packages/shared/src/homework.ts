@@ -1,3 +1,5 @@
+import type { AttendanceStatus } from "./domain";
+
 /**
  * 숙제 상태·마감 배지 (HW-11, 2026-11-22 결정, design 3장 상태 배지).
  */
@@ -71,4 +73,65 @@ export function homeworkBody(description: string): string {
     .slice(titleIndex + 1)
     .join("\n")
     .trim();
+}
+
+/** 마감 기본값을 찾을 때 보는 트레이너의 회차(lesson_sessions + 그 회차 참여 수강권) */
+export interface SessionForDue {
+  id: string;
+  starts_at: string;
+  status: "scheduled" | "canceled";
+  group_class_id: string | null;
+  /** 그 회차의 session_attendees.ticket_id */
+  ticket_ids: readonly string[];
+}
+
+/**
+ * 숙제 마감 기본값 (HW-02, 팀장 결정 5 2026-12-08): 그 대상의 다음 scheduled 회차 시작 시각.
+ * - 1:1: 숙제 회차 이후, 같은 수강권(ticketId)이 참여하는 다음 scheduled 회차
+ * - 그룹: 숙제 회차 이후, 같은 반(group_class_id)의 다음 scheduled 회차
+ * 숙제 회차와 같은 시각은 "다음"이 아니다. 없으면(마지막 회차·일회권·보강) null — 트레이너가 직접 고른다.
+ */
+export function defaultHomeworkDueAt(input: {
+  session: { id: string; starts_at: string; group_class_id: string | null };
+  ticketId: string | null;
+  sessions: readonly SessionForDue[];
+}): string | null {
+  const { session, ticketId, sessions } = input;
+  const from = new Date(session.starts_at).getTime();
+  let next: SessionForDue | null = null;
+  for (const candidate of sessions) {
+    if (candidate.id === session.id || candidate.status !== "scheduled") continue;
+    const at = new Date(candidate.starts_at).getTime();
+    if (at <= from) continue;
+    const sameTarget =
+      session.group_class_id !== null
+        ? candidate.group_class_id === session.group_class_id
+        : ticketId !== null && candidate.ticket_ids.includes(ticketId);
+    if (!sameTarget) continue;
+    if (next === null || at < new Date(next.starts_at).getTime()) next = candidate;
+  }
+  return next ? next.starts_at : null;
+}
+
+/**
+ * 숙제 대상 기본값 (HW-03, 팀장 결정 6 2026-12-08): 1:1 회차는 그 학생 한 명,
+ * 그룹 회차는 사전 취소(pre_canceled)를 뺀 참여 학생 전원(입력 순서). 트레이너가 바꿀 수 있다.
+ */
+export function defaultHomeworkTargets(input: {
+  session: { group_class_id: string | null };
+  attendees: readonly { student_id: string; attendance: AttendanceStatus }[];
+}): string[] {
+  const { session, attendees } = input;
+  const chosen =
+    session.group_class_id === null
+      ? attendees
+      : attendees.filter((a) => a.attendance !== "pre_canceled");
+  return [...new Set(chosen.map((a) => a.student_id))];
+}
+
+/**
+ * 새 숙제 제출 (HW-11, 2026-11-22 결정, T-06 '새 숙제 제출'): 피드백(feedback_comments)이 하나도 없는 제출.
+ */
+export function isNewSubmission(submission: { feedback_count: number }): boolean {
+  return submission.feedback_count === 0;
 }
