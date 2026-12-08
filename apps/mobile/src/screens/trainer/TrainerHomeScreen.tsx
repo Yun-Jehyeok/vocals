@@ -183,7 +183,9 @@ function HomeContent({
           <SectionHeader title="할 일" />
           <Card>
             <Text style={styles.cardTitle}>확인할 일이 모두 끝났어요</Text>
-            <Text style={ts.bodyMuted}>할 일이 새로 생기면 여기에 보여요.</Text>
+            <Text style={ts.bodyMuted}>
+              출결 체크, 일정 입력, 새 숙제 제출, 환불 요청이 생기면 여기에 보여요.
+            </Text>
           </Card>
         </View>
       ) : null}

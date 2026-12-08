@@ -1,6 +1,6 @@
 // T-11 일정(SCH-09, ATT-03, design T-11, 2026-12-08 결정 4): 제목 → 목록 / 주간 캘린더(목록만, 캘린더는 "준비 중")
 // → 다가오는 레슨(가까운 순) → 지난 레슨(최근 순). 회차 줄을 누르면 T-12.
-// 회차 줄마다 날짜를 함께 쓴다(같은 날 회차가 여럿이어도 줄 하나로 그 회차를 알 수 있게).
+// 두 섹션 모두 날짜 머리 아래에 그날 회차를 카드 목록으로 묶는다.
 import { formatSeoulDate, isSameSeoulDay } from "@vocals/shared";
 import { useRouter } from "expo-router";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -132,50 +132,77 @@ function SessionLists({ sessions, now }: { sessions: TrainerSession[]; now: Date
   );
 }
 
+/** 날짜 머리("11월 25일 (수)", 오늘은 "오늘 · 11월 23일 (월)") 아래에 그날 회차를 카드로 묶는다(design T-11) */
 function SessionCard({ sessions, now }: { sessions: TrainerSession[]; now: Date }) {
-  const router = useRouter();
+  const days: { key: string; label: string; sessions: TrainerSession[] }[] = [];
+  for (const s of sessions) {
+    const label = formatSeoulDate(s.starts_at);
+    const last = days[days.length - 1];
+    if (last && last.key === label) last.sessions.push(s);
+    else
+      days.push({
+        key: label,
+        label: isSameSeoulDay(s.starts_at, now) ? `오늘 · ${label}` : label,
+        sessions: [s],
+      });
+  }
   return (
-    <Card style={ts.listCard}>
-      {sessions.map((s, i) => {
-        const canceled = s.status === "canceled";
-        const day = isSameSeoulDay(s.starts_at, now)
-          ? `오늘 · ${formatSeoulDate(s.starts_at)}`
-          : formatSeoulDate(s.starts_at);
-        return (
-          <ListRow
-            key={s.id}
-            divider={i > 0}
-            onPress={() => {
-              markUserRequest();
-              router.push(`/session/${s.id}`);
-            }}
-            leading={<KindIcon group={Boolean(s.group_class_id)} />}
-            trailing={
-              <View style={styles.trailing}>
-                <Badges badges={[sessionKindBadge(s)]} />
-                <Chevron />
-              </View>
-            }
-          >
-            <Text style={ts.dayLabel}>{day}</Text>
-            <View style={ts.rowLine}>
-              <Text style={canceled ? ts.rowTitleMuted : ts.rowTitle}>
-                {timeRange(s.starts_at, s.ends_at)}
-              </Text>
-              <Badges
-                badges={[
-                  canceled ? CANCELED_BADGE : null,
-                  !canceled && sessionNeedsCheck(s, now)
-                    ? { label: "미체크", tone: "warning" }
-                    : null,
-                ]}
-              />
-            </View>
-            <Text style={ts.meta}>{sessionWho(s)}</Text>
-          </ListRow>
-        );
-      })}
-    </Card>
+    <View style={styles.days}>
+      {days.map((day) => (
+        <View key={day.key} style={styles.day}>
+          <Text accessibilityRole="header" style={ts.dayLabel}>
+            {day.label}
+          </Text>
+          <Card style={ts.listCard}>
+            {day.sessions.map((s, i) => (
+              <SessionRow key={s.id} session={s} now={now} divider={i > 0} />
+            ))}
+          </Card>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function SessionRow({
+  session: s,
+  now,
+  divider,
+}: {
+  session: TrainerSession;
+  now: Date;
+  divider: boolean;
+}) {
+  const router = useRouter();
+  const canceled = s.status === "canceled";
+  return (
+    <ListRow
+      divider={divider}
+      onPress={() => {
+        markUserRequest();
+        router.push(`/session/${s.id}`);
+      }}
+      leading={<KindIcon group={Boolean(s.group_class_id)} />}
+      trailing={
+        <View style={styles.trailing}>
+          <Badges badges={[sessionKindBadge(s)]} />
+          <Chevron />
+        </View>
+      }
+    >
+      <View style={ts.rowLine}>
+        <Text style={canceled ? ts.rowTitleMuted : ts.rowTitle}>
+          {timeRange(s.starts_at, s.ends_at)}
+        </Text>
+        <Badges
+          badges={[
+            canceled ? CANCELED_BADGE : null,
+            !canceled && sessionNeedsCheck(s, now) ? { label: "미체크", tone: "warning" } : null,
+          ]}
+        />
+      </View>
+      <Text style={ts.meta}>{sessionWho(s)}</Text>
+    </ListRow>
   );
 }
 
@@ -194,5 +221,7 @@ const styles = StyleSheet.create({
   header: { gap: spacing.space4 },
   pageTitle: { ...typography.title1, color: colors.ink },
   trailing: { flexDirection: "row", alignItems: "center", gap: spacing.space1 },
+  days: { gap: spacing.space4 },
+  day: { gap: spacing.space2 },
   skeleton: { gap: spacing.space3 },
 });
