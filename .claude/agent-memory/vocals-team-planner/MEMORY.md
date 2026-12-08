@@ -1,1 +1,5 @@
 - 플러그인 훅은 명령 전체에서 `Acceptance:` 글자를 찾아 막는다. 그 글자가 들어간 이슈 본문 수정 스크립트는 파일로 따로 만들어 실행하고, git commit과 같은 명령에 붙이지 않는다(#56).
+- 테스트 프로젝트 원격 DB에는 `regions`가 없다(seed에만 있음). 원격용 데이터나 전국 지역 마이그레이션은 id를 지정하지 말고 `on conflict (sido, sigungu)`로 넣는다. (#63)
+- `reviews`의 가림은 `hidden` bool이다(`messages`의 `hidden_at`과 다름, erd 7장).
+- erd `homeworks`에는 제목 컬럼이 없다. 화면의 숙제 제목은 설명 첫 줄(#63 팀장 결정 4).
+- 이 레포에서 `git pull --rebase`는 인자 없이 쓰면 실패한다. `git pull --rebase origin <브랜치>`로 쓴다. (#63)

@@ -1,0 +1,92 @@
+// 학생 화면 틀(screens 1장, design 3장 TabBar, 디자인 답 2026-11-30).
+// 하단 탭바는 탭의 첫 화면(S-04·S-05·S-20·S-13)에만 있다. 홈·찾기·레슨 탭은 /home 안에서 바로 바꾼다.
+// 상세(S-01, S-14)는 탭 위 스택으로 열고 뒤로 가기로 돌아간다(탭 선택은 그대로 남는다).
+// 채팅·내 정보 탭은 이번 범위 밖이라 누르면 "준비 중" 안내만(이슈 #63).
+import { Stack, useRouter } from "expo-router";
+import type { ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { TabBar } from "../components/TabBar";
+import { markUserRequest } from "../lib/loadingClock";
+import { showPreparing } from "../lib/preparing";
+import { colors } from "../theme";
+import { ROLE_TABS } from "./roleTabs";
+
+/** 학생 탭 화면이 있는 주소 */
+export const STUDENT_HOME_PATH = "/home";
+
+export type StudentTabKey = "home" | "find" | "lessons";
+const STUDENT_TABS: readonly StudentTabKey[] = ["home", "find", "lessons"];
+const PREPARING_TABS: Record<string, string> = { chat: "채팅", me: "내 정보" };
+
+interface StudentTabsValue {
+  tab: StudentTabKey;
+  /** 탭 화면 안에서 탭 바꾸기 */
+  selectTab: (key: StudentTabKey) => void;
+}
+
+const StudentTabsContext = createContext<StudentTabsValue | null>(null);
+
+function useStudentTabs(): StudentTabsValue {
+  const value = useContext(StudentTabsContext);
+  if (!value) throw new Error("StudentShell 안에서 써야 합니다");
+  return value;
+}
+
+export function useStudentTab(): StudentTabKey {
+  return useStudentTabs().tab;
+}
+
+/** 탭으로 가기: 상세 화면에서 부르면 스택을 닫고 탭 화면으로 돌아간다 */
+export function useGoToTab(): (key: StudentTabKey) => void {
+  const { selectTab } = useStudentTabs();
+  const router = useRouter();
+  return useCallback(
+    (key: StudentTabKey) => {
+      selectTab(key);
+      if (router.canDismiss()) router.dismissTo(STUDENT_HOME_PATH);
+    },
+    [selectTab, router],
+  );
+}
+
+/** 학생 화면 스택. 탭 선택은 스택 위에 두어 상세를 열고 닫아도 남는다 */
+export function StudentShell() {
+  const [tab, setTab] = useState<StudentTabKey>("home");
+  const selectTab = useCallback((key: StudentTabKey) => {
+    markUserRequest();
+    setTab(key);
+  }, []);
+  const value = useMemo(() => ({ tab, selectTab }), [tab, selectTab]);
+  return (
+    <StudentTabsContext.Provider value={value}>
+      <Stack
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}
+      />
+    </StudentTabsContext.Provider>
+  );
+}
+
+/** 탭 화면(/home): 지금 탭의 첫 화면 + 하단 탭바 */
+export function StudentTabsScreen({ children }: { children: ReactNode }) {
+  const { tab, selectTab } = useStudentTabs();
+  const onSelect = (key: string) => {
+    const preparing = PREPARING_TABS[key];
+    if (preparing) {
+      showPreparing(preparing);
+      return;
+    }
+    if ((STUDENT_TABS as readonly string[]).includes(key)) selectTab(key as StudentTabKey);
+  };
+  return (
+    <View style={styles.root}>
+      <View style={styles.content}>{children}</View>
+      <TabBar tabs={ROLE_TABS.student} selectedKey={tab} onSelect={onSelect} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.surfaceSunken },
+  content: { flex: 1 },
+});

@@ -1,0 +1,536 @@
+// 학생 홈(홈 탭): 수강 관계가 있으면 S-04, 없으면 S-05(AUTH-02, screens 1장, design 4장).
+// S-04: 인사말 → 재결제 배너(PAY-07) → 다가오는 레슨(SCH-09) → 해야 할 숙제(HW-11) → 새로 온 피드백(NOTI-02).
+// 빈 화면 두 가지(design S-04, #63): 세 섹션이 모두 비었을 때 끝나지 않은 수강권이 있으면 '일정 대기',
+// 수강권이 모두 ended면 '수강권 모두 끝남'. 범위 밖 화면으로 가는 줄·버튼은 "준비 중" 안내만(이슈 #63).
+import { formatSeoulDate, formatSeoulTime12, isSameSeoulDay } from "@vocals/shared";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useStudent } from "../account/AccountProvider";
+import { useAuth } from "../auth/AuthProvider";
+import { Button } from "../components/Button";
+import { Icon } from "../components/Icon";
+import { Card, EmptyLine, SectionError, SectionHeader } from "../components/Layout";
+import { Skeleton, SkeletonBlock } from "../components/Skeleton";
+import { StateView } from "../components/StateView";
+import { StatusBadge, homeworkListBadge } from "../components/StatusBadge";
+import type { HomeData, HomeTicket, MyHomework } from "../data/student";
+import { loadHome } from "../data/student";
+import { dueLabel, lessonTypeLabel, relativeTime, ticketName } from "../lib/format";
+import { markUserRequest } from "../lib/loadingClock";
+import { showPreparing } from "../lib/preparing";
+import { useLoader, useSkeleton } from "../lib/useLoader";
+import { useGoToTab } from "../navigation/StudentShell";
+import { colors, radii, sizes, spacing, typography, withWeight } from "../theme";
+
+/** 홈에 보이는 줄 수 */
+const MAX_ROWS = 3;
+
+export function HomeScreen() {
+  const student = useStudent();
+  if (!student) return null;
+  if (student.enrollmentCount === 0) return <FirstHome nickname={student.me.nickname} />;
+  return <StudentHome studentId={student.me.id} nickname={student.me.nickname} />;
+}
+
+function Greeting({ nickname, lead }: { nickname: string; lead?: string | null }) {
+  return (
+    <View style={styles.greeting}>
+      <Text accessibilityRole="header" style={styles.display}>
+        {`안녕하세요, ${nickname}님`}
+      </Text>
+      {lead ? <Text style={styles.lead}>{lead}</Text> : null}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// S-04
+// ---------------------------------------------------------------------------
+
+function StudentHome({ studentId, nickname }: { studentId: string; nickname: string }) {
+  const { client } = useAuth();
+  const insets = useSafeAreaInsets();
+  const loader = useLoader(
+    async () => {
+      if (!client) throw new Error("no client");
+      const now = new Date();
+      return { now, home: await loadHome(client, studentId, now) };
+    },
+    `${Boolean(client)}:${studentId}`,
+  );
+  const showSkeleton = useSkeleton(loader.state);
+
+  const refreshControl = (
+    <RefreshControl refreshing={loader.refreshing} onRefresh={loader.refresh} />
+  );
+  const contentStyle = {
+    paddingTop: insets.top + spacing.space6,
+    paddingBottom: spacing.space8,
+  };
+
+  if (loader.state.status === "loading") {
+    return (
+      <ScrollView style={styles.screen} contentContainerStyle={[styles.content, contentStyle]}>
+        {showSkeleton ? <HomeSkeleton /> : null}
+      </ScrollView>
+    );
+  }
+
+  const failedAll =
+    loader.state.status === "error" ||
+    (!loader.state.data.home.tickets.ok &&
+      !loader.state.data.home.upcoming.ok &&
+      !loader.state.data.home.homeworks.ok &&
+      !loader.state.data.home.feedback.ok);
+  if (loader.state.status === "error" || failedAll) {
+    return (
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={[styles.content, contentStyle]}
+        refreshControl={refreshControl}
+      >
+        <Greeting nickname={nickname} />
+        <StateView
+          icon="alert-circle"
+          tone="danger"
+          title="홈을 불러오지 못했어요"
+          description="인터넷 연결을 확인하고 다시 시도해 주세요. 화면을 아래로 당겨도 새로고침돼요."
+        >
+          <Button label="다시 시도" onPress={loader.reload} />
+        </StateView>
+      </ScrollView>
+    );
+  }
+
+  const { now, home } = loader.state.data;
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.content, contentStyle]}
+      refreshControl={refreshControl}
+    >
+      <HomeContent nickname={nickname} home={home} now={now} onRetry={loader.reload} />
+    </ScrollView>
+  );
+}
+
+type EmptyMode = "waiting" | "ended" | null;
+
+function emptyMode(home: HomeData): EmptyMode {
+  const { tickets, upcoming, homeworks, feedback } = home;
+  if (!tickets.ok || !upcoming.ok || !homeworks.ok || !feedback.ok) return null;
+  const allEmpty =
+    upcoming.data.length === 0 && homeworks.data.pending.length === 0 && feedback.data.length === 0;
+  if (!allEmpty || tickets.data.length === 0) return null;
+  return tickets.data.some((t) => t.status !== "ended") ? "waiting" : "ended";
+}
+
+function HomeContent({
+  nickname,
+  home,
+  now,
+  onRetry,
+}: {
+  nickname: string;
+  home: HomeData;
+  now: Date;
+  onRetry: () => void;
+}) {
+  const router = useRouter();
+  const goToTab = useGoToTab();
+  const mode = emptyMode(home);
+  const pending = home.homeworks.ok ? home.homeworks.data.pending : [];
+  const dueToday = pending.filter(
+    (h) => isSameSeoulDay(h.due_at, now) && new Date(h.due_at).getTime() > now.getTime(),
+  ).length;
+  const lead =
+    mode === "waiting"
+      ? "수강을 시작했어요."
+      : mode === "ended"
+        ? "지금 듣고 있는 수강권이 없어요."
+        : dueToday > 0
+          ? `오늘은 마감인 숙제가 ${dueToday}개 있어요.`
+          : null;
+  // PAY-07: 끝나지 않은 수강권 중 1회 남은 것
+  const rebook = home.tickets.ok
+    ? home.tickets.data.find((t) => t.status !== "ended" && t.remaining_sessions === 1)
+    : undefined;
+
+  return (
+    <>
+      <Greeting nickname={nickname} lead={lead} />
+
+      {rebook ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => showPreparing("수강권 화면")}
+          style={({ pressed }) => [styles.banner, pressed && styles.pressed]}
+        >
+          <Icon name="alert-circle" color={colors.warningInk} />
+          <View style={styles.bannerText}>
+            <Text style={styles.bannerTitle}>
+              {`${rebook.trainer_name} 트레이너 ${lessonTypeLabel(rebook.lesson_type)} 수강권이 1회 남았어요`}
+            </Text>
+            <Text style={styles.bannerAction}>다시 결제하기</Text>
+          </View>
+          <Icon name="chevron-right" color={colors.warningInk} />
+        </Pressable>
+      ) : null}
+
+      <View style={styles.section}>
+        <SectionHeader
+          title="다가오는 레슨"
+          action={
+            mode
+              ? undefined
+              : { label: "일정 전체 보기", onPress: () => showPreparing("일정 화면") }
+          }
+        />
+        {mode === "waiting" && home.tickets.ok ? (
+          home.tickets.data
+            .filter((t) => t.status !== "ended")
+            .map((t) => <WaitingTicketCard key={t.id} ticket={t} />)
+        ) : mode === "ended" && home.tickets.ok ? (
+          <EndedTickets tickets={home.tickets.data} onFindOther={() => goToTab("find")} />
+        ) : !home.upcoming.ok ? (
+          <SectionError onRetry={onRetry} />
+        ) : home.upcoming.data.length === 0 ? (
+          <EmptyLine text="다가오는 레슨이 없어요." />
+        ) : (
+          <Card style={styles.listCard}>
+            {home.upcoming.data.slice(0, MAX_ROWS).map((lesson, i) => (
+              <Pressable
+                key={lesson.id}
+                accessibilityRole="button"
+                onPress={() => showPreparing("레슨 화면")}
+                style={({ pressed }) => [
+                  styles.row,
+                  i > 0 && styles.rowDivider,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.rowMain}>
+                  <View style={styles.rowTitleLine}>
+                    <Text style={styles.rowTitle}>
+                      {`${formatSeoulDate(lesson.starts_at)} ${formatSeoulTime12(lesson.starts_at)}`}
+                    </Text>
+                    <StatusBadge label={lessonTypeLabel(lesson.lesson_type)} tone="primary" />
+                  </View>
+                  <Text style={styles.meta}>
+                    {[lesson.trainer_name, lesson.group_name, `${lesson.minutes}분`]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                  {lesson.place ? (
+                    <View style={styles.placeLine}>
+                      <Icon name="map-pin" size={14} color={colors.inkMuted} />
+                      <Text style={styles.meta}>{lesson.place}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              </Pressable>
+            ))}
+          </Card>
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <SectionHeader
+          title="해야 할 숙제"
+          action={mode ? undefined : { label: "전체 보기", onPress: () => goToTab("lessons") }}
+        />
+        {mode === "waiting" ? (
+          <EmptyLine text="지금 해야 할 숙제가 없어요. 레슨이 끝나면 트레이너가 숙제를 올려요." />
+        ) : mode === "ended" ? (
+          <EmptyLine text="지금 해야 할 숙제가 없어요." />
+        ) : !home.homeworks.ok ? (
+          <SectionError onRetry={onRetry} />
+        ) : pending.length === 0 ? (
+          <EmptyLine text="지금 해야 할 숙제가 없어요." />
+        ) : (
+          <Card style={styles.listCard}>
+            {pending.slice(0, MAX_ROWS).map((h, i) => (
+              <HomeworkRow
+                key={h.id}
+                homework={h}
+                now={now}
+                divider={i > 0}
+                onPress={() => {
+                  markUserRequest();
+                  router.push(`/homework/${h.id}`);
+                }}
+              />
+            ))}
+          </Card>
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <SectionHeader title="새로 온 피드백" />
+        {mode ? (
+          <EmptyLine text="아직 새 피드백이 없어요." />
+        ) : !home.feedback.ok ? (
+          <SectionError onRetry={onRetry} />
+        ) : home.feedback.data.length === 0 ? (
+          <EmptyLine text="아직 새 피드백이 없어요." />
+        ) : (
+          <Card style={styles.listCard}>
+            {home.feedback.data.slice(0, MAX_ROWS).map((f, i) => (
+              <Pressable
+                key={f.submission_id}
+                accessibilityRole="button"
+                onPress={() => showPreparing("피드백 화면")}
+                style={({ pressed }) => [
+                  styles.row,
+                  i > 0 && styles.rowDivider,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.rowMain}>
+                  <Text numberOfLines={2} style={styles.rowTitle}>
+                    {f.homework_title}
+                  </Text>
+                  <Text style={styles.meta}>
+                    {`${f.trainer_name} · ${f.ordinal}번째 제출 · ${relativeTime(f.notified_at, now)}`}
+                  </Text>
+                </View>
+                <StatusBadge label={`피드백 ${f.feedback_count}개`} tone="primary" />
+              </Pressable>
+            ))}
+          </Card>
+        )}
+      </View>
+    </>
+  );
+}
+
+export function HomeworkRow({
+  homework,
+  now,
+  divider,
+  onPress,
+  meta,
+}: {
+  homework: MyHomework;
+  now: Date;
+  divider: boolean;
+  onPress: () => void;
+  meta?: string;
+}) {
+  const badge = homeworkListBadge(homework);
+  const metaText = meta ?? `${homework.trainer_name} · ${dueLabel(homework.due_at, now)}`;
+  // 줄 하나를 한 문장으로 읽는다(제목, 메타, 상태). 배지는 이름에 넣었으므로 따로 읽히지 않게 숨긴다
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${homework.title}, ${metaText}, ${badge.label}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, divider && styles.rowDivider, pressed && styles.pressed]}
+    >
+      <View style={styles.rowMain}>
+        <Text numberOfLines={2} style={styles.rowTitle}>
+          {homework.title}
+        </Text>
+        <Text style={styles.meta}>{metaText}</Text>
+      </View>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <StatusBadge label={badge.label} tone={badge.tone} />
+      </View>
+    </Pressable>
+  );
+}
+
+function WaitingTicketCard({ ticket }: { ticket: HomeTicket }) {
+  const waiting = ticket.status === "waiting_schedule";
+  return (
+    <Card>
+      <View style={styles.rowTitleLine}>
+        <Text style={styles.rowTitle}>{`${ticket.trainer_name} · ${ticketName(ticket)}`}</Text>
+        <StatusBadge
+          label={waiting ? "일정 대기" : "진행 중"}
+          tone={waiting ? "warning" : "primary"}
+        />
+      </View>
+      <View style={styles.placeLine}>
+        <Icon name="clock" size={16} color={colors.inkMuted} />
+        <Text style={styles.meta}>트레이너가 일정을 입력하면 알려 드려요</Text>
+      </View>
+    </Card>
+  );
+}
+
+/** 트레이너마다 가장 최근에 끝난 수강권 카드 하나(design S-04 수강권 모두 끝남, #63) */
+function EndedTickets({
+  tickets,
+  onFindOther,
+}: {
+  tickets: HomeTicket[];
+  onFindOther: () => void;
+}) {
+  const latest = new Map<string, HomeTicket>();
+  for (const t of tickets) {
+    const prev = latest.get(t.trainer_id);
+    if (!prev || new Date(t.created_at).getTime() > new Date(prev.created_at).getTime()) {
+      latest.set(t.trainer_id, t);
+    }
+  }
+  return (
+    <View style={styles.cards}>
+      {[...latest.values()].map((t) => (
+        <Card key={t.id}>
+          <View style={styles.rowTitleLine}>
+            <Text style={styles.rowTitle}>{`${t.trainer_name} · ${ticketName(t)}`}</Text>
+            <StatusBadge label="종료" tone="neutral" />
+          </View>
+          <View style={styles.placeLine}>
+            <Icon name="check" size={16} color={colors.inkMuted} />
+            <Text style={[styles.meta, styles.flex]}>
+              수강권이 끝났어요. 다시 배우고 싶다면 수강권에서 다시 결제할 수 있어요.
+            </Text>
+          </View>
+          <Button
+            label="수강권 보기"
+            variant="secondary"
+            size="md"
+            onPress={() => showPreparing("수강권 화면")}
+          />
+        </Card>
+      ))}
+      <View style={styles.center}>
+        <Button label="다른 트레이너 찾기 ›" variant="text" size="md" onPress={onFindOther} />
+      </View>
+    </View>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <Skeleton style={styles.skeleton}>
+      <SkeletonBlock width="70%" height={34} />
+      {["다가오는 레슨", "해야 할 숙제", "새로 온 피드백"].map((title) => (
+        <View key={title} style={styles.section}>
+          <Text style={styles.skeletonTitle}>{title}</Text>
+          <SkeletonBlock height={72} radius={radii.radiusLg} />
+          <SkeletonBlock height={72} radius={radii.radiusLg} />
+        </View>
+      ))}
+    </Skeleton>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// S-05
+// ---------------------------------------------------------------------------
+
+function FirstHome({ nickname }: { nickname: string }) {
+  const insets = useSafeAreaInsets();
+  const goToTab = useGoToTab();
+  const [link, setLink] = useState("");
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: insets.top + spacing.space6, paddingBottom: spacing.space8 },
+      ]}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Greeting nickname={nickname} lead="아직 수강 중인 트레이너가 없어요." />
+      <Card>
+        <Text style={styles.cardTitle}>트레이너 찾기</Text>
+        <Text style={styles.body}>지역, 장르, 가격대로 나에게 맞는 트레이너를 찾아보세요.</Text>
+        <Button label="트레이너 찾기" onPress={() => goToTab("find")} />
+      </Card>
+      <Card>
+        <Text style={styles.cardTitle}>트레이너에게 받은 링크가 있나요?</Text>
+        <View style={styles.field}>
+          <Text nativeID="trainer-link-label" style={styles.fieldLabel}>
+            트레이너 링크
+          </Text>
+          <TextInput
+            accessibilityLabelledBy="trainer-link-label"
+            value={link}
+            onChangeText={setLink}
+            placeholder="링크를 붙여 넣어 주세요"
+            placeholderTextColor={colors.inkMuted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            style={[styles.input, link ? styles.inputFilled : null]}
+          />
+        </View>
+        <Button label="링크 열기" variant="secondary" onPress={() => showPreparing("링크 열기")} />
+      </Card>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.surfaceSunken },
+  content: { paddingHorizontal: spacing.screenX, gap: spacing.space8 },
+  flex: { flex: 1 },
+  center: { alignItems: "center" },
+  greeting: { gap: spacing.space2 },
+  display: { ...typography.display, color: colors.ink },
+  lead: { ...typography.body, color: colors.inkMuted },
+  pressed: { opacity: 0.85 },
+  banner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.space3,
+    backgroundColor: colors.warningSoft,
+    borderRadius: radii.radiusMd,
+    padding: spacing.space4,
+    minHeight: sizes.touchMin,
+  },
+  bannerText: { flex: 1, gap: spacing.space1 },
+  bannerTitle: { ...typography.bodyStrong, color: colors.warningInk },
+  bannerAction: { ...typography.label, color: colors.warningInk },
+  section: { gap: spacing.space3 },
+  cards: { gap: spacing.space4 },
+  listCard: { paddingVertical: 0, gap: 0 },
+  row: {
+    minHeight: sizes.listItemMin,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.space3,
+    paddingVertical: spacing.space3,
+  },
+  rowDivider: { borderTopWidth: 1, borderTopColor: colors.line },
+  rowMain: { flex: 1, gap: spacing.space1 },
+  rowTitleLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.space2,
+    flexWrap: "wrap",
+  },
+  rowTitle: { ...typography.bodyStrong, color: colors.ink, flexShrink: 1 },
+  meta: { ...typography.caption, color: colors.inkMuted },
+  placeLine: { flexDirection: "row", alignItems: "center", gap: spacing.space1 },
+  cardTitle: { ...typography.title2, color: colors.ink },
+  body: { ...typography.body, color: colors.inkMuted },
+  field: { gap: spacing.space2 },
+  fieldLabel: { ...withWeight(typography.label, "700"), color: colors.ink },
+  input: {
+    ...typography.body,
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: colors.lineControl,
+    borderRadius: radii.radiusMd,
+    paddingHorizontal: spacing.space4,
+    color: colors.ink,
+  },
+  inputFilled: { borderWidth: 2, borderColor: colors.primary },
+  skeleton: { gap: spacing.space8 },
+  skeletonTitle: { ...typography.title2, color: colors.ink },
+});

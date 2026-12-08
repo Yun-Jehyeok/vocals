@@ -31,6 +31,18 @@ create table if not exists auth.users (
   created_at timestamptz not null default now()
 );
 
+-- 로그인 수단(이슈 #63 D5·D9). 실제 Supabase와 컬럼 이름이 같은 일부만 둔다
+-- (실제에는 last_sign_in_at, updated_at, email(생성 컬럼)이 더 있다). 테스트 프로젝트 더미 파일이 provider로 찾는다.
+create table if not exists auth.identities (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  provider text not null,
+  provider_id text not null,
+  identity_data jsonb not null,
+  created_at timestamptz default now(),
+  unique (provider_id, provider)
+);
+
 create or replace function auth.jwt()
 returns jsonb
 language sql
