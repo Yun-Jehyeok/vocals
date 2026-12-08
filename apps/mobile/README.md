@@ -41,21 +41,25 @@ cp apps/mobile/.env.example apps/mobile/.env
 
 ### 4. Supabase 로그인 돌아오는 주소 (처음 한 번)
 
-Supabase 대시보드 → 테스트 프로젝트 → Authentication → URL Configuration → Redirect URLs에 `exp://**`(Expo Go용)와 `vocals://auth/callback`을 넣는다. `exp://**`는 테스트 프로젝트에만 넣는다(`docs/tech-stack.md` 3.12). 빠지면 카카오 로그인 뒤 브라우저에 머물고 앱으로 돌아오지 않는다.
+Supabase 대시보드 → 테스트 프로젝트 → Authentication → URL Configuration → Redirect URLs에 `exps://**`(Expo Go 터널용)와 `vocals://auth/callback`을 넣는다. `exps://**`는 테스트 프로젝트에만 넣는다(`docs/tech-stack.md` 3.12). 빠지면 카카오 로그인 뒤 브라우저에 머물고 앱으로 돌아오지 않는다.
+
+- 예전에 넣은 `exp://**`는 남아 있어도 된다. 다만 같은 Wi-Fi(LAN)로 켰을 때의 `exp://192.168.x.x:8081/--/auth/callback` 주소는 이 항목이 있어도 Supabase가 거부하고 Site URL로 보낸다. 그래서 실기기 로그인은 5단계의 터널로 켠다.
 
 ### 5. 개발 서버 켜기
 
 레포 루트에서:
 
 ```sh
-# 컴퓨터와 휴대폰이 같은 Wi-Fi일 때
-pnpm --filter @vocals/mobile start
+# 실기기에서 로그인까지 볼 때(기본). 돌아오는 주소가 exps://…exp.direct/--/auth/callback이 된다
+pnpm --filter @vocals/mobile start:tunnel
 
-# 같은 Wi-Fi가 아니거나 QR로 열리지 않을 때(회사·카페 Wi-Fi 등)
-pnpm --filter @vocals/mobile start --tunnel
+# 로그인 없이 화면만 볼 때, 컴퓨터와 휴대폰이 같은 Wi-Fi일 때
+pnpm --filter @vocals/mobile start
 ```
 
-- `--tunnel`을 처음 쓰면 `@expo/ngrok`를 설치할지 묻는다. 설치한다.
+- `start:tunnel`은 `expo start --tunnel ngrok`이다(팀장 결정 2026-12-08, #69). 터널 주소는 켤 때마다 바뀌지만 `exps://**`로 통과한다.
+- `@expo/ngrok`은 `apps/mobile`의 devDependency라 `pnpm install`로 함께 설치된다. 따로 설치하지 않는다.
+- `start`(LAN)로 켜면 카카오 로그인 뒤 앱으로 돌아오지 않는다(4단계).
 - 터미널에 QR 코드가 나온다.
   - iPhone: 기본 카메라 앱으로 QR을 찍고 Expo Go로 연다.
   - Android: Expo Go 앱의 "Scan QR code"로 찍는다.
@@ -64,9 +68,14 @@ pnpm --filter @vocals/mobile start --tunnel
 ### 문제가 생기면
 
 - "Project is incompatible with this version of Expo Go": 휴대폰의 Expo Go를 최신으로 업데이트한다(SDK 58).
-- QR을 찍어도 연결되지 않음: `--tunnel`로 다시 켠다.
+- QR을 찍어도 연결되지 않음: `start:tunnel`로 다시 켠다.
 - "설정 값이 없어요" 화면: `apps/mobile/.env`의 두 값을 확인하고 서버를 `--clear`를 붙여 껐다 켠다.
-- 카카오 로그인 뒤 브라우저에 머물고 앱으로 돌아오지 않음: 4단계 Redirect URLs(`exp://**`)를 확인한다.
+- 카카오 로그인 뒤 브라우저에 머물고 앱으로 돌아오지 않음(Chrome은 "연결이 안전하지 않음"):
+  - `start`(같은 Wi-Fi, LAN)로 켰다면: `exp://192.168.x.x…` 주소는 Supabase가 거부한다. `pnpm --filter @vocals/mobile start:tunnel`로 다시 켠다.
+  - 터널로 켰다면: 4단계 Redirect URLs에 `exps://**`가 있는지 확인한다.
+- 터널이 "Couldn't create a signed tunnel URL"로 실패: Expo 계정 권한이 없을 때 기본 `--tunnel`에서 난다. `start:tunnel`은 `--tunnel ngrok`을 붙여 이 경로를 쓰지 않는다. 직접 `expo start --tunnel`을 쳤다면 `start:tunnel`로 켠다.
+- "@expo/ngrok를 찾지 못함"(전역으로 설치했는데도): Expo는 전역 설치를 찾지 못한다. 이 레포는 `apps/mobile` devDependency로 이미 두었으므로 레포 루트에서 `pnpm install`만 다시 한다. 전역 설치는 필요 없다.
+- "Cannot find native module 'ExpoCrypto'" 같은 네이티브 모듈 오류: 오래된 번들 캐시 때문이다. `pnpm --filter @vocals/mobile start:tunnel --clear`로 켜고, 휴대폰의 Expo Go 앱 캐시를 지운 뒤(Android: 설정 → 앱 → Expo Go → 저장공간 → 캐시 삭제, iPhone: Expo Go 지우고 다시 설치) QR을 다시 찍는다.
 - 로그인 뒤 빨간 안내 "로그인하지 못했어요": 인터넷 연결, `.env` 값(테스트 프로젝트 것인지), Supabase 대시보드의 카카오 공급자 설정을 확인한다.
 
 ## 코드 구조

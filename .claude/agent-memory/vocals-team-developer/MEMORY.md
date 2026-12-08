@@ -51,3 +51,4 @@
 - expo-router 이동은 큐·effect를 거쳐 미뤄진다. 가짜 타이머 테스트에서 탭 전환은 로컬 상태가 안전하다. (#63)
 - 앱 스켈레톤 300ms는 누른 때부터 센다(`apps/mobile/src/lib/loadingClock.ts`). (#63)
 - Expo Go 판별은 `isRunningInExpoGo()`나 `Constants.appOwnership === "expo"`로 한다. `executionEnvironment`·`makeRedirectUri`·`Linking.createURL`은 Expo Go에서도 vocals://를 낼 수 있다. (#67)
+- `package.json`의 scripts·jest 필드 변경은 check-harness-change가 하네스 변경으로 잡는다. 실행 스크립트만 더해도 `harness` 라벨이 필요하다. (#69)

@@ -170,10 +170,15 @@ docs/
 
   | 주소 | 쓰임 | 넣는 프로젝트 |
   |---|---|---|
-  | `exp://**` | Expo Go 실기기 테스트. 돌아오는 주소가 `exp://<컴퓨터 IP>:8081/--/auth/callback`처럼 네트워크마다 바뀐다 | 테스트 프로젝트만 |
+  | `exps://**` | Expo Go 실기기 테스트(터널). 돌아오는 주소가 `exps://<터널 주소>.exp.direct/--/auth/callback`이고 실행할 때마다 바뀐다 | 테스트 프로젝트만 |
+  | `exp://**` | 예전 Expo Go(LAN) 항목. 아래처럼 LAN 주소는 이 항목이 있어도 거부되므로 실기기 로그인에는 쓰이지 않는다 | 테스트 프로젝트만 |
   | `vocals://auth/callback` | 개발용 빌드·출시 앱 | 테스트·운영 |
 
   허용 목록에 없는 주소로 돌아오려 하면 Supabase가 Site URL로 보내 앱으로 돌아오지 못한다.
+- **Expo Go 실기기 로그인은 터널로 켠다** (팀장 결정 2026-12-08, #69): `expo start --tunnel ngrok`(앱 폴더의 `pnpm start:tunnel`). 실행 순서와 문제 해결은 `apps/mobile/README.md`.
+  - 같은 Wi-Fi(LAN)로 켜면 돌아오는 주소가 `exp://192.168.x.x:8081/--/auth/callback`이 된다. Redirect URLs에 `exp://**`나 이 주소를 그대로 넣어도 Supabase가 거부하고 Site URL로 보낸다(2026-12-08 Supabase 로그로 확인).
+  - 터널이면 `exps://…exp.direct/--/auth/callback`이 되고 `exps://**`로 통과한다.
+  - 기본 `--tunnel`은 Expo 계정 권한이 없으면 "Couldn't create a signed tunnel URL"로 실패하므로 `ngrok`을 붙인다. `@expo/ngrok`은 전역 설치로는 Expo가 찾지 못해 `apps/mobile`의 devDependency로 둔다.
 - **소셜 로그인 공급자 콘솔**: 카카오 디벨로퍼스의 Redirect URI는 Supabase 콜백(`https://<프로젝트 ref>.supabase.co/auth/v1/callback`)이다. 앱 scheme이 아니다.
 - **세션 저장**: 기기에 평문으로 두지 않는다. 암호화 키는 `expo-secure-store`(기기 보안 저장소), 암호화한 세션은 AsyncStorage에 둔다(SecureStore 값 크기 한도 때문). 세션 자동 갱신은 앱이 앞에 있을 때만 돈다. 토큰·사용자 정보는 로그에 남기지 않는다.
 
