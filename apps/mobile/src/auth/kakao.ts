@@ -1,17 +1,17 @@
 // 카카오 로그인(결정 5·8, docs/tech-stack.md 3.12):
-// signInWithOAuth(PKCE, 브라우저 자동 이동 끔) → 기기 웹 인증 세션 → 앱 scheme 주소로 돌아와 코드를 세션으로 바꾼다.
+// signInWithOAuth(PKCE, 브라우저 자동 이동 끔) → 기기 웹 인증 세션 → 돌아올 주소(redirect.ts)로 돌아와 코드를 세션으로 바꾼다.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { makeRedirectUri } from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
-import { APP_SCHEME, AUTH_CALLBACK_PATH } from "../config";
 import { parseAuthCallback } from "./callback";
+import { authRedirectUri } from "./redirect";
 
 /** success: 세션 저장됨 · cancel: 사용자가 창을 닫음(오류 아님, 결정 8) · error: 그 밖의 실패 */
 export type SignInResult = "success" | "cancel" | "error";
 
 export async function signInWithKakao(client: SupabaseClient): Promise<SignInResult> {
   try {
-    const redirectTo = makeRedirectUri({ scheme: APP_SCHEME, path: AUTH_CALLBACK_PATH });
+    // Expo Go면 exp://<개발 서버>/--/auth/callback, 아니면 vocals://auth/callback (이슈 #67)
+    const redirectTo = authRedirectUri();
     const { data, error } = await client.auth.signInWithOAuth({
       provider: "kakao",
       options: { redirectTo, skipBrowserRedirect: true },

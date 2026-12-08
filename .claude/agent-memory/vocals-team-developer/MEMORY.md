@@ -47,3 +47,4 @@
 - 커밋 메시지·grep 패턴의 글자도 훅 검사 대상이다. 보호 경로 글자와 pnpm을 한 명령에 두지 않고, 트레일러 단어는 grep 대신 Read로 찾는다(#61).
 - GitHub 워크플로의 판정에 PR 상태(draft·라벨)를 쓸 때는 payload가 아니라 실행 시점에 API로 읽는다. 늦게 큐에 들어간 실행이 concurrency로 새 실행을 취소하면 오래된 payload가 최신 결과가 된다(#61 QA 반려).
 - 보고의 before 수치는 --days만 쓰면 실행 날짜에 따라 기간이 밀린다. 비교용은 --now로 기준 시각을 고정해 낸다(#61).
+- Expo Go 판별은 `isRunningInExpoGo()`나 `Constants.appOwnership === "expo"`로 한다. `executionEnvironment`·`makeRedirectUri`·`Linking.createURL`은 Expo Go에서도 vocals://를 낼 수 있다. (#67)
