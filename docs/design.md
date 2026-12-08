@@ -1,10 +1,10 @@
 # 디자인 규칙과 화면
 
-- 상태: 초안 (이슈 #49, #54)
+- 상태: 초안 (이슈 #49, #54, #71)
 - 기준: `docs/screens.md`의 화면 목록과 각 화면 요소. 이 문서는 디자인 규칙(토큰·컴포넌트)과 화면 디자인 링크를 모은다. 화면 목록·흐름은 `docs/screens.md`가 기준이다.
 - 디자인 파일(Claude 디자인 아티팩트, PM 결정 2026-11-22: Figma 대신 사용)
   - 디자인 시스템 **vocals 디자인 시스템**: https://claude.ai/artifact/5MGMPfBoWvA48XwPhS5XiQ
-  - 화면 캔버스 **vocals 핵심 화면 (#49)**: https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8 (#54 화면도 같은 캔버스, 아래쪽 행)
+  - 화면 캔버스 **vocals 핵심 화면 (#49)**: https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8 (#54·#71 화면도 같은 캔버스, 아래쪽 행)
 - 앱(Expo / React Native)에는 아래 값을 그대로 옮긴다. px로 적은 값은 dp(React Native 기본 단위)로 같은 숫자다.
 
 ## 1. 원칙
@@ -140,6 +140,8 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 | TextField (#54) | 라벨(label 굵게) + 상자 52·모서리 10·글자 16 + 도움말/오류(caption). 테두리 1 `line-control` → 입력 중·값 있음 2 `primary` → 오류 2 `danger` |
 | SocialLoginButton (#54) | 높이 52 꽉 채움, 모서리 10. 카카오 `kakao-bg`/`kakao-ink`, Apple `apple-bg`/흰 글자, Google `surface`/`google-ink`+`google-line`. 로고 자리 20×20은 비워 둠(공식 로고를 개발이 넣는다) |
 | ChoiceCard (#54) | 큰 라디오 카드. 아이콘 원 48 + 제목 title-2 + 설명 body. 꺼짐 1 `line-control`, 켜짐 2 `primary`+`primary-soft` |
+| CheckRow (#71) | 여러 개 고르는 줄. 최소 높이 56, 좌우 16, 줄 전체가 터치 영역. 체크 상자 24·모서리 6: 꺼짐 테두리 2 `line-control`, 켜짐 `primary` 채움 + 흰 check 16. [사진 40] + 이름(body, 켜지면 굵게) + [배지]. 목록 위에 'n명 선택' + text 버튼 '전체 선택'/'전체 해제'. `accessibilityRole="checkbox"` + `accessibilityState.checked` |
+| PickerField (#71) | 고르는 칸(날짜·시간). TextField와 같은 라벨·상자 52·모서리 10·도움말. 상자 안 calendar 20(`ink-muted`) + 값 + chevron-down 20(`line-control`). 값 없음은 안내 문구 `ink-muted`. 누르면 기기 기본 날짜·시간 선택기. 오류는 테두리 2 `danger` |
 
 상태 배지:
 
@@ -148,11 +150,13 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 | 수강권 | 일정 대기 | tickets.status = waiting_schedule | warning |
 | 수강권 | 진행 중 | tickets.status = active | primary |
 | 수강권 | 종료 | tickets.status = ended | neutral |
+| 회차 종류 (#71) | 1:1 / 그룹 | lesson_sessions.group_class_id 없음 / 있음 | primary |
+| 회차 (#71) | 취소됨 | lesson_sessions.status = canceled | neutral |
 | 숙제 | 미제출 | 제출 기록 없음 (HW-11) | neutral |
 | 숙제 | 제출됨 | 제출 기록 1개 이상 (HW-11) | success |
 | 숙제 마감 | 마감 임박 | 마감 24시간 이내·미제출 (결정 2026-11-22) | warning |
 | 숙제 마감 | 마감 지남 | 마감 지남·미제출. 마감 뒤에도 제출할 수 있다 (결정 2026-11-22) | danger |
-| 출결 | 미체크 | session_attendees.attendance = none (지난 회차) | warning |
+| 출결 | 미체크 | session_attendees.attendance = none이고 회차가 끝남(`ends_at` 지남, ATT-03). 시작 전·진행 중 회차의 none은 배지 없음 (#71) | warning |
 | 출결 | 출석 | attendance = present | success |
 | 출결 | 결석 | attendance = absent | danger |
 | 출결 | 보강 | attendance = makeup | primary |
@@ -174,6 +178,10 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 | S-04 학생 홈 | [기본](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-default) · [빈 화면(일정 대기)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-empty) · [빈 화면(수강권 모두 끝남)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-ended) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-error) | SCH-09, HW-11, PAY-05, PAY-07 |
 | S-14 숙제 상세 | [기본](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-default) · [빈 화면(예시 영상·제출 없음)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-empty) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-error) · [권한 없음](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-forbidden) | HW-02, HW-07, HW-12 |
 | T-06 트레이너 홈 | [기본](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T06-default) · [빈 화면](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T06-empty) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T06-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T06-error) | ATT-04, PAY-05, PAY-10 |
+| T-11 일정 (#71) | [기본(목록)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T11-default) · [빈 화면](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T11-empty) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T11-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T11-error) | SCH-09, ATT-03 |
+| T-12 레슨 회차 상세 (#71) | [기본(지난 그룹 회차)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T12-default) · [빈 화면(숙제 없음, 출결 미체크)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T12-empty) · [취소된 회차](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T12-canceled) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T12-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T12-error) · [권한 없음](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T12-forbidden) | SCH-03, SCH-06, SCH-09, ATT-03, ATT-05, HW-01 |
+| T-15 숙제 등록 (#71) | [기본(설명 전)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T15-default) · [입력함](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T15-filled) · [마감 기본값 없음](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T15-no-due) · [저장 중](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T15-saving) · [학생 연결 실패](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T15-link-error) · [등록 실패](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T15-save-error) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T15-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T15-error) · [권한 없음](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T15-forbidden) | HW-01~05 |
+| T-17 숙제 제출 현황 (#71) | [기본](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T17-default) · [빈 화면(제출 없음)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T17-empty) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T17-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T17-error) · [권한 없음](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T17-forbidden) | HW-07, HW-11, HW-12 |
 | C-02 로그인 | [기본(iOS)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C02-ios) · [기본(Android)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C02-android) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C02-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C02-error) | AUTH-01 |
 | C-03 본인인증 앞뒤 안내 | [인증 전 안내](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C03-before) · [결과 확인 중](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C03-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C03-error) · [만 19세 미만](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C03-underage) · [이미 가입한 계정(카카오)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C03-already) | AUTH-03 |
 | C-04 역할 선택 | [기본(고르기 전)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C04-default) · [학생을 고름](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C04-selected) · [저장 중](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C04-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C04-error) | AUTH-02, AUTH-04 |
@@ -200,8 +208,12 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 - **S-22**: 앱바 “후기”, “○○ 트레이너 후기 n개 · 최신순” → ReviewCard 목록. 다른 사람 후기 메뉴 → 신고하기 → 신고 시트(이유 입력, `reports.reason` 필수). 내 후기 메뉴 → 고치기(S-23) · 지우기.
 - **S-13**: 학생 탭바(레슨). 제목 “레슨” → SegmentedControl 숙제 / 일정(숙제 선택) → 트레이너 칩(전체·트레이너 이름) → 미제출(마감 지남 → 마감 임박 → 마감 가까운 순) / 제출됨 두 섹션. 숙제를 누르면 S-14.
 - 하단 탭은 학생 홈 · 찾기 · 레슨 · 채팅 · 내 정보로 모든 학생 탭 화면이 같다(#49 S-04와도 같음).
-- 탭바는 탭의 첫 화면(S-04·S-05·S-20·S-13)에만 둔다. 그 위로 밀어 연 상세 화면(S-01, S-14 등 앱바에 뒤로 가기가 있는 화면)은 탭바를 숨기고, 아래쪽은 하단 고정 버튼 영역만 둔다. 탭으로 돌아가는 길은 뒤로 가기다(#63).
-- **T-06**: 인사말·오늘 날짜 → 오늘의 레슨(→ T-12) → 출결 체크가 필요한 회차([출결 체크] → T-13) → 일정 입력이 필요한 학생([일정 입력] → T-09) → 새 숙제 제출(→ T-18) → 환불 요청(→ T-20). 섹션 제목 옆에 건수. 오늘의 레슨은 항상 보이고, 나머지 섹션은 항목이 없으면 숨기며, 모두 없으면 빈 화면의 '확인할 일이 모두 끝났어요' 카드.
+- 탭바는 탭의 첫 화면(학생 S-04·S-05·S-20·S-13, 트레이너 T-06·T-11)에만 둔다. 그 위로 밀어 연 상세 화면(S-01, S-14, T-12, T-15, T-17 등 앱바에 뒤로 가기가 있는 화면)은 탭바를 숨기고, 아래쪽은 하단 고정 버튼 영역만 둔다. 탭으로 돌아가는 길은 뒤로 가기다(#63).
+- **T-06**: 인사말·오늘 날짜 → 오늘의 레슨(→ T-12) → 출결 체크가 필요한 회차([출결 체크] → T-13) → 일정 입력이 필요한 학생([일정 입력] → T-09) → 새 숙제 제출(→ T-18) → 환불 요청(→ T-20). 섹션 제목 옆에 건수. 오늘의 레슨은 항상 보이고, 나머지 섹션은 항목이 없으면 숨기며, 모두 없으면 빈 화면의 '확인할 일이 모두 끝났어요' 카드. 오늘의 레슨 제목 옆 '일정 보기'는 일정 탭(T-11)으로 간다. 트레이너 탭바는 홈 · 학생 · 일정 · 채팅 · 내 정보.
+- **T-11** (#71): 트레이너 탭바(일정). 제목 “일정” → SegmentedControl 목록 / 주간 캘린더(목록 선택. 주간 캘린더는 누르면 “준비 중이에요”, 팀장 결정 2026-12-08 #4) → “다가오는 레슨”(가까운 순, 섹션 제목 옆 건수) → “지난 레슨”(최근 순). 두 섹션 모두 날짜 머리(label 굵게 `ink-muted`, 형식 “11월 25일 (수)”, 오늘은 “오늘 · 11월 23일 (월)”) 아래 그날 회차를 카드 목록으로. 회차 줄: 아이콘 원(1:1 user, 그룹 users) + 시간 “오후 2:00 – 2:50”(body-strong) + 메타(1:1은 학생 닉네임, 그룹은 “반 이름 · n명”) + 배지(취소 회차 “취소됨”, 끝났는데 출결 미체크면 “미체크”) + 오른쪽 종류 배지(1:1/그룹). 취소 회차는 시간을 `ink-muted`로. 줄을 누르면 T-12. 빈 화면 “아직 레슨 일정이 없어요” / “학생의 고정 일정을 입력하면 회차가 여기에 보여요.”(버튼 없음), 오류 “일정을 불러오지 못했어요” + [다시 시도] + 당겨서 새로고침.
+- **T-12** (#71): 앱바 “레슨 회차”, 탭바 없음. 배지(1:1/그룹, 취소됨) → 일시(title-1 “11월 21일 (토) 오후 7:00”, 오늘·내일은 “오늘 오전 10:00”) → 메타 두 줄(clock “오후 7:00 – 8:00 · 60분”, 1:1은 user “닉네임 · 수강권 이름”, 그룹은 users “반 이름 · 학생 n명”) → “학생” 섹션(건수, 줄마다 닉네임 + 출결 배지: 미체크·출석·결석·보강·사전 취소, 시작 전 none은 배지 없음, 줄은 누르지 않음) → 끝났고 미체크 학생이 있으면 목록 아래 secondary [출결 체크](48, 꽉 채움, → T-13) → “이 회차 숙제” 섹션(건수, 줄: 숙제 제목(설명 첫 줄) + “마감 · n명 중 m명 제출” + chevron → T-17) → “회차 관리” 카드(줄 두 개: “일정 변경” / “이 회차의 날짜·시간을 바꿔요”, “회차 취소”(`danger-ink`) / “사전 취소는 수강권이 차감되지 않아요”) → 하단 고정 primary [숙제 등록](→ T-15). 숙제가 없으면 섹션 카드에 “이 회차에 낸 숙제가 없어요.” / “숙제를 등록하면 학생의 홈과 숙제 목록에 보여요.” 취소된 회차: 안내 카드 “취소된 회차예요” / “취소된 회차에는 숙제를 낼 수 없어요.”, 숙제·출결 체크·회차 관리·하단 [숙제 등록]을 그리지 않는다(A3). 권한 없음 “이 회차를 볼 수 없어요” / “내 레슨 회차만 볼 수 있어요.” + [홈으로]. 오류 “회차를 불러오지 못했어요” + [다시 시도].
+- **T-15** (#71): 앱바 “숙제 등록”, 탭바 없음. 회차 줄(calendar + “오늘 오후 7:00 · 저녁 그룹반”) → 대상(라벨 오른쪽 “n명 선택” + ‘전체 선택’/‘전체 해제’, CheckRow 목록. 그룹은 참여 학생 전원이고 사전 취소하지 않은 학생만 처음에 켜짐(팀장 결정 #6), 사전 취소 학생 줄에 ‘사전 취소’ 배지, 도움말 “사전 취소한 학생은 처음에 빼 두었어요. 눌러서 넣을 수 있어요.” 1:1은 그 학생 줄 하나가 켜진 채 disabled이고 도움말 “1:1 회차는 이 학생에게 내요.”) → 설명(여러 줄 TextField 최소 120, 안내 “무엇을, 어떻게 연습할지 적어 주세요.”, 도움말 “첫 줄이 학생에게 숙제 제목으로 보여요.”) → 예시 영상 자리(카드 한 줄 버튼 “예시 영상 붙이기” / “선택 · 새로 촬영, 갤러리, 영상 보관함”, 줄 전체가 버튼이고 누르면 “준비 중이에요”) → 마감일(PickerField. 기본값이 있으면 그 값과 도움말 “다음 레슨 시작 전까지예요.”(팀장 결정 #5), 없으면 “마감일을 골라 주세요” + 도움말 “다음 레슨 일정이 없어요. 마감일을 직접 골라 주세요.”) → 하단 고정 primary [등록]. 설명이 비었거나 대상 0명이거나 마감일이 없으면 [등록] disabled. 저장 중: 입력 모두 disabled(`surface-sunken` 바탕) + 버튼 “등록하는 중”(스피너, disabled). 숙제 insert 실패: 버튼 위에 alert + “숙제를 등록하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.”, 입력은 그대로. 학생 연결 실패(숙제는 만들어짐, 팀장 결정 #7): 맨 위 `danger-soft` 안내 “숙제는 만들었지만 아직 학생에게 보이지 않아요” / “학생 연결을 다시 시도해 주세요. 숙제를 새로 만들지 않아요.”, 입력은 disabled, 하단 버튼이 primary [학생 연결 다시 시도]로 바뀐다. 성공하면 T-12로 돌아가 숙제 목록에 보인다. 로딩(스켈레톤), 오류 “회차 정보를 불러오지 못했어요” + [다시 시도], 권한 없음 “이 회차를 볼 수 없어요” / “내 레슨 회차에만 숙제를 낼 수 있어요.” + [홈으로].
+- **T-17** (#71): 앱바 “제출 현황”, 탭바 없음. 숙제 제목(설명 첫 줄, title-1) → 메타 두 줄(calendar “반 이름 또는 닉네임 · 11월 21일 (토) 레슨”, clock 마감 “오늘 23:59까지”) → primary 배지 “n명 중 m명 제출” → “제출됨” 섹션(건수, 줄: 닉네임 + ‘제출됨’ 배지 + “제출 2번 · 마지막 어제 오후 9:00 · 피드백 없음/피드백 있음”) → “미제출” 섹션(건수, 줄: 닉네임 + ‘미제출’ + 마감 배지(#63 규칙: 마감 임박/마감 지남)) → “설명” 카드(전문). 대상이 아닌 학생은 보이지 않는다. 학생 줄은 chevron이 있고 누르면 “준비 중이에요”(T-18 범위 밖). 제출이 없으면 제출됨 카드에 “아직 제출한 학생이 없어요.” 권한 없음 “이 숙제를 볼 수 없어요” / “숙제를 낸 트레이너만 볼 수 있어요.” + [홈으로]. 오류 “제출 현황을 불러오지 못했어요” + [다시 시도].
 
 ## 5. 개발이 알아야 할 점
 
@@ -219,6 +231,10 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 - **가격대 경계**: 구간은 아래 값을 포함하고 위 값을 뺀다(3만~5만 원 = 30,000원 이상 50,000원 미만). 경계는 디자인이 정한 해석이라, 다르면 알려 달라.
 - **로그인 버튼 로고**: 카카오·Apple·Google 공식 로고 파일을 각 회사 가이드대로 넣는다. 디자인에는 자리만 있다.
 - **S-05 링크 붙여 넣기**: 붙여 넣은 링크가 트레이너 프로필 링크(TRN-02)인지 앱이 확인하고, 맞으면 S-01을 연다. 링크 형식은 Airbridge 설정(개발)을 따른다.
+- **#71 범위 밖 자리**: T-11 ‘주간 캘린더’, T-12 [출결 체크]·일정 변경·회차 취소, T-15 예시 영상 줄, T-17 학생 줄은 모양대로 두고 누르면 “준비 중이에요” 안내만 띄운다(이동·데이터 쓰기 없음).
+- **T-15 등록 흐름**: [등록] → 저장 중(입력 disabled, 버튼 스피너) → 숙제 insert 성공 + 대상 insert 성공이면 T-12로 돌아가(뒤로 가기와 같은 전환) 숙제 목록에 새 숙제가 보인다. 대상 insert만 실패하면 같은 화면에 학생 연결 실패 상태로 바꾸고, [학생 연결 다시 시도]는 대상 insert만 다시 보낸다. 이 상태에서 뒤로 가면 확인 창 “아직 학생에게 보이지 않아요. 나갈까요?” [나가기] [계속 시도]를 띄운다. 오류 안내는 `accessibilityLiveRegion`(Android)·announce(iOS)로 읽어 준다.
+- **T-15 대상 줄**: 줄 전체를 누르면 켜고 끈다. 사전 취소 학생도 고를 수 있다(팀장 결정 2026-12-08 #6). ‘전체 선택’은 참여 학생 전원(사전 취소 포함)을 켜고, 모두 켜져 있으면 ‘전체 해제’로 바뀐다.
+- **T-15 마감일**: 기기 기본 선택기에서 날짜와 시간을 함께 고른다. 고른 값은 Asia/Seoul 기준으로 보여 주고 저장한다.
 - **이름**: 학생은 닉네임만, 트레이너는 프로필 이름. 아트보드의 이름·가격·장소·날짜는 모두 예시(더미)다.
 
 ## 6. 결정 필요
