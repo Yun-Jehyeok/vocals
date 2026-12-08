@@ -1,0 +1,488 @@
+// 트레이너 첫 흐름 화면의 조회·쓰기(이슈 #71). 테이블·컬럼 이름은 docs/erd.md 그대로다.
+// 읽기·쓰기 권한은 기존 RLS가 정한다(완료 조건 A, 스키마 변경 없음). 트레이너는 자기 회차·숙제만 보인다.
+// 규칙(출결 미체크, 마감·대상 기본값, 새 제출, 숙제 상태)은 packages/shared 함수를 쓴다.
+// 쓰기는 T-15 숙제 등록(homeworks insert → 돌려받은 id로 homework_targets insert)뿐이다(결정 7).
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AttendanceStatus, LessonSessionStatus } from "@vocals/shared";
+import {
+  defaultHomeworkDueAt,
+  defaultHomeworkTargets,
+  homeworkState,
+  homeworkTitle,
+  isNewSubmission,
+  isSameSeoulDay,
+  needsAttendanceCheck,
+} from "@vocals/shared";
+import { must } from "../lib/useLoader";
+import type { Section } from "./student";
+
+type TicketBrief = { lesson_type: string; ticket_type: string; total_sessions: number };
+
+export interface SessionAttendee {
+  student_id: string;
+  nickname: string;
+  attendance: AttendanceStatus;
+  ticket_id: string | null;
+  ticket: TicketBrief | null;
+}
+
+export interface TrainerSession {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  status: LessonSessionStatus;
+  group_class_id: string | null;
+  group_name: string | null;
+  attendees: SessionAttendee[];
+}
+
+interface SessionRow {
+  id: string;
+  trainer_id: string;
+  starts_at: string;
+  ends_at: string;
+  status: LessonSessionStatus;
+  group_class_id: string | null;
+  group_classes: { name: string } | null;
+  session_attendees: {
+    student_id: string;
+    attendance: AttendanceStatus;
+    ticket_id: string | null;
+    users: { nickname: string } | null;
+    tickets: TicketBrief | null;
+  }[];
+}
+
+const SESSION_SELECT =
+  "id, trainer_id, starts_at, ends_at, status, group_class_id, group_classes(name), session_attendees(student_id, attendance, ticket_id, users!student_id(nickname), tickets(lesson_type, ticket_type, total_sessions))";
+
+const byNickname = (a: { nickname: string }, b: { nickname: string }) =>
+  a.nickname.localeCompare(b.nickname, "ko");
+
+function toSession(row: SessionRow): TrainerSession {
+  return {
+    id: row.id,
+    starts_at: row.starts_at,
+    ends_at: row.ends_at,
+    status: row.status,
+    group_class_id: row.group_class_id,
+    group_name: row.group_classes?.name ?? null,
+    attendees: row.session_attendees
+      .map((a) => ({
+        student_id: a.student_id,
+        nickname: a.users?.nickname ?? "",
+        attendance: a.attendance,
+        ticket_id: a.ticket_id,
+        ticket: a.tickets,
+      }))
+      .sort(byNickname),
+  };
+}
+
+/** 회차가 끝났고 출결 미체크 학생이 있는지 (ATT-03) */
+export function sessionNeedsCheck(session: TrainerSession, now: Date): boolean {
+  return needsAttendanceCheck({ session, attendees: session.attendees }, now);
+}
+
+/** 내 회차 전부(시작 순). T-06·T-11 */
+export async function loadMySessions(
+  client: SupabaseClient,
+  trainerId: string,
+): Promise<TrainerSession[]> {
+  const rows = must(
+    await client
+      .from("lesson_sessions")
+      .select(SESSION_SELECT)
+      .eq("trainer_id", trainerId)
+      .order("starts_at"),
+  ) as SessionRow[];
+  return rows.map(toSession);
+}
+
+// ---------------------------------------------------------------------------
+// T-06 트레이너 홈
+// ---------------------------------------------------------------------------
+
+export interface WaitingStudent {
+  ticket_id: string;
+  nickname: string;
+  ticket: TicketBrief;
+}
+
+export interface NewSubmission {
+  id: string;
+  homework_id: string;
+  homework_title: string;
+  nickname: string;
+  submitted_at: string;
+}
+
+export interface RefundRequestRow {
+  id: string;
+  created_at: string;
+  nickname: string;
+  ticket: TicketBrief;
+}
+
+export interface TrainerHomeData {
+  /** 오늘(서울) 회차, 가까운 순 (SCH-09) */
+  today: TrainerSession[];
+  /** 끝났고 출결 미체크 학생이 있는 회차, 오래된 순 (ATT-03) */
+  attendance: TrainerSession[];
+  /** 일정 입력이 필요한 학생: waiting_schedule 수강권 (PAY-05) */
+  waiting: Section<WaitingStudent[]>;
+  /** 피드백이 하나도 없는 제출 (HW-11, 2026-11-22 결정) */
+  submissions: Section<NewSubmission[]>;
+  /** 처리 전 환불 요청 (PAY-10) */
+  refunds: Section<RefundRequestRow[]>;
+}
+
+async function section<T>(run: () => Promise<T>): Promise<Section<T>> {
+  try {
+    return { ok: true, data: await run() };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * 회차를 못 읽으면 홈 전체 오류(던진다). 나머지 섹션은 따로 실패할 수 있다(design 5장 한 줄 오류).
+ */
+export async function loadTrainerHome(
+  client: SupabaseClient,
+  trainerId: string,
+  now: Date,
+): Promise<TrainerHomeData> {
+  const [sessions, waiting, submissions, refunds] = await Promise.all([
+    loadMySessions(client, trainerId),
+    section(async () => {
+      const rows = must(
+        await client
+          .from("tickets")
+          .select(
+            "id, lesson_type, ticket_type, total_sessions, created_at, enrollments!inner(trainer_id, users!student_id(nickname))",
+          )
+          .eq("status", "waiting_schedule")
+          .eq("enrollments.trainer_id", trainerId)
+          .order("created_at"),
+      ) as (TicketBrief & {
+        id: string;
+        enrollments: { trainer_id: string; users: { nickname: string } | null };
+      })[];
+      return rows.map((r) => ({
+        ticket_id: r.id,
+        nickname: r.enrollments.users?.nickname ?? "",
+        ticket: {
+          lesson_type: r.lesson_type,
+          ticket_type: r.ticket_type,
+          total_sessions: r.total_sessions,
+        },
+      }));
+    }),
+    section(async () => {
+      const rows = must(
+        await client
+          .from("submissions")
+          .select(
+            "id, homework_id, submitted_at, homeworks!inner(description, trainer_id), users!student_id(nickname), feedback_comments(id)",
+          )
+          .eq("homeworks.trainer_id", trainerId)
+          .order("submitted_at", { ascending: false }),
+      ) as {
+        id: string;
+        homework_id: string;
+        submitted_at: string;
+        homeworks: { description: string };
+        users: { nickname: string } | null;
+        feedback_comments: { id: string }[];
+      }[];
+      return rows
+        .filter((r) => isNewSubmission({ feedback_count: r.feedback_comments.length }))
+        .map((r) => ({
+          id: r.id,
+          homework_id: r.homework_id,
+          homework_title: homeworkTitle(r.homeworks.description),
+          nickname: r.users?.nickname ?? "",
+          submitted_at: r.submitted_at,
+        }));
+    }),
+    section(async () => {
+      const rows = must(
+        await client
+          .from("refund_requests")
+          .select(
+            "id, created_at, tickets!inner(lesson_type, ticket_type, total_sessions, enrollments!inner(trainer_id, users!student_id(nickname)))",
+          )
+          .eq("status", "requested")
+          .order("created_at"),
+      ) as {
+        id: string;
+        created_at: string;
+        tickets: TicketBrief & {
+          enrollments: { trainer_id: string; users: { nickname: string } | null };
+        };
+      }[];
+      // RLS가 내 학생의 요청만 보여 주지만, 화면은 내 수강 관계의 것만 한 번 더 거른다
+      return rows
+        .filter((r) => r.tickets.enrollments.trainer_id === trainerId)
+        .map((r) => ({
+          id: r.id,
+          created_at: r.created_at,
+          nickname: r.tickets.enrollments.users?.nickname ?? "",
+          ticket: {
+            lesson_type: r.tickets.lesson_type,
+            ticket_type: r.tickets.ticket_type,
+            total_sessions: r.tickets.total_sessions,
+          },
+        }));
+    }),
+  ]);
+  return {
+    today: sessions.filter((s) => isSameSeoulDay(s.starts_at, now)),
+    attendance: sessions.filter((s) => sessionNeedsCheck(s, now)),
+    waiting,
+    submissions,
+    refunds,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// T-12 회차 상세
+// ---------------------------------------------------------------------------
+
+export interface SessionHomework {
+  id: string;
+  title: string;
+  due_at: string;
+  target_count: number;
+  submitted_count: number;
+}
+
+export interface SessionDetailData {
+  session: TrainerSession;
+  homeworks: SessionHomework[];
+}
+
+async function loadOwnSession(
+  client: SupabaseClient,
+  trainerId: string,
+  sessionId: string,
+): Promise<TrainerSession | null> {
+  const row = must(
+    await client.from("lesson_sessions").select(SESSION_SELECT).eq("id", sessionId).maybeSingle(),
+  ) as SessionRow | null;
+  // 다른 트레이너의 회차는 RLS로 0행이다. 혹시 보이더라도(운영자 등) 트레이너 화면에서는 내 회차만 연다
+  if (!row || row.trainer_id !== trainerId) return null;
+  return toSession(row);
+}
+
+/** null = 볼 수 없음(내 회차가 아님) */
+export async function loadSessionDetail(
+  client: SupabaseClient,
+  trainerId: string,
+  sessionId: string,
+): Promise<SessionDetailData | null> {
+  const [session, homeworks] = await Promise.all([
+    loadOwnSession(client, trainerId, sessionId),
+    client
+      .from("homeworks")
+      .select(
+        "id, description, due_at, created_at, homework_targets(student_id), submissions(student_id)",
+      )
+      .eq("session_id", sessionId)
+      .order("created_at"),
+  ]);
+  if (!session) return null;
+  const rows = must(homeworks) as {
+    id: string;
+    description: string;
+    due_at: string;
+    homework_targets: { student_id: string }[];
+    submissions: { student_id: string }[];
+  }[];
+  return {
+    session,
+    homeworks: rows.map((h) => {
+      const targets = new Set(h.homework_targets.map((t) => t.student_id));
+      const submitted = new Set(
+        h.submissions.map((s) => s.student_id).filter((id) => targets.has(id)),
+      );
+      return {
+        id: h.id,
+        title: homeworkTitle(h.description),
+        due_at: h.due_at,
+        target_count: targets.size,
+        submitted_count: submitted.size,
+      };
+    }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// T-15 숙제 등록
+// ---------------------------------------------------------------------------
+
+export interface RegisterFormData {
+  session: TrainerSession;
+  /** 마감 기본값: 같은 수강권·같은 반의 다음 scheduled 회차 시작(HW-02, 결정 5). 없으면 null */
+  defaultDueAt: string | null;
+  /** 대상 기본값(HW-03, 결정 6) */
+  defaultTargets: string[];
+}
+
+/** null = 볼 수 없음(내 회차가 아님) */
+export async function loadRegisterForm(
+  client: SupabaseClient,
+  trainerId: string,
+  sessionId: string,
+): Promise<RegisterFormData | null> {
+  const session = await loadOwnSession(client, trainerId, sessionId);
+  if (!session) return null;
+  const later = must(
+    await client
+      .from("lesson_sessions")
+      .select("id, starts_at, status, group_class_id, session_attendees(ticket_id)")
+      .eq("trainer_id", trainerId)
+      .gt("starts_at", session.starts_at)
+      .order("starts_at"),
+  ) as {
+    id: string;
+    starts_at: string;
+    status: LessonSessionStatus;
+    group_class_id: string | null;
+    session_attendees: { ticket_id: string | null }[];
+  }[];
+  const ticketId = session.group_class_id ? null : (session.attendees[0]?.ticket_id ?? null);
+  return {
+    session,
+    defaultDueAt: defaultHomeworkDueAt({
+      session,
+      ticketId,
+      sessions: later.map((s) => ({
+        id: s.id,
+        starts_at: s.starts_at,
+        status: s.status,
+        group_class_id: s.group_class_id,
+        ticket_ids: s.session_attendees.flatMap((a) => (a.ticket_id ? [a.ticket_id] : [])),
+      })),
+    }),
+    defaultTargets: defaultHomeworkTargets({ session, attendees: session.attendees }),
+  };
+}
+
+/** 숙제 만들기. 돌려받은 id로 대상을 잇는다(클라이언트는 id를 정하지 않는다). 실패하면 던진다 */
+export async function createHomework(
+  client: SupabaseClient,
+  input: { trainerId: string; sessionId: string; description: string; dueAt: string },
+): Promise<string> {
+  const row = must(
+    await client
+      .from("homeworks")
+      .insert({
+        session_id: input.sessionId,
+        trainer_id: input.trainerId,
+        description: input.description,
+        due_at: input.dueAt,
+      })
+      .select("id")
+      .single(),
+  ) as { id: string } | null;
+  if (!row?.id) throw new Error("no id");
+  return row.id;
+}
+
+/** 대상 학생 잇기(HW-03). 숙제가 이미 있으면 이것만 다시 부른다(결정 7) */
+export async function linkHomeworkTargets(
+  client: SupabaseClient,
+  homeworkId: string,
+  studentIds: readonly string[],
+): Promise<void> {
+  must(
+    await client
+      .from("homework_targets")
+      .insert(studentIds.map((student_id) => ({ homework_id: homeworkId, student_id }))),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// T-17 숙제 제출 현황
+// ---------------------------------------------------------------------------
+
+export interface TargetStatus {
+  student_id: string;
+  nickname: string;
+  submission_count: number;
+  last_submitted_at: string | null;
+  has_feedback: boolean;
+  state: ReturnType<typeof homeworkState>;
+}
+
+export interface HomeworkStatusData {
+  id: string;
+  title: string;
+  description: string;
+  due_at: string;
+  session_starts_at: string | null;
+  /** 그룹은 반 이름, 1:1은 학생 닉네임 */
+  who: string | null;
+  submitted: TargetStatus[];
+  pending: TargetStatus[];
+}
+
+/** null = 볼 수 없음(내가 낸 숙제가 아님) */
+export async function loadHomeworkStatus(
+  client: SupabaseClient,
+  trainerId: string,
+  homeworkId: string,
+  now: Date,
+): Promise<HomeworkStatusData | null> {
+  const row = must(
+    await client
+      .from("homeworks")
+      .select(
+        "id, trainer_id, description, due_at, lesson_sessions(starts_at, group_classes(name)), homework_targets(student_id, users!student_id(nickname)), submissions(id, student_id, submitted_at, feedback_comments(id))",
+      )
+      .eq("id", homeworkId)
+      .maybeSingle(),
+  ) as {
+    id: string;
+    trainer_id: string;
+    description: string;
+    due_at: string;
+    lesson_sessions: { starts_at: string; group_classes: { name: string } | null } | null;
+    homework_targets: { student_id: string; users: { nickname: string } | null }[];
+    submissions: {
+      id: string;
+      student_id: string;
+      submitted_at: string;
+      feedback_comments: { id: string }[];
+    }[];
+  } | null;
+  if (!row || row.trainer_id !== trainerId) return null;
+  // 대상이 아닌 학생은 보이지 않는다(HW-12)
+  const targets: TargetStatus[] = row.homework_targets.map((t) => {
+    const mine = row.submissions.filter((s) => s.student_id === t.student_id);
+    const times = mine.map((s) => s.submitted_at).sort();
+    const last = times[times.length - 1] ?? null;
+    return {
+      student_id: t.student_id,
+      nickname: t.users?.nickname ?? "",
+      submission_count: mine.length,
+      last_submitted_at: last,
+      has_feedback: mine.some((s) => s.feedback_comments.length > 0),
+      state: homeworkState({ due_at: row.due_at, submission_count: mine.length }, now),
+    };
+  });
+  targets.sort(byNickname);
+  const groupName = row.lesson_sessions?.group_classes?.name ?? null;
+  return {
+    id: row.id,
+    title: homeworkTitle(row.description),
+    description: row.description,
+    due_at: row.due_at,
+    session_starts_at: row.lesson_sessions?.starts_at ?? null,
+    who: groupName ?? (targets.length === 1 ? (targets[0]?.nickname ?? null) : null),
+    submitted: targets.filter((t) => t.state.submitted),
+    pending: targets.filter((t) => !t.state.submitted),
+  };
+}

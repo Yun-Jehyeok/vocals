@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { needsAttendanceCheck } from "./attendance";
 import { defaultHomeworkDueAt, defaultHomeworkTargets, isNewSubmission } from "./homework";
+import { landingScreen } from "./landing";
 
 describe("defaultHomeworkDueAt (HW-02, 팀장 결정 5)", () => {
   const home = { id: "h", starts_at: "2026-11-23T01:00:00Z", group_class_id: null };
@@ -72,5 +73,39 @@ describe("isNewSubmission (HW-11)", () => {
   it("HW-11 피드백 수로만 정한다", () => {
     expect(isNewSubmission({ feedback_count: 0 })).toBe(true);
     expect(isNewSubmission({ feedback_count: 2 })).toBe(false);
+  });
+});
+
+describe("landingScreen 트레이너 (AUTH-02, 팀장 결정 3)", () => {
+  const trainer = { role: "trainer" as const, status: "active" as const };
+  const base = { hasSession: true, user: trainer, enrollmentCount: 0 };
+  it("AUTH-02 approved·suspended 트레이너는 T-06", () => {
+    expect(landingScreen({ ...base, trainerApproval: "approved" })).toBe("T-06");
+    expect(landingScreen({ ...base, trainerApproval: "suspended" })).toBe("T-06");
+  });
+  it("AUTH-02 pending·rejected·프로필 없음은 준비 중 자리 표시", () => {
+    expect(landingScreen({ ...base, trainerApproval: "pending" })).toBe("role-pending");
+    expect(landingScreen({ ...base, trainerApproval: "rejected" })).toBe("role-pending");
+    expect(landingScreen({ ...base, trainerApproval: null })).toBe("role-pending");
+    expect(landingScreen(base)).toBe("role-pending");
+  });
+  it("AUTH-02 탈퇴한 트레이너는 승인돼 있어도 준비 중 자리 표시", () => {
+    expect(
+      landingScreen({
+        ...base,
+        user: { role: "trainer", status: "withdrawn" },
+        trainerApproval: "approved",
+      }),
+    ).toBe("role-pending");
+  });
+  it("AUTH-02 학생에게 승인 상태를 넘겨도 학생 분기 그대로", () => {
+    expect(
+      landingScreen({
+        hasSession: true,
+        user: { role: "student", status: "active" },
+        enrollmentCount: 1,
+        trainerApproval: "approved",
+      }),
+    ).toBe("S-04");
   });
 });

@@ -1,4 +1,4 @@
-// 트레이너·운영자·탈퇴 계정으로 로그인했을 때(#63 결정 1): "이 역할 화면은 준비 중" 자리 표시 + 로그아웃.
+// 승인 전·거절된 트레이너, 운영자, 탈퇴 계정으로 로그인했을 때(#63 결정 1, #71 결정 3): "이 역할 화면은 준비 중" 자리 표시 + 로그아웃.
 // #56 "가입 이어서 하기" 자리 표시와 같은 모양. 역할 탭은 개발 모드 "탭 미리보기"로만 연다(2026-11-23 결정).
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -38,7 +38,7 @@ export function RolePendingScreen() {
         icon="clock"
         tone="primary"
         title="이 역할 화면은 준비 중이에요"
-        description="지금은 학생 화면만 열려 있어요. 준비되면 여기서 이어서 쓸 수 있어요."
+        description="지금은 이 계정으로 쓸 수 있는 화면이 없어요. 준비되면 여기서 이어서 쓸 수 있어요."
       >
         {failed ? (
           <Text accessibilityRole="alert" style={styles.error}>

@@ -34,7 +34,7 @@ export function SectionHeader({
   action,
 }: {
   title: string;
-  count?: number;
+  count?: number | undefined;
   action?: { label: string; onPress: () => void } | undefined;
 }) {
   return (
