@@ -103,25 +103,35 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     ]);
   });
 
-  // #63부터 앱이 DB를 읽는다(AUTH-02 로그인 뒤 분기, 학생 첫 흐름 화면). 쓰기·rpc·schema는 아직 범위 밖이다
+  // #63부터 앱이 DB를 읽는다(AUTH-02 로그인 뒤 분기, 학생 첫 흐름 화면). 쓰기·rpc·schema는 범위 밖이다
   // (#63 "만들지 않는 것": 다른 화면으로 가는 버튼은 '준비 중' 안내만, 데이터를 쓰지 않는다).
-  it("이슈 범위(#56→#63): 앱 코드가 DB에 쓰지 않는다(.insert( · .update( · .upsert( · .delete( · .rpc( · .schema( 호출 없음)", () => {
+  // #71부터 트레이너 숙제 등록(T-15)의 두 insert만 허용한다: homeworks, homework_targets(팀장 결정 7 2026-12-08, 클라이언트 두 번 쓰기).
+  // 그 밖의 쓰기(update·upsert·delete, 다른 테이블 insert)와 rpc·schema는 계속 막는다.
+  const ALLOWED_WRITES = new Set(["insert homeworks", "insert homework_targets"]);
+  it("이슈 범위(#56→#63→#71): 앱 코드는 #71 숙제 등록 insert(homeworks·homework_targets) 말고 DB에 쓰지 않는다(rpc·schema 없음)", () => {
     const hits: string[] = [];
+    const allowed: string[] = [];
     for (const file of appSourceFiles()) {
       const text = stripComments(read(file));
       for (const m of text.matchAll(/\??\.\s*(insert|update|upsert|delete|rpc|schema)\s*\(/g)) {
         // 내장 객체(Map·Set의 delete 등)는 빼고 본다: 같은 문장에 .from(이 있거나 supabase.로 부를 때만 센다
-        const before = text.slice(Math.max(0, (m.index ?? 0) - 200), m.index ?? 0);
-        if (
+        const before = text.slice(Math.max(0, (m.index ?? 0) - 300), m.index ?? 0);
+        const fromCall = before.match(/\.from\s*\(\s*["'`]([\w]+)["'`]\s*\)[^;]*$/);
+        const isQuery =
+          Boolean(fromCall) ||
           /\.from\s*\([^)]*\)[^;]*$/.test(before) ||
-          /supabase\s*$/.test(before) ||
-          /^(rpc|schema)$/.test(m[1] as string)
-        ) {
-          hits.push(`${rel(file)}: ${m[0]}`);
-        }
+          /supabase\s*$/.test(before);
+        if (!isQuery && !/^(rpc|schema)$/.test(m[1] as string)) continue;
+        const key = `${m[1]} ${fromCall?.[1] ?? "?"}`;
+        if (ALLOWED_WRITES.has(key)) allowed.push(`${rel(file)}: ${key}`);
+        else hits.push(`${rel(file)}: ${m[0]} (${key})`);
       }
     }
     expect(hits).toEqual([]);
+    // 허용 목록 밖으로 넓어지지 않았는지: 허용한 쓰기는 두 종류뿐이다
+    expect(new Set(allowed.map((a) => a.split(": ")[1])).size).toBeLessThanOrEqual(
+      ALLOWED_WRITES.size,
+    );
   });
 
   it("CLAUDE.md 보안: 앱 코드의 console 호출이 세션·토큰·사용자 정보를 넘기지 않는다", () => {

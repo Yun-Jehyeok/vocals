@@ -812,6 +812,19 @@ function rowOf(app: App, name: string): string {
     .filter((i) => i >= 0);
   return text.slice(after, ends.length ? Math.min(...ends) : undefined);
 }
+/** 트리 순서에서 date 글자 다음에 처음 나오는 time 글자 요소 */
+function timeAfter(app: App, date: RegExp, time: RegExp): Node {
+  const nodes = allNodes(app).filter((n) => n.children.some((c) => typeof c === "string"));
+  const own = (n: Node) => n.children.filter((c): c is string => typeof c === "string").join("");
+  const start = nodes.findIndex((n) => date.test(own(n)));
+  if (start < 0) throw new Error(`${String(date)}가 화면에 없다`);
+  const hit = nodes.slice(start).find((n) => time.test(own(n)));
+  if (!hit) throw new Error(`${String(date)} 다음에 ${String(time)}가 없다`);
+  return hit;
+}
+/** 섹션 제목처럼 그 글자 하나만 든 요소가 있는가(설명 문장 속 낱말은 세지 않는다) */
+const hasHeading = (app: App, title: string) =>
+  app.screen.queryAllByText(title, { exact: true }).length > 0;
 const LOADING_LABEL = "불러오는 중";
 const loadingShown = (app: App) => app.screen.queryAllByLabelText(LOADING_LABEL).length > 0;
 function tab(app: App, label: string) {
@@ -917,6 +930,10 @@ const SECTION_ORDER = [T06.today, T06.attendance, T06.waiting, T06.submissions, 
 async function login(world: WorldOptions = {}, userId = ME) {
   d().tables = buildTrainerWorld(world);
   d().userId = userId;
+  // 한 테스트에서 앱을 두 번 켤 때 앞의 로그인 세션이 기기 저장소에 남아 있으면 C-02를 건너뛴다. 새로 로그인한다
+  d().memoryStore = {};
+  d().asyncStore = {};
+  d().secureStore = {};
   const app = await startApp();
   await press(app, await app.screen.findByRole("button", { name: KAKAO_LABEL }));
   return app;
@@ -1022,6 +1039,8 @@ describe("#71 T-06 홈 — SCH-09, ATT-03, PAY-05, PAY-10, HW-11", () => {
   it("C2 ATT-03 PAY-05 PAY-10 HW-11 섹션과 건수: 출결 체크 필요 2, 일정 입력 필요 1, 새 숙제 제출 1, 환불 요청 1 (화면 순서대로)", async () => {
     const app = await loginToTrainerHome();
     expectOrder(app, SECTION_ORDER);
+    // 짝: 섹션 제목은 제목 하나만 든 요소다(C3·C2 숨김 판정이 헛돌지 않음을 보인다)
+    expect(SECTION_ORDER.filter((t) => !hasHeading(app, t))).toEqual([]);
     const countOf = (title: string, next: string | null) =>
       between(app, title, next)
         .split("\n")
@@ -1048,8 +1067,9 @@ describe("#71 T-06 홈 — SCH-09, ATT-03, PAY-05, PAY-10, HW-11", () => {
     const text = allText(app);
     expect(text).toContain(T06.today);
     expect(text).toContain(T06.attendance);
-    expect(text).not.toContain(T06.waiting);
-    expect(text).not.toContain(T06.refunds);
+    expect(hasHeading(app, T06.waiting)).toBe(false);
+    expect(hasHeading(app, T06.refunds)).toBe(false);
+    expect(text).not.toContain("가을하늘");
   });
 
   it("C3 할 일이 모두 없으면 빈 화면 카드('확인할 일이 모두 끝났어요'), 오늘의 레슨은 '오늘은 레슨이 없어요.'", async () => {
@@ -1058,8 +1078,12 @@ describe("#71 T-06 홈 — SCH-09, ATT-03, PAY-05, PAY-10, HW-11", () => {
     const text = allText(app);
     expect(text).toContain(T06.today);
     expect(text).toContain(T06.emptyToday);
-    for (const t of [T06.attendance, T06.waiting, T06.submissions, T06.refunds])
-      expect(text).not.toContain(t);
+    // 할 일 섹션(제목·줄)이 하나도 없다. 빈 카드 설명 문장에 섹션 이름이 들어가는 것은 괜찮다(아트보드 문구)
+    expect(
+      [T06.attendance, T06.waiting, T06.submissions, T06.refunds].filter((t) => hasHeading(app, t)),
+    ).toEqual([]);
+    expect(app.screen.queryAllByText("출결 체크", { exact: true })).toHaveLength(0);
+    expect(app.screen.queryAllByText("일정 입력", { exact: true })).toHaveLength(0);
   });
 
   it("C3 로딩: 300ms 넘게 걸리면 스켈레톤('불러오는 중')", async () => {
@@ -1159,10 +1183,9 @@ describe("#71 T-11 일정 — SCH-09 (팀장 결정 4)", () => {
   it("C5 회차를 누르면 T-12", async () => {
     const app = await loginToTrainerHome();
     await press(app, tab(app, "일정"));
-    await press(
-      app,
-      (await app.screen.findAllByText(/11월 21일 \(토\)/, {}, { timeout: 3000 }))[0],
-    );
+    // 날짜 머리 아래에 회차를 묶어도(디자인 T-11), 줄 안에 날짜를 써도 되게 그 날짜 다음의 회차 시각 줄을 누른다
+    await app.screen.findAllByText(/11월 21일 \(토\)/, {}, { timeout: 3000 });
+    await press(app, timeAfter(app, /11월 21일 \(토\)/, /오후 7:00/));
     await app.lib.waitFor(() => {
       const text = allText(app);
       expect(text).toContain("결석");
