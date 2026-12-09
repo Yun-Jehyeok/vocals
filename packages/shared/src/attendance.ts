@@ -4,7 +4,7 @@ import type {
   LessonSessionStatus,
   TicketEndReason,
   TicketStatus,
-} from "./domain";
+} from "./domain.ts";
 
 /**
  * 출결 상태가 수강권 1회를 차감하는지 (PRD ATT-02).

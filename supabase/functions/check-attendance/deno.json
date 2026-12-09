@@ -1,6 +1,5 @@
 {
   "imports": {
     "@vocals/shared": "../../../packages/shared/src/index.ts"
-  },
-  "unstable": ["sloppy-imports"]
+  }
 }

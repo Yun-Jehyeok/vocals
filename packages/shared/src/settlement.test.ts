@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sessionAmount } from "./settlement";
+import { sessionAmount } from "./settlement.ts";
 
 function allAmounts(pricePaid: number, totalSessions: number): number[] {
   return Array.from({ length: totalSessions }, (_, i) =>

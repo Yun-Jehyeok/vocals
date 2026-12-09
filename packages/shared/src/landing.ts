@@ -1,4 +1,4 @@
-import type { TrainerApprovalStatus, UserRole, UserStatus } from "./domain";
+import type { TrainerApprovalStatus, UserRole, UserStatus } from "./domain.ts";
 
 /**
  * 로그인 뒤 갈 화면 (AUTH-02, docs/screens.md 1장, 2026-11-30 결정 1, 2026-12-08 결정 3).

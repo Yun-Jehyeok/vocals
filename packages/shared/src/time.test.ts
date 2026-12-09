@@ -5,7 +5,7 @@ import {
   formatSeoulTime12,
   formatSeoulTime24,
   isSameSeoulDay,
-} from "./time";
+} from "./time.ts";
 
 describe("Asia/Seoul 시각 표시 (SCH-09, HW-11, 2026-11-21 결정 #32)", () => {
   it("SCH-09 UTC 시각을 KST 날짜·요일·오전/오후로 보인다", () => {

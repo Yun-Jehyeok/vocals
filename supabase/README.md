@@ -152,7 +152,7 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
 레포 루트에서 실행한다.
 
 ```sh
-git checkout main && git pull
+git checkout main && git pull                          # merge 전 확인이면 main 대신 PR 브랜치(예: feat/73-attendance)
 supabase --version                                     # 3.x인지 확인
 supabase login                                         # 이미 로그인했으면 건너뛴다
 
@@ -162,6 +162,8 @@ supabase functions list --project-ref lzymeasuarakudsbsvpt                     #
 ```
 
 - `--project-ref`는 매번 `lzymeasuarakudsbsvpt`로 직접 적는다. 출력 첫머리나 대시보드 주소(`/project/lzymeasuarakudsbsvpt/functions`)의 ref가 다르면 멈춘다.
+- CLI 3.x가 `--project-ref`는 폐기 예정이니 `--remote=<ref>`를 쓰라고 경고해도 위 명령을 그대로 쓴다(경고일 뿐 배포는 된다).
+- Docker가 없으면 CLI가 파일을 올리고 서버에서 번들한다. 서버 번들러는 확장자를 추측하지 않으므로 `packages/shared`와 함수 폴더의 상대 import는 `.ts`까지 적는다(#73).
 - 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/check-attendance`다. 앱은 `supabase.functions.invoke("check-attendance", …)`로 부른다.
 - 다시 배포하면 같은 이름의 함수가 새 코드로 바뀐다(DB는 바뀌지 않는다).
 

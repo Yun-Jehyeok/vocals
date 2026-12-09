@@ -7,7 +7,7 @@ import {
   selectableAttendances,
   ticketAcceptsAttendance,
   ticketAfterDeduction,
-} from "./attendance";
+} from "./attendance.ts";
 
 describe("isDeducted (PRD ATT-02)", () => {
   it.each(["present", "absent", "makeup"] as const)("%s은 수강권을 차감한다", (status) => {
