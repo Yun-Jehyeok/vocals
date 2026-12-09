@@ -157,7 +157,7 @@ async function record(
       `select a.id, a.student_id, a.ticket_id, a.attendance::text as attendance
          from public.session_attendees a
         where a.session_id = $1::uuid
-          and a.student_id in (select jsonb_array_elements_text($2::jsonb)::uuid)
+          and a.student_id in (select jsonb_array_elements_text(($2::text)::jsonb)::uuid)
         order by a.id
         for update`,
       [sessionId, JSON.stringify(requests.map((r) => r.student_id))],
@@ -193,7 +193,7 @@ async function record(
       await tx.query<TicketRow>(
         `select t.id, t.remaining_sessions, t.total_sessions, t.price_paid, t.status::text as status
            from public.tickets t
-          where t.id in (select jsonb_array_elements_text($1::jsonb)::uuid)
+          where t.id in (select jsonb_array_elements_text(($1::text)::jsonb)::uuid)
           order by t.id
           for update`,
         [JSON.stringify(ticketIds)],
@@ -241,7 +241,7 @@ async function record(
     if (after.one_left) {
       const payload: NotificationPayloads["ticket_one_left"] = { ticket_id: ticket.id };
       await tx.query(
-        `insert into public.notifications (user_id, type, payload) values ($1::uuid, 'ticket_one_left', $2::jsonb)`,
+        `insert into public.notifications (user_id, type, payload) values ($1::uuid, 'ticket_one_left', ($2::text)::jsonb)`,
         [attendee.student_id, JSON.stringify(payload)],
       );
     }
