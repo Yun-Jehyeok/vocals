@@ -7,7 +7,7 @@
 - `tests/` — 권한(RLS)·스키마 테스트와 로컬 DB용 Supabase shim
 - `tests/acceptance/` — 이슈별 인수 테스트. QA만 쓴다(아래 "인수 테스트")
 - `scripts/` — 로컬 DB 명령, ERD 드리프트 센서
-- `functions/` — Edge Functions. 아직 만들지 않음.
+- `functions/` — Edge Functions(서버 함수). 지금은 `check-attendance`(출결 체크, 이슈 #73) 하나다. 배포는 PM이 한다(아래 "서버 함수 배포").
 
 ## 로컬 DB
 
@@ -127,6 +127,55 @@ supabase migration list --remote                       # Local과 Remote 칸이 
 - `supabase config push`: `config.toml`의 최소 설정으로 원격의 Auth 등 설정을 덮어쓴다.
 - 팀장과 정하지 않은 `supabase migration repair`, `db pull`, `db push --include-all`: 원격의 마이그레이션 이력이나 로컬 파일을 바꾼다.
 - 대시보드(테이블 편집기·SQL 편집기)에서 스키마를 직접 바꾸기. 스키마는 `migrations/`의 새 파일로만 바꾼다.
+
+## 서버 함수 배포
+
+Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`)에 배포하는 방법. 마이그레이션처럼 PM이 자기 컴퓨터에서 Supabase CLI로 한다(이슈 #73, 2026-11-23 절차와 같은 방식). 에이전트와 CI는 배포하지 않는다.
+
+### 함수 목록
+
+| 함수               | 폴더                          | 하는 일                                                                                                                                                                                  |
+| ------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check-attendance` | `functions/check-attendance/` | 트레이너가 지난 회차의 미체크 출결을 기록한다. 차감·회차 금액·1회 남음 알림 행·횟수 소진(`used_up`)과 연습 영상 `purge_after`를 한 트랜잭션으로 쓴다(ATT-01~03, STL-02, PAY-05, PAY-07). |
+
+- `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
+- 함수가 읽는 비밀 값은 Supabase가 배포된 함수에 넣어 주는 환경 변수(`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`)뿐이다. 레포·`.env`·`supabase secrets set`에 따로 넣을 값은 없다.
+- 함수 로그에는 오류 종류(이름·SQLSTATE)만 남긴다. 요청 본문, 실명·생년월일·전화번호 같은 개인정보는 남기지 않는다.
+
+### 준비물
+
+- 위 "테스트 프로젝트에 올리기"의 준비물과 같다(최신 main, Supabase CLI 3.x, 테스트 프로젝트가 있는 조직의 계정). DB 비밀번호는 필요 없다.
+- 이 함수가 쓰는 테이블의 마이그레이션이 먼저 올라가 있어야 한다(`supabase migration list --remote`에서 Local과 Remote 칸이 모두 채워짐).
+
+### 순서
+
+레포 루트에서 실행한다.
+
+```sh
+git checkout main && git pull
+supabase --version                                     # 3.x인지 확인
+supabase login                                         # 이미 로그인했으면 건너뛴다
+
+supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 대상 ref 확인. 처음이면 목록이 비어 있다
+supabase functions deploy check-attendance --project-ref lzymeasuarakudsbsvpt  # 배포
+supabase functions list --project-ref lzymeasuarakudsbsvpt                     # check-attendance가 ACTIVE인지 확인
+```
+
+- `--project-ref`는 매번 `lzymeasuarakudsbsvpt`로 직접 적는다. 출력 첫머리나 대시보드 주소(`/project/lzymeasuarakudsbsvpt/functions`)의 ref가 다르면 멈춘다.
+- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/check-attendance`다. 앱은 `supabase.functions.invoke("check-attendance", …)`로 부른다.
+- 다시 배포하면 같은 이름의 함수가 새 코드로 바뀐다(DB는 바뀌지 않는다).
+
+### 실패하면
+
+- 다시 시도하거나 다른 플래그를 붙이지 않는다. 함수 코드·`deno.json`·`config.toml`을 고치지 않는다.
+- 실패한 명령과 오류 메시지 전체를 팀장에게 보낸다(토큰·비밀번호는 빼고). 특히 `packages/shared`를 가져오지 못한다는 오류, 앱에서 부를 때 게이트웨이가 401(`Invalid JWT`)을 돌려주는 경우는 그대로 알린다.
+
+### 하지 말 것
+
+- 운영 프로젝트(생기면)나 다른 프로젝트에 배포하기. `--project-ref`를 빼고 배포하지 않는다.
+- `--no-verify-jwt` 붙이기, 대시보드에서 "Enforce JWT verification" 끄기: 로그인하지 않은 요청도 함수까지 들어온다.
+- `supabase secrets set`으로 비밀 값 넣기, 대시보드 함수 편집기에서 코드를 직접 고치기. 코드는 레포 PR로만 바꾼다.
+- `supabase functions delete`, `supabase config push`
 
 ## 테스트 프로젝트 더미 데이터
 
