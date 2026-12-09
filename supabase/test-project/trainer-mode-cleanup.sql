@@ -14,6 +14,8 @@ begin
   from public.trainer_profiles tp
   where tp.link_slug = 'dummy71-trainer';
 
+  -- 앱에서 출결을 기록하면 생기는 1회 남음 알림(#73)
+  delete from public.notifications where user_id::text like prefix;
   delete from public.feedback_comments where submission_id::text like prefix;
   delete from public.submissions where id::text like prefix;
   delete from public.videos where id::text like prefix;
