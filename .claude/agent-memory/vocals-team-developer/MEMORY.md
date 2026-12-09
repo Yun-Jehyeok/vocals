@@ -59,3 +59,4 @@
 - 트레이너 상세 화면 주소는 인수 테스트 routeFor 키워드와 겹치지 않게 정한다(`session/[id]/attendance.tsx`처럼 대괄호로 끝나지 않으면 sessionRoute 후보에서 빠짐)(#73).
 - PR 본문을 gh api PATCH로 고치면 "🤖 Generated with" 줄은 저장되지 않는다. 다시 넣으려 하지 말고 보고에 적는다(#73).
 - packages/shared의 상대 import는 `.ts`까지 적는다. Supabase 서버 번들(Docker 없는 deploy)과 CLI 자산 수집은 확장자를 추측하지 않고 sloppy-imports도 듣지 않는다. `allowImportingTsExtensions`는 프로그램 단위라 shared를 컴파일하는 앱 tsconfig에도 둔다(#73).
+- postgres.js(서버 함수 index.ts)는 jsonb 파라미터를 다시 JSON.stringify한다. 이미 문자열로 만든 JSON은 `($n::text)::jsonb`로 받는다. PGlite 테스트로는 재현되지 않으니 /usr/lib/postgresql/16 임시 클러스터 + postgres.js로 한 번 돌려 본다(#73, 실기기 22023).
