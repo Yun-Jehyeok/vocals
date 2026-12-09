@@ -1,7 +1,7 @@
 // T-06 트레이너 홈(SCH-09, ATT-03, PAY-05, PAY-10, HW-11, design T-06):
 // 인사말·오늘 날짜 → 오늘의 레슨(→ T-12) → 출결 체크가 필요한 회차 → 일정 입력이 필요한 학생 → 새 숙제 제출 → 환불 요청.
 // 섹션 제목 옆에 건수. 오늘의 레슨은 항상 보이고, 나머지는 항목이 없으면 숨긴다. 모두 없으면 '확인할 일이 모두 끝났어요'.
-// [출결 체크](T-13)·[일정 입력](T-09)·새 제출 줄(T-18)·환불 요청 줄(T-20)은 이번 범위 밖이라 "준비 중" 안내만(이슈 #71).
+// [출결 체크]는 그 회차의 T-13을 연다(#73). [일정 입력](T-09)·새 제출 줄(T-18)·환불 요청 줄(T-20)은 "준비 중" 안내만(#71).
 import { formatSeoulDate } from "@vocals/shared";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
@@ -208,7 +208,10 @@ function HomeContent({
                     label="출결 체크"
                     variant="secondary"
                     size="md"
-                    onPress={() => showPreparing("출결 체크")}
+                    onPress={() => {
+                      markUserRequest();
+                      router.push(`/session/${s.id}/attendance`);
+                    }}
                   />
                 </View>
               </ListRow>

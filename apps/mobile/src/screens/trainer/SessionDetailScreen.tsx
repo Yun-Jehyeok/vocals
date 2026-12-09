@@ -1,7 +1,7 @@
 // T-12 레슨 회차 상세(SCH-03, SCH-06, SCH-09, ATT-03, ATT-05, HW-01, design T-12). 탭바 없음.
-// 배지 → 일시 → 메타 → 학생(출결 배지) → [출결 체크](끝났고 미체크가 있을 때) → 이 회차 숙제(→ T-17) → 회차 관리
-// → 하단 고정 [숙제 등록](→ T-15). 취소된 회차는 안내 카드만 두고 숙제·출결 체크·회차 관리·[숙제 등록]을 그리지 않는다.
-// [출결 체크](T-13)·일정 변경·회차 취소는 이번 범위 밖이라 "준비 중" 안내만(이슈 #71).
+// 배지 → 일시 → 메타 → 학생(출결 배지) → [출결 체크](시작했고 none 학생이 있을 때, → T-13) → 이 회차 숙제(→ T-17)
+// → 회차 관리 → 하단 고정 [숙제 등록](→ T-15). 취소된 회차는 안내 카드만 두고 숙제·출결 체크·회차 관리·[숙제 등록]을 그리지 않는다.
+// [출결 체크]는 시작한 회차(끝나기 전 포함)에 보인다(결정 2026-12-09 (1), #73). 일정 변경·회차 취소는 "준비 중" 안내만(#71).
 // 다른 트레이너의 회차는 RLS로 0행이라 "볼 수 없음" 상태다.
 import { useRouter } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -16,7 +16,7 @@ import { Avatar } from "../../components/Media";
 import { Skeleton, SkeletonBlock } from "../../components/Skeleton";
 import { StateView } from "../../components/StateView";
 import type { SessionDetailData } from "../../data/trainer";
-import { loadSessionDetail, sessionNeedsCheck } from "../../data/trainer";
+import { loadSessionDetail, sessionHasRecordable } from "../../data/trainer";
 import {
   dueLabel,
   initials,
@@ -152,12 +152,15 @@ function Detail({ detail, now }: { detail: SessionDetailData; now: Date }) {
             </ListRow>
           ))}
         </Card>
-        {!canceled && sessionNeedsCheck(session, now) ? (
+        {!canceled && sessionHasRecordable(session, now) ? (
           <Button
             label="출결 체크"
             variant="secondary"
             size="md"
-            onPress={() => showPreparing("출결 체크")}
+            onPress={() => {
+              markUserRequest();
+              router.push(`/session/${session.id}/attendance`);
+            }}
           />
         ) : null}
       </View>
