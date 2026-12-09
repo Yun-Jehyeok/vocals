@@ -121,8 +121,9 @@ erDiagram
   - `user_private_profiles`: 본인인증 결과 중 실명·생년월일·휴대폰 번호. 본인, 운영자, 자기 학생의 트레이너가 본다. "자기 학생"은 그 트레이너의 `tickets` 중 `status`가 `waiting_schedule` 또는 `active`인 것이 있는 학생이다(3장의 테이블이 생긴 뒤 구현). (AUTH-03, AUTH-09, ADM-07, 화면 A-01, T-08)
   - `user_account_records`: 중복 가입 확인용 연계정보와 탈퇴 일정. 본인과 운영자만 본다. 트레이너는 자기 학생 것도 보지 못한다. (AUTH-03, AUTH-08, AUTH-09)
   - 두 테이블 모두 클라이언트가 쓰지 않고 서버가 쓴다. 본인인증을 하지 않는 운영자 계정에는 행이 없을 수 있다.
+  - 파일럿 계정(본인인증 없이 가입, PM 결정 2026-12-09)에는 `user_private_profiles` 행이 없다. `user_account_records`는 `identity_key` 없이(null, 컬럼이 null을 허용함) 탈퇴 일정용으로 둔다. 본인인증이 붙으면 서버가 채운다. 스키마는 바꾸지 않는다.
   - `trainer_business_profiles`: 사업자 유형과 정산 정보. 그 트레이너와 운영자만 본다. `business_type`, `business_registration_no`는 `pending` 동안만 트레이너가 고치고, 그 뒤에는 운영자만 고친다. `payout_seller_id`, `payout_account_masked`는 서버가 쓴다. (AUTH-04, 화면 T-23, A-01, A-05)
-- 본인인증 결과로 만 19세 미만이면 `users`를 만들지 않는다. (AUTH-03)
+- 본인인증 결과로 만 19세 미만이면 `users`를 만들지 않는다. (AUTH-03) 파일럿에서는 본인인증이 없어 이 판정을 하지 않는다(AUTH-03 파일럿 예외).
 - 본인인증 결과 중 실명, 생년월일, 휴대폰 번호, 중복 가입 확인용 연계정보만 저장한다. 저장 범위는 개인정보 처리방침에 적는다.
 - 탈퇴하면 `users.status = withdrawn`, `user_account_records`의 `withdrawn_at = 탈퇴일`, `purge_after = 탈퇴일 + 약 6개월`로 두고, 그날이 지나면 계정 정보와 영상을 지운다. 영상은 용도(`profile`·`example`·`practice`)와 관계없이 지운다(5장). (PM 결정 2026-11-21) 결제·정산 기록은 법정 기간 동안 남긴다. (AUTH-08)
 - 승인 전(`pending`)에는 `link_slug`로 프로필을 열 수 없다. 목록에는 `approved`이면서 `listed = true`인 트레이너만 나온다. (AUTH-05, MKT-01, MKT-07)

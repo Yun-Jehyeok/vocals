@@ -113,6 +113,7 @@
 - 예전에 많이 쓰던 Firebase Dynamic Links는 2025년 8월 25일에 서비스가 끝났다. 지금은 Branch, AppsFlyer, Airbridge 같은 딥링크 서비스를 쓰거나, OS 기본 기능(Universal Links / App Links)으로 직접 만든다. OS 기본 기능만으로는 설치 후 이어지기가 안 된다.
 - **Airbridge DeepLink Plan**: 월 사용자 1만 명까지 무료이고, 그 뒤로 1,000명당 월 3달러다. 디퍼드 딥링크, 우리 도메인 링크, QR 코드, 클릭·설치 통계를 준다. 국내 회사라 카카오톡 공유 환경을 잘 안다.
 - **추천: Airbridge**. 도입 전에 Expo 환경 SDK 지원을 확인한다. 이로써 PRD 결정 필요 1(딥링크 방식)이 정해진다.
+- **파일럿**(PM 결정 2026-12-09, #77): Airbridge 없이 앱 scheme 링크(`vocals://…`)와 링크 붙여 넣기(S-05)로 합류한다. 앱은 TestFlight·Play 비공개 테스트로 먼저 설치한다. Airbridge는 정식 출시 전에 붙인다.
 
 ### 3.8 운영자 웹: Next.js
 
@@ -164,6 +165,7 @@ docs/
 
 - **`.env` 다루기**: 키 이름은 `.env.example`에만 적고, 값이 든 `apps/mobile/.env`는 사람이 만든다(CLAUDE.md 보안). 값이 없으면 앱은 대체 값 없이 설정 오류 화면을 보여 준다.
 - **로그인과 `users` 행**: 로그인·세션은 Supabase Auth만 쓴다. `users` 행은 본인인증(C-03) 뒤에 만든다(`docs/erd.md` 2장).
+  - 파일럿 예외(PM 결정 2026-12-09, #77): 본인인증이 없으므로 `users` 행은 본인인증 대신 가입 단계에서 서버가 만든다. 이때 역할(직접 설치는 C-04에서 고름, 링크 진입은 학생)과 닉네임(C-05, `users.nickname` 필수)이 필요하다. `users`에는 클라이언트 insert 권한이 없다(`docs/erd.md` 2장). 클라이언트가 `admin` 역할을 만들 수 없게 서버가 학생·트레이너만 받는다. 정확한 시점과 서버 함수는 파일럿 가입 이슈에서 정한다.
 - **소셜 로그인 방식**: Supabase `signInWithOAuth` + 기기 웹 브라우저 인증 세션 + PKCE. 로그인이 끝나면 앱 scheme 주소로 앱에 돌아와 코드를 세션으로 바꾼다.
 - **앱 scheme**: `vocals`. 돌아오는 주소는 `vocals://auth/callback`.
 - **Supabase Auth Redirect URLs**(대시보드 Authentication → URL Configuration)
