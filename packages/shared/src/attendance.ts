@@ -23,20 +23,34 @@ export function isDeducted(status: AttendanceStatus): boolean {
 }
 
 /**
+ * 참여 행의 수강권이 출결 기록(차감)을 받을 수 있는지 (ATT-03, PAY-05, 팀장 결정 2026-12-09 끝난 수강권).
+ * 끝난(ended) 수강권은 남은 횟수와 상관없이(만료·환불 포함) 받지 않는다. 대기·진행 중 수강권은 받는다.
+ */
+export function ticketAcceptsAttendance(ticket: { status: TicketStatus }): boolean {
+  return ticket.status !== "ended";
+}
+
+/** 참여 행에 수강권 정보가 있으면 그 수강권이 기록을 받는지 본다. 없으면(모름) 막지 않는다 */
+function attendeeTicketOpen(attendee: { ticket?: { status: TicketStatus } | null }): boolean {
+  return !attendee.ticket || ticketAcceptsAttendance(attendee.ticket);
+}
+
+/**
  * 출결 미체크 회차 (ATT-03, design 3장 '미체크'): scheduled이고 ends_at이 지났고(같은 시각은 아직 아님)
  * attendance = none인 참여 행이 하나라도 있다. 사전 취소는 체크된 것으로 본다.
+ * 참여 행에 수강권(ticket)이 있으면 끝난 수강권의 행은 기록할 수 없으므로 세지 않는다(PAY-05, ticketAcceptsAttendance).
  */
 export function needsAttendanceCheck(
   input: {
     session: { status: "scheduled" | "canceled"; ends_at: string };
-    attendees: readonly { attendance: string }[];
+    attendees: readonly { attendance: string; ticket?: { status: TicketStatus } | null }[];
   },
   now: Date,
 ): boolean {
   const { session, attendees } = input;
   if (session.status !== "scheduled") return false;
   if (new Date(session.ends_at).getTime() >= now.getTime()) return false;
-  return attendees.some((a) => a.attendance === "none");
+  return attendees.some((a) => a.attendance === "none" && attendeeTicketOpen(a));
 }
 
 /**
@@ -56,19 +70,21 @@ export function selectableAttendances(kind: LessonSessionKind): AttendanceStatus
 /**
  * 출결을 기록할 수 있는지 (ATT-03, 팀장 결정 2026-12-09 (1), erd 4장 "출결 체크").
  * 회차가 scheduled이고 시작(starts_at)이 지금이거나 지났고, 참여 행이 미체크(none)일 때만.
+ * 참여 행에 수강권(ticket)이 있으면 끝난(ended) 수강권의 행은 남은 횟수와 상관없이 기록하지 않는다
+ * (PAY-05, 팀장 결정 2026-12-09 끝난 수강권, ticketAcceptsAttendance).
  * 이미 기록한 행(사전 취소 포함)을 고치는 것(ATT-06)은 범위 밖이다.
  */
 export function canRecordAttendance(
   input: {
     session: { status: LessonSessionStatus; starts_at: string | Date };
-    attendee: { attendance: AttendanceStatus };
+    attendee: { attendance: AttendanceStatus; ticket?: { status: TicketStatus } | null };
   },
   now: Date,
 ): boolean {
   const { session, attendee } = input;
   if (session.status !== "scheduled") return false;
   if (new Date(session.starts_at).getTime() > now.getTime()) return false;
-  return attendee.attendance === "none";
+  return attendee.attendance === "none" && attendeeTicketOpen(attendee);
 }
 
 export interface TicketAfterDeduction {

@@ -3,7 +3,12 @@
 // 규칙(출결 미체크, 마감·대상 기본값, 새 제출, 숙제 상태)은 packages/shared 함수를 쓴다.
 // 쓰기는 T-15 숙제 등록(homeworks insert → 돌려받은 id로 homework_targets insert)뿐이다(결정 7).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AttendanceStatus, LessonSessionKind, LessonSessionStatus } from "@vocals/shared";
+import type {
+  AttendanceStatus,
+  LessonSessionKind,
+  LessonSessionStatus,
+  TicketStatus,
+} from "@vocals/shared";
 import {
   canRecordAttendance,
   defaultHomeworkDueAt,
@@ -18,7 +23,7 @@ import { must } from "../lib/useLoader";
 import type { Section } from "./student";
 
 type TicketBrief = { lesson_type: string; ticket_type: string; total_sessions: number };
-type AttendeeTicket = TicketBrief & { remaining_sessions: number };
+type AttendeeTicket = TicketBrief & { remaining_sessions: number; status: TicketStatus };
 
 export interface SessionAttendee {
   student_id: string;
@@ -58,7 +63,7 @@ interface SessionRow {
 }
 
 const SESSION_SELECT =
-  "id, trainer_id, starts_at, ends_at, status, kind, group_class_id, group_classes(name), session_attendees(student_id, attendance, ticket_id, users!student_id(nickname), tickets(lesson_type, ticket_type, total_sessions, remaining_sessions))";
+  "id, trainer_id, starts_at, ends_at, status, kind, group_class_id, group_classes(name), session_attendees(student_id, attendance, ticket_id, users!student_id(nickname), tickets(lesson_type, ticket_type, total_sessions, remaining_sessions, status))";
 
 const byNickname = (a: { nickname: string }, b: { nickname: string }) =>
   a.nickname.localeCompare(b.nickname, "ko");
@@ -84,13 +89,14 @@ function toSession(row: SessionRow): TrainerSession {
   };
 }
 
-/** 회차가 끝났고 출결 미체크 학생이 있는지 (ATT-03) */
+/** 회차가 끝났고 출결 미체크 학생이 있는지 (ATT-03). 끝난 수강권의 학생은 기록할 수 없어 세지 않는다(공유 규칙) */
 export function sessionNeedsCheck(session: TrainerSession, now: Date): boolean {
   return needsAttendanceCheck({ session, attendees: session.attendees }, now);
 }
 
 /**
  * 출결을 기록할 학생이 있는지 (ATT-03, 결정 2026-12-09 (1)): 회차가 시작했고(끝나기 전 포함) none 학생이 있다.
+ * 끝난(ended) 수강권의 학생은 남은 횟수가 있어도 기록하지 않는다(PAY-05, 팀장 결정 2026-12-09).
  * T-12 [출결 체크]를 보일지 정한다. 판정은 공유 규칙 canRecordAttendance를 쓴다.
  */
 export function sessionHasRecordable(session: TrainerSession, now: Date): boolean {

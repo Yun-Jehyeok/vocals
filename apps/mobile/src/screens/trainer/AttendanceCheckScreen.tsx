@@ -1,6 +1,7 @@
 // T-13 출결 체크(ATT-01, ATT-02, ATT-03, design T-13, 결정 2026-12-09 (1)(3)). 탭바 없음.
 // 머리(T-12와 같은 모양) → 안내 상자 → 학생(AttendanceChoice) → 하단 고정 [출결 저장].
-// 고를 수 있는 값은 selectableAttendances, 기록할 수 있는 학생은 canRecordAttendance(packages/shared)로 정한다.
+// 고를 수 있는 값은 selectableAttendances, 기록할 수 있는 학생은 canRecordAttendance(packages/shared)로 정한다
+// (끝난 수강권의 학생은 고르지 못한다, 팀장 결정 2026-12-09).
 // [출결 저장]은 고를 수 있는 학생을 모두 골라야 켜지고(팀장 결정), 서버 함수 check-attendance를 한 번 부른다.
 // 성공하면 들어온 화면(T-12·T-06)으로 돌아가고 그 화면은 다시 불러온다. 실패하면 남고 고른 값을 지우지 않는다.
 // 이미 기록한 회차·시작 전 회차·취소된 회차는 읽기 전용이다. 출결 수정 안내는 넣지 않는다(결정 (3)).
@@ -116,7 +117,9 @@ function CheckForm({
     canRecordAttendance({ session, attendee }, now),
   );
   const recordableIds = new Set(recordable.map((a) => a.student_id));
-  const allRecorded = !canceled && !notStarted && recordable.length === 0;
+  // 끝난 수강권의 none 학생(기록 불가, 공유 규칙)이 남아 있으면 "모두 기록했어요"라고 하지 않는다
+  const allRecorded =
+    !canceled && !notStarted && session.attendees.every((a) => a.attendance !== "none");
   const allPicked = recordable.length > 0 && recordable.every((a) => picked[a.student_id]);
   const saving = save === "saving";
 

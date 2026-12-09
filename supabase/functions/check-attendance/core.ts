@@ -13,6 +13,7 @@ import {
   practicePurgeAfter,
   selectableAttendances,
   sessionAmount,
+  ticketAcceptsAttendance,
   ticketAfterDeduction,
 } from "@vocals/shared";
 import type {
@@ -205,6 +206,9 @@ async function record(
     const ticket = tickets.get(attendee.ticket_id);
     if (!ticket) throw new Error("참여 행의 수강권을 찾지 못했다");
     if (ticket.remaining_sessions < 1) throw new Rejected("no_remaining_sessions");
+    // 끝난(ended) 수강권은 남은 횟수가 있어도(만료·환불) 기록하지 않는다. 잠근 뒤의 상태로 본다
+    // (ATT-03, PAY-05, 팀장 결정 2026-12-09 끝난 수강권). 하나라도 해당되면 트랜잭션째 되돌려 아무것도 바꾸지 않는다
+    if (!ticketAcceptsAttendance(ticket)) throw new Rejected("not_recordable");
     // 몇 번째 차감 = total_sessions − remaining_sessions + 1 (차감 전 값, erd 4장)
     const amount = sessionAmount({
       pricePaid: ticket.price_paid,

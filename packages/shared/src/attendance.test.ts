@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   canRecordAttendance,
   isDeducted,
+  needsAttendanceCheck,
   practicePurgeAfter,
   selectableAttendances,
+  ticketAcceptsAttendance,
   ticketAfterDeduction,
 } from "./attendance";
 
@@ -44,6 +46,59 @@ describe("canRecordAttendance (PRD ATT-03)", () => {
       canRecordAttendance({ session: { ...session, status: "canceled" }, attendee: none }, later),
     ).toBe(false);
     expect(canRecordAttendance({ session, attendee: { attendance: "absent" } }, later)).toBe(false);
+  });
+});
+
+describe("끝난 수강권의 참여 행 (PRD ATT-03, PAY-05)", () => {
+  const session = { status: "scheduled", starts_at: "2026-12-10T10:00:00+09:00" } as const;
+  const later = new Date("2026-12-11T00:00:00+09:00");
+
+  it("ticketAcceptsAttendance: ended만 받지 않는다", () => {
+    expect(ticketAcceptsAttendance({ status: "ended" })).toBe(false);
+    expect(ticketAcceptsAttendance({ status: "active" })).toBe(true);
+    expect(ticketAcceptsAttendance({ status: "waiting_schedule" })).toBe(true);
+  });
+
+  it("canRecordAttendance: ended 수강권의 미체크 행은 기록할 수 없고, 수강권이 없거나 active면 그대로", () => {
+    const row = (ticket: { status: "active" | "ended" } | null) => ({
+      attendance: "none" as const,
+      ticket,
+    });
+    expect(canRecordAttendance({ session, attendee: row({ status: "ended" }) }, later)).toBe(false);
+    expect(canRecordAttendance({ session, attendee: row({ status: "active" }) }, later)).toBe(true);
+    expect(canRecordAttendance({ session, attendee: row(null) }, later)).toBe(true);
+    expect(canRecordAttendance({ session, attendee: { attendance: "none" } }, later)).toBe(true);
+  });
+
+  it("needsAttendanceCheck: ended 수강권의 미체크 행만 남은 회차는 미체크가 아니다", () => {
+    const ended = { status: "scheduled", ends_at: "2026-12-10T10:50:00+09:00" } as const;
+    expect(
+      needsAttendanceCheck(
+        {
+          session: ended,
+          attendees: [
+            { attendance: "present", ticket: { status: "active" } },
+            { attendance: "none", ticket: { status: "ended" } },
+          ],
+        },
+        later,
+      ),
+    ).toBe(false);
+    expect(
+      needsAttendanceCheck(
+        {
+          session: ended,
+          attendees: [
+            { attendance: "none", ticket: { status: "ended" } },
+            { attendance: "none", ticket: { status: "active" } },
+          ],
+        },
+        later,
+      ),
+    ).toBe(true);
+    expect(
+      needsAttendanceCheck({ session: ended, attendees: [{ attendance: "none" }] }, later),
+    ).toBe(true);
   });
 });
 
