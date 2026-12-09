@@ -309,7 +309,7 @@ erDiagram
   - 요일, 고정 일정의 `start_time`·`effective_from`·`effective_to`, 화면 표시는 Asia/Seoul 기준이다.
   - `weekday`는 0 = 일요일 ~ 6 = 토요일이다(Postgres `extract(dow)`, JavaScript `Date.getDay()`와 같은 기준).
 - 출결 체크 (ATT-03, 팀장 결정 2026-12-09, #73)
-  - 트레이너는 자기 회차가 `scheduled`이고 시작(`starts_at`)이 지난 뒤부터, 미체크(`none`)인 참여 행만 기록한다. 시작 전 회차, `canceled` 회차, 이미 기록한 행은 기록할 수 없다. 기록한 출결을 고치는 것(ATT-06)은 10장의 미정 항목이다.
+  - 트레이너는 자기 회차가 `scheduled`이고 시작(`starts_at`)이 지난 뒤부터, 미체크(`none`)인 참여 행만 기록한다. 시작 전 회차, `canceled` 회차, 이미 기록한 행, 수강권이 `ended`(`used_up`·`expired`·`refunded`)인 행은 남은 횟수와 상관없이 기록할 수 없다(오류 `not_recordable`, PM 결정 2026-12-10). 기록한 출결을 고치는 것(ATT-06)은 10장의 미정 항목이다(#88).
   - 차감하면 참여 행(`attendance`·`deducted`·`session_amount`·`checked_at`)과 수강권 `remaining_sessions`를 한 트랜잭션으로 쓴다. `session_amount`의 몇 번째 차감은 `total_sessions − remaining_sessions + 1`(차감 전 값)이다.
   - `remaining_sessions`가 1이 되면 학생에게 `ticket_one_left` 알림 행을 만든다(PAY-07, 8장).
   - `remaining_sessions`가 0이 되면 수강권을 `status = ended`, `end_reason = used_up`으로 바꾸고, 그 수강권의 연습 영상(`purpose = practice`) `purge_after`를 정한다(HW-14, 5장). 단체 채팅방 참여 행의 `ticket_ended` 처리는 채팅 서버 함수 이슈에서 한다(10장).
@@ -640,7 +640,7 @@ erDiagram
 - 반 배정·해제 때 이후 그룹 회차의 참여 행을 누가 어떻게 맞추나(배정은 클라이언트 직접, 결정 로그 2026-11-21).
 - 1:1 재결제 때 "기존 고정 일정을 새 수강권에 이어 붙인다"(3장, PAY-07)가 새 `fixed_schedules` 행인지, 기존 일정에 새 수강권 참여 행을 만드는 것인지.
 - 1:1 회차 길이(`ends_at`)의 기준(상품 `duration_min` 등).
-- 출결 수정(ATT-06) 때 차감 되돌리기와 `session_amount` 재계산(마지막 차감의 나머지). 금액 계산 로직이라 PM 승인이 필요하다.
+- 출결 수정(ATT-06) 때 차감 되돌리기와 `session_amount` 재계산(마지막 차감의 나머지). 금액 계산 로직이라 PM 승인이 필요하다. 별도 이슈 #88에서 정한다(PM 결정 2026-12-10).
 
 ### 5장 숙제·영상 — 서버 함수 이슈에서 정할 것 (#35에서 넘김)
 
