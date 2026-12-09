@@ -113,6 +113,7 @@
 - 예전에 많이 쓰던 Firebase Dynamic Links는 2025년 8월 25일에 서비스가 끝났다. 지금은 Branch, AppsFlyer, Airbridge 같은 딥링크 서비스를 쓰거나, OS 기본 기능(Universal Links / App Links)으로 직접 만든다. OS 기본 기능만으로는 설치 후 이어지기가 안 된다.
 - **Airbridge DeepLink Plan**: 월 사용자 1만 명까지 무료이고, 그 뒤로 1,000명당 월 3달러다. 디퍼드 딥링크, 우리 도메인 링크, QR 코드, 클릭·설치 통계를 준다. 국내 회사라 카카오톡 공유 환경을 잘 안다.
 - **추천: Airbridge**. 도입 전에 Expo 환경 SDK 지원을 확인한다. 이로써 PRD 결정 필요 1(딥링크 방식)이 정해진다.
+- **파일럿**(PM 결정 2026-12-09, #77): Airbridge 없이 앱 scheme 링크(`vocals://…`)와 링크 붙여 넣기(S-05)로 합류한다. 앱은 TestFlight·Play 비공개 테스트로 먼저 설치한다. Airbridge는 정식 출시 전에 붙인다.
 
 ### 3.8 운영자 웹: Next.js
 
