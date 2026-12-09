@@ -156,7 +156,9 @@ type FixedScheduleRow = {
 /** 오늘(서울 날짜 "YYYY-MM-DD")에 걸린 고정 일정의 요일·시각 */
 function currentSlots(schedules: FixedScheduleRow[], today: string): FixedSlot[] {
   const current = schedules
-    .filter((s) => s.effective_from <= today && (s.effective_to === null || s.effective_to >= today))
+    .filter(
+      (s) => s.effective_from <= today && (s.effective_to === null || s.effective_to >= today),
+    )
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from))[0];
   if (!current) return [];
   return [...current.fixed_schedule_slots].sort(

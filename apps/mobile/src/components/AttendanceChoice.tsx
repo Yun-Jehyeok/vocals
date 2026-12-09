@@ -18,12 +18,13 @@ export const ATTENDANCE_CHOICE_LABELS: Partial<Record<AttendanceStatus, string>>
 };
 
 /** 켜진 버튼 색: 출석 success, 결석 danger, 보강 primary */
-const ON_COLORS: Partial<Record<AttendanceStatus, { border: string; background: string; ink: string }>> =
-  {
-    present: { border: colors.successInk, background: colors.successSoft, ink: colors.successInk },
-    absent: { border: colors.dangerInk, background: colors.dangerSoft, ink: colors.dangerInk },
-    makeup: { border: colors.primary, background: colors.primarySoft, ink: colors.primaryPressed },
-  };
+const ON_COLORS: Partial<
+  Record<AttendanceStatus, { border: string; background: string; ink: string }>
+> = {
+  present: { border: colors.successInk, background: colors.successSoft, ink: colors.successInk },
+  absent: { border: colors.dangerInk, background: colors.dangerSoft, ink: colors.dangerInk },
+  makeup: { border: colors.primary, background: colors.primarySoft, ink: colors.primaryPressed },
+};
 
 interface AttendanceChoiceProps {
   nickname: string;
@@ -83,7 +84,9 @@ export function AttendanceChoice({
                 ]}
               >
                 {on ? <Icon name="check" size={18} color={on.ink} /> : null}
-                <Text style={[styles.choiceLabel, on && { ...styles.choiceLabelOn, color: on.ink }]}>
+                <Text
+                  style={[styles.choiceLabel, on && { ...styles.choiceLabelOn, color: on.ink }]}
+                >
                   {ATTENDANCE_CHOICE_LABELS[option]}
                 </Text>
               </Pressable>

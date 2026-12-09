@@ -74,11 +74,7 @@ export function StudentDetailScreen({ studentId }: { studentId: string }) {
         </StateView>
       ) : loader.state.data.detail === null ? (
         <StateView icon="lock" title="이 학생을 볼 수 없어요" description="내 학생만 볼 수 있어요.">
-          <Button
-            label="학생 목록으로"
-            variant="secondary"
-            onPress={() => goToTab("students")}
-          />
+          <Button label="학생 목록으로" variant="secondary" onPress={() => goToTab("students")} />
         </StateView>
       ) : (
         <Detail detail={loader.state.data.detail} now={loader.state.data.now} />
@@ -125,9 +121,7 @@ function Detail({ detail, now }: { detail: StudentDetailData; now: Date }) {
               <ListRow
                 key={a.session_id}
                 divider={i > 0}
-                trailing={
-                  <Badges badges={[attendanceBadge(a.attendance, isEnded(a, now))]} />
-                }
+                trailing={<Badges badges={[attendanceBadge(a.attendance, isEnded(a, now))]} />}
               >
                 <Text style={ts.rowTitle}>{sessionWhen(a.starts_at, now)}</Text>
                 <Text style={ts.meta}>{attendanceMeta(a)}</Text>
@@ -210,7 +204,9 @@ function Identity({ identity }: { identity: StudentDetailData["identity"] }) {
 
 function TicketCard({ ticket }: { ticket: StudentTicket }) {
   const ended = ticket.status === "ended";
-  const name = ticket.group_name ? `${ticket.group_name} · ${ticketName(ticket)}` : ticketName(ticket);
+  const name = ticket.group_name
+    ? `${ticket.group_name} · ${ticketName(ticket)}`
+    : ticketName(ticket);
   return (
     <Card>
       <View style={ts.rowLine}>

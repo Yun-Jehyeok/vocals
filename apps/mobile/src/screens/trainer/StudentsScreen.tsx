@@ -102,11 +102,7 @@ function StudentList({ students }: { students: StudentListItem[] }) {
             router.push(`/student/${s.student_id}`);
           }}
           leading={
-            <Avatar
-              imageUrl={s.profile_image_url}
-              text={initials(s.nickname, "start")}
-              size={40}
-            />
+            <Avatar imageUrl={s.profile_image_url} text={initials(s.nickname, "start")} size={40} />
           }
           trailing={
             <View style={styles.trailing}>
