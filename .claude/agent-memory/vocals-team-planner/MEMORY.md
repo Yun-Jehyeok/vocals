@@ -5,3 +5,4 @@
 - 이 레포에서 `git pull --rebase`는 인자 없이 쓰면 실패한다. `git pull --rebase origin <브랜치>`로 쓴다. (#63)
 - 출결 체크(`session_attendees` 쓰기)는 서버 함수 전용이고 레포에 아직 Edge Function이 없다. 출결 체크 이슈는 첫 서버 함수 도입과 배포 절차까지 함께 다룬다. (#71, erd 4장)
 - 숙제 등록은 `homeworks` insert와 `homework_targets` insert 두 번의 클라이언트 쓰기다. 숙제는 지울 수 없으니 대상 연결 실패는 다시 시도로 복구한다. (#71)
+- 이 환경에서 node_modules 없이 `pnpm format`을 돌리면 전역 prettier가 docs 밖 파일까지 고친다. 먼저 `pnpm install --frozen-lockfile` 뒤 `pnpm exec prettier --check docs/`로 확인한다(#73).

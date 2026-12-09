@@ -54,3 +54,8 @@
 - `package.json`의 scripts·jest 필드 변경은 check-harness-change가 하네스 변경으로 잡는다. 실행 스크립트만 더해도 `harness` 라벨이 필요하다. (#69)
 - 앱 인수 테스트의 routeFor는 app/ 아래 전체 경로(묶음 폴더 이름 포함)를 정규식으로 찾는다. 새 화면 폴더·묶음 이름에 기존 키워드(trainer·homework·session)를 쓰면 다른 이슈의 테스트가 깨진다. (#71)
 - 한 테스트에서 앱을 두 번 켤 때는 저장소(memory·async·secure)를 비워야 로그아웃 상태로 시작한다. (#71)
+- Edge Function core.ts는 `@vocals/shared`를 Node에서는 supabase/node_modules 링크로, Deno에서는 함수 폴더 deno.json import map과 sloppy-imports로 푼다(#73).
+- 서버 함수 SQL 인자는 드라이버마다 타입 추론이 달라 `$1::uuid`처럼 캐스트하고 배열은 `jsonb_array_elements_text($n::jsonb)`로 넘긴다(#73).
+- 이 환경에서 deno 바이너리 실행은 권한 분류기가 막는다. Deno 검사는 [보고]에 "확인 못 함"으로 적는다(#73).
+- 트레이너 상세 화면 주소는 인수 테스트 routeFor 키워드와 겹치지 않게 정한다(`session/[id]/attendance.tsx`처럼 대괄호로 끝나지 않으면 sessionRoute 후보에서 빠짐)(#73).
+- PR 본문을 gh api PATCH로 고치면 "🤖 Generated with" 줄은 저장되지 않는다. 다시 넣으려 하지 말고 보고에 적는다(#73).
