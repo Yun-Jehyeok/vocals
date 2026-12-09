@@ -1,6 +1,6 @@
 // Button(docs/design.md 3장): primary(화면당 하나) · secondary · text. 높이 52(lg)/48(md), 모서리 10, 글자 body-strong.
 // 누르면 primary는 primary-pressed, 나머지는 투명도 0.85(5장 누름 피드백).
-import { Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import { colors, radii, sizes, spacing, typography } from "../theme";
 
 export type ButtonVariant = "primary" | "secondary" | "text";
@@ -11,6 +11,10 @@ interface ButtonProps {
   variant?: ButtonVariant;
   size?: "lg" | "md";
   disabled?: boolean;
+  /** 저장 중: 스피너 + 누를 수 없음(design 5장 로딩 중 버튼) */
+  busy?: boolean;
+  /** 보이는 글자와 다른 읽기 이름(예: 저장 중 "등록하는 중"이어도 버튼 이름은 "등록") */
+  accessibilityLabel?: string;
 }
 
 export function Button({
@@ -18,12 +22,16 @@ export function Button({
   onPress,
   variant = "primary",
   size = "lg",
-  disabled = false,
+  disabled: disabledProp = false,
+  busy = false,
+  accessibilityLabel,
 }: ButtonProps) {
+  const disabled = disabledProp || busy;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled, busy }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -33,6 +41,7 @@ export function Button({
         pressed && !disabled && (variant === "primary" ? styles.primaryPressed : styles.pressed),
       ]}
     >
+      {busy ? <ActivityIndicator color={colors.inkDisabled} /> : null}
       <Text style={[styles.label, { color: disabled ? colors.inkDisabled : labelColors[variant] }]}>
         {label}
       </Text>
@@ -48,6 +57,8 @@ const labelColors: Record<ButtonVariant, string> = {
 
 const styles = StyleSheet.create({
   base: {
+    flexDirection: "row",
+    gap: spacing.space2,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radii.radiusMd,

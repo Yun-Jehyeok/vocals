@@ -17,7 +17,8 @@
 //   - 로딩 스켈레톤: accessibilityLabel "불러오는 중"(design 5장 "스크린 리더에는 '불러오는 중' 하나만").
 //   - 영상 자리 카드: accessibilityRole "button"이고 accessibilityLabel에 "영상"이 든다(design S-01 "…재생" 카드, S-14 예시 영상).
 //   - "준비 중" 안내: Alert.alert(제목이나 본문에 "준비 중") 또는 화면 글자 "준비 중이에요"(#56 약관 링크와 같은 방식).
-//   - S-01·S-14를 id로 여는 주소: app/ 아래 동적 라우트 파일 중 경로에 trainer / homework가 든 것 하나([id] 하나).
+//   - S-01·S-14를 id로 여는 주소: app/ 아래 동적 라우트 파일 중 경로에 `trainer/[…]` / `homework/[…]` 세그먼트가 있는 것 하나([id] 하나).
+//     (#71부터 트레이너 화면 trainer-homework/[id]가 생겨 세그먼트 이름 그대로 찾는다)
 //   - 당겨서 새로고침: 스크롤 요소의 refreshControl.onRefresh.
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -1652,14 +1653,14 @@ describe("#63 S-01 트레이너 프로필 — TRN-01, TRN-03, TRN-05, TRN-06, TR
 
   it("C12 ADM-02 볼 수 없음: 없는(또는 RLS로 안 보이는 정지) 트레이너 id로 열면 '지금은 볼 수 없는 프로필이에요'", async () => {
     const app = await loginToHome();
-    await openRoute(app, routeFor(/trainer/i, MISSING));
+    await openRoute(app, routeFor(/(^|\/)trainer\/\[/, MISSING));
     expect(await app.screen.findByText(S01.unavailable)).toBeOnTheScreen();
   });
 
   it("C12 오류: '프로필을 불러오지 못했어요' + [다시 시도], 다시 시도하면 프로필", async () => {
     const app = await loginToHome();
     d().failing = (t) => !isLanding(t);
-    await openRoute(app, routeFor(/trainer/i, T.A));
+    await openRoute(app, routeFor(/(^|\/)trainer\/\[/, T.A));
     expect(await app.screen.findByText(S01.error)).toBeOnTheScreen();
     d().failing = null;
     await press(app, app.screen.getByRole("button", { name: RETRY }));
@@ -1670,7 +1671,7 @@ describe("#63 S-01 트레이너 프로필 — TRN-01, TRN-03, TRN-05, TRN-06, TR
     const app = await loginToHome();
     const gate = deferred();
     d().hold = { match: (t) => !isLanding(t), gate };
-    await openRoute(app, routeFor(/trainer/i, T.A));
+    await openRoute(app, routeFor(/(^|\/)trainer\/\[/, T.A));
     await sleep(app, 500);
     expect(loadingShown(app)).toBe(true);
     await app.lib.act(async () => gate.resolve());
@@ -1954,7 +1955,7 @@ describe("#63 S-13 숙제 목록 — HW-11", () => {
 
 async function openHomework(hid: string) {
   const app = await loginToHome();
-  await openRoute(app, routeFor(/homework/i, hid));
+  await openRoute(app, routeFor(/(^|\/)homework\/\[/, hid));
   return app;
 }
 
@@ -2021,7 +2022,7 @@ describe("#63 S-14 숙제 상세 — HW-02, HW-07, HW-12", () => {
   it("C21 오류: '숙제를 불러오지 못했어요' + [다시 시도]", async () => {
     const app = await loginToHome();
     d().failing = (t) => !isLanding(t);
-    await openRoute(app, routeFor(/homework/i, HW.DONE));
+    await openRoute(app, routeFor(/(^|\/)homework\/\[/, HW.DONE));
     expect(await app.screen.findByText(S14.error)).toBeOnTheScreen();
     d().failing = null;
     await press(app, app.screen.getByRole("button", { name: RETRY }));
@@ -2032,7 +2033,7 @@ describe("#63 S-14 숙제 상세 — HW-02, HW-07, HW-12", () => {
     const app = await loginToHome();
     const gate = deferred();
     d().hold = { match: (t) => !isLanding(t), gate };
-    await openRoute(app, routeFor(/homework/i, HW.DONE));
+    await openRoute(app, routeFor(/(^|\/)homework\/\[/, HW.DONE));
     await sleep(app, 500);
     expect(loadingShown(app)).toBe(true);
     await app.lib.act(async () => gate.resolve());

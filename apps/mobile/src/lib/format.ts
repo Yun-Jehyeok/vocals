@@ -1,5 +1,11 @@
 // 화면 표시 형식. 시각은 packages/shared의 Asia/Seoul 함수를 쓴다(2026-11-21 결정 #32).
-import { displayWon, formatSeoulDate, formatSeoulTime24, isSameSeoulDay } from "@vocals/shared";
+import {
+  displayWon,
+  formatSeoulDate,
+  formatSeoulTime12,
+  formatSeoulTime24,
+  isSameSeoulDay,
+} from "@vocals/shared";
 
 /** 240000 → "240,000" (원 미만은 버림, 2026-11-30 결정 6) */
 export function won(value: number): string {
@@ -83,4 +89,32 @@ export function ticketName(ticket: {
 }): string {
   const kind = ticket.ticket_type === "single" ? "일회권" : `정기권 ${ticket.total_sessions}회`;
   return `${lessonTypeLabel(ticket.lesson_type)} ${kind}`;
+}
+
+/** "오후 7:00 – 8:00" · "오전 11:30 – 오후 12:20" (레슨 시간, design T-11·T-12) */
+export function timeRange(startsAt: string, endsAt: string): string {
+  const start = formatSeoulTime12(startsAt);
+  const end = formatSeoulTime12(endsAt);
+  const half = (s: string) => s.slice(0, 2);
+  return `${start} – ${half(start) === half(end) ? end.slice(3) : end}`;
+}
+
+/** 두 시각 사이 분 */
+export function minutesBetween(startsAt: string, endsAt: string): number {
+  return Math.round((new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60_000);
+}
+
+/** "오늘" · "어제" · "내일" · "11월 25일 (수)" */
+export function dayLabel(at: string, now: Date): string {
+  const day = 24 * 60 * 60 * 1000;
+  if (isSameSeoulDay(at, now)) return "오늘";
+  if (isSameSeoulDay(at, new Date(now.getTime() - day))) return "어제";
+  if (isSameSeoulDay(at, new Date(now.getTime() + day))) return "내일";
+  return formatSeoulDate(at);
+}
+
+/** "오늘 오후 7:00" · "11월 21일 (토) 오후 7:00" (design T-12 일시, T-15 회차 줄: 오늘·내일만 낱말로) */
+export function sessionWhen(at: string, now: Date): string {
+  const day = dayLabel(at, now);
+  return `${day === "어제" ? formatSeoulDate(at) : day} ${formatSeoulTime12(at)}`;
 }

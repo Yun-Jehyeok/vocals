@@ -52,3 +52,5 @@
 - 앱 스켈레톤 300ms는 누른 때부터 센다(`apps/mobile/src/lib/loadingClock.ts`). (#63)
 - Expo Go 판별은 `isRunningInExpoGo()`나 `Constants.appOwnership === "expo"`로 한다. `executionEnvironment`·`makeRedirectUri`·`Linking.createURL`은 Expo Go에서도 vocals://를 낼 수 있다. (#67)
 - `package.json`의 scripts·jest 필드 변경은 check-harness-change가 하네스 변경으로 잡는다. 실행 스크립트만 더해도 `harness` 라벨이 필요하다. (#69)
+- 앱 인수 테스트의 routeFor는 app/ 아래 전체 경로(묶음 폴더 이름 포함)를 정규식으로 찾는다. 새 화면 폴더·묶음 이름에 기존 키워드(trainer·homework·session)를 쓰면 다른 이슈의 테스트가 깨진다. (#71)
+- 한 테스트에서 앱을 두 번 켤 때는 저장소(memory·async·secure)를 비워야 로그아웃 상태로 시작한다. (#71)

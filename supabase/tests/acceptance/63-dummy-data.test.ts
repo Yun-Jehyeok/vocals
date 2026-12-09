@@ -5,6 +5,7 @@
 // 카카오 identity → 더미 파일, D9). 원격(vocals-test)에 실제로 들어가는지는 판정 때 PM 확인 항목으로 남긴다.
 //
 // 파일 찾기 (이름은 개발이 정한다, D1)
+//   (#71부터: 첫 20줄에 "트레이너 모드"가 있는 파일은 #71 트레이너 모드 파일이라 빼고 찾는다)
 //   더미 파일 = supabase/ 아래 .sql 중 migrations/·seed.sql·tests/ 밖에 있고, 첫 20줄 안에
 //     "테스트 프로젝트 전용"과 "운영 금지"가 있으며, `insert into`가 있는 파일. 정확히 1개여야 한다.
 //   지우는 방법(D8) = 위 머리말이 있고 `insert into`가 없는 .sql 파일 하나, 또는
@@ -67,9 +68,13 @@ const hasHeader = (sql: string) => {
 const hasInsert = (sql: string) => /\binsert\s+into\b/i.test(sql);
 
 function headerFiles() {
-  return sqlFilesUnderSupabase()
-    .map((path) => ({ path, sql: readFileSync(path, "utf8") }))
-    .filter((f) => hasHeader(f.sql));
+  return (
+    sqlFilesUnderSupabase()
+      .map((path) => ({ path, sql: readFileSync(path, "utf8") }))
+      .filter((f) => hasHeader(f.sql))
+      // #71 "트레이너 모드" 더미 파일(머리말에 "트레이너 모드")은 이 이슈의 파일이 아니다(#71 D1)
+      .filter((f) => !f.sql.split("\n").slice(0, 20).join("\n").includes("트레이너 모드"))
+  );
 }
 
 function dummyFile(): { path: string; sql: string } {

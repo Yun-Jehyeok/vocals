@@ -132,9 +132,10 @@ supabase migration list --remote                       # Local과 Remote 칸이 
 
 실기기(Expo Go)에서 첫 흐름 화면(트레이너 찾기 → 프로필, 학생 홈, 숙제 목록·상세)을 테스트 프로젝트에 붙여 보기 위한 더미 데이터다(팀장 결정 2026-11-30, 이슈 #63). PM이 직접 적용한다. 에이전트와 CI는 원격 DB에 적용하지 않는다.
 
-- 넣는 파일: `supabase/test-project/dummy-data.sql`
-- 지우는 파일: `supabase/test-project/dummy-data-cleanup.sql`
-- "원격에 seed는 넣지 않는다"(2026-11-23)는 `seed.sql`에 대해 그대로다. **원격에 넣는 더미는 이 파일 하나뿐이다.** `seed.sql`은 넣지 않는다.
+- 학생 모드(#63): 넣는 파일 `supabase/test-project/dummy-data.sql`, 지우는 파일 `supabase/test-project/dummy-data-cleanup.sql`
+- 트레이너 모드(#71): 넣는 파일 `supabase/test-project/trainer-mode.sql`, 지우는 파일 `supabase/test-project/trainer-mode-cleanup.sql` (아래 "트레이너 모드")
+- PM 카카오 계정은 **한 번에 한 역할**이다(AUTH-02, 팀장 결정 2026-12-08). 두 모드는 cleanup 파일로 오간다.
+- "원격에 seed는 넣지 않는다"(2026-11-23)는 `seed.sql`에 대해 그대로다. **원격에 넣는 더미는 이 두 모드의 파일뿐이다.** `seed.sql`은 넣지 않는다.
 
 ### 넣는 것
 
@@ -189,6 +190,36 @@ set local vocals.dummy_pm_user_id = '<더미를 붙일 사람의 auth 사용자 
 # psql:
 psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/dummy-data-cleanup.sql
 ```
+
+### 트레이너 모드 (#71)
+
+실기기에서 트레이너 화면(T-06 등)을 볼 때 PM 카카오 계정을 트레이너로 만든다(팀장 결정 2026-12-08). 적용 전 확인·SQL 편집기·psql·카카오 사용자 2명일 때(`set local` 한 줄)는 학생 모드와 같고, 파일 이름만 `trainer-mode.sql`로 바꾼다.
+
+- 넣는 것
+  - PM을 트레이너로 만든다: `users` role `trainer`, 고정 더미 이름 "테스트 트레이너"의 `approved`·`listed = false` 프로필.
+  - 가짜 학생 5명(로그인 불가): 1:1 `active` 1명, 그룹 반 3명(1명은 다음 그룹 회차를 사전 취소), `waiting_schedule` 1명.
+  - 가짜 학생에게 명백한 가짜 본인인증 값(이름 `테스트학생n`, 전화 `010-0000-000n`)을 넣는다(팀장 결정 8).
+  - 회차: 지난 체크됨·지난 미체크·오늘 끝난 미체크·오늘 남은·다가오는·취소.
+  - 숙제: 새 숙제 제출(피드백 없음, 더미 연습 영상)과 미제출.
+- 시각은 적용한 때 기준이다. 오늘 끝난 회차는 이번 정시 2시간 전, 오늘 남은 회차는 2시간 뒤다. 밤 22시 이후나 새벽 3시 전에 적용하면 둘 중 하나가 다른 날이 된다. 다시 적용하면(행은 늘지 않는다) 시각을 다시 맞춘다.
+- PM의 개인정보 행·사업자 정보 행은 만들지 않는다. 더미 행 id는 모두 `00000000-0000-4071-b`로 시작한다.
+- PM이 학생 모드(#63)일 때 적용하면 아무것도 넣지 않고 "먼저 dummy-data-cleanup.sql" 오류로 멈춘다. 반대로 트레이너 모드일 때 `dummy-data.sql`을 적용해도 멈춘다.
+
+모드 바꾸는 순서:
+
+| 지금 → 바꿀 모드 | 적용 순서                                     |
+| ---------------- | --------------------------------------------- |
+| 학생 → 트레이너  | `dummy-data-cleanup.sql` → `trainer-mode.sql` |
+| 트레이너 → 학생  | `trainer-mode-cleanup.sql` → `dummy-data.sql` |
+
+```sh
+# 트레이너 모드 넣기(psql). SQL 편집기는 파일 내용을 전부 붙여 넣고 Run
+psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/trainer-mode.sql
+# 트레이너 모드 지우기: PM은 "가입 이어서 하기"로 돌아가고 auth 사용자·카카오 로그인은 남는다
+psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/trainer-mode-cleanup.sql
+```
+
+- 트레이너 모드로 앱에서 직접 만든 행(숙제 등)이 있으면 cleanup이 FK 오류로 멈출 수 있다. 그때는 오류 메시지 전체를 팀장에게 보낸다(사용자 id는 빼고).
 
 ### 하지 말 것
 

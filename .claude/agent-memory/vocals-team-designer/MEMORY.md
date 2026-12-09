@@ -5,3 +5,6 @@
 - 디자인 캔버스는 artifact 도구에 짧은 id 대신 UUID slug `b60d87bc-d298-4438-8627-050c772712b1`로 보낸다(publish_files가 짧은 id를 거부함). (#63)
 - 아트보드는 publish_files(patch)로 올리고, canvas.json은 다시 읽은 뒤 edit_version(path 지정)으로 고친다. (#63)
 - 메인 체크아웃에 커밋 안 된 메모리 변경이 있으면 `git pull --rebase`가 실패한다. `git pull --rebase --autostash origin <브랜치>`로 쓴다. (#63)
+- 디자인 시스템 artifact slug는 `2338e409-f423-486b-b2ae-4a473b2f7c49`다. (#71)
+- publish_files는 /tmp 아래 파일을 받지 않는다. /home/claude 아래에 복사해서 보낸다. (#71)
+- 아트보드가 많으면 생성 스크립트로 만든다(예: /home/claude/work/gen71.py). (#71)

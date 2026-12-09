@@ -69,7 +69,7 @@ begin
 
   select u.role::text into pm_role from public.users u where u.id = pm;
   if pm_role is not null and pm_role <> 'student' then
-    raise exception '더미 데이터를 넣지 않았다: PM 계정에 학생이 아닌 users 행이 이미 있다';
+    raise exception '더미 데이터를 넣지 않았다: PM 계정에 학생이 아닌 users 행이 이미 있다. 트레이너 모드라면 먼저 supabase/test-project/trainer-mode-cleanup.sql을 적용한다';
   end if;
 
   -- -------------------------------------------------------------------------

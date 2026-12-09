@@ -1,0 +1,2 @@
+{"ts":"2026-12-08T20:22:25.652Z","session":"673715e8","event":"block","rule":"commit.acceptance-text","role":"designer","tool":"Bash","target":null}
+{"ts":"2026-12-08T20:25:32.623Z","session":"673715e8","event":"block","rule":"developer.opaque-write","role":"developer","tool":"Bash","target":"tests/acceptance/"}

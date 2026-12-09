@@ -11,6 +11,9 @@
 //   order(col, { ascending, nullsFirst, referencedTable | foreignTable }), limit(n, { referencedTable }), range
 //   single, maybeSingle (PGRST116), count(exact|planned|estimated), head
 //   insert·update·upsert·delete는 기록만 하고(onWrite) 바꾸지 않는다.
+//   (#71) hooks.applyWrites가 true면 insert는 표에 행을 더하고(id·created_at은 대역이 만든다, 클라이언트가 id를 넣지 못하는
+//   DB 권한과 같게 payload의 id는 쓰지 않는다), .select()를 붙이면 넣은 행을 돌려준다. hooks.failWrite가 문자열을 돌려주면
+//   그 쓰기는 권한 오류(42501)로 실패한다. hooks.before는 쓰기 앞에서도 기다린다(저장 중 상태 붙잡기).
 // 표의 행은 실제 DB의 컬럼을 모두 가진다. 없는 컬럼을 고르거나 거르면 PostgREST처럼 42703 오류다.
 // RLS는 흉내 내지 않는다: 테스트가 "그 학생에게 RLS가 보여 주는 행"만 표에 넣는다.
 
@@ -65,6 +68,11 @@ export const FKS: Fk[] = [
   ["notifications", "user_id", "users", "id"],
   ["payments", "student_id", "users", "id"],
   ["payments", "product_id", "lesson_products", "id"],
+  // #71 트레이너 화면
+  ["refund_requests", "ticket_id", "tickets", "id"],
+  ["fixed_schedules", "ticket_id", "tickets", "id"],
+  ["fixed_schedules", "group_class_id", "group_classes", "id"],
+  ["lesson_sessions", "fixed_schedule_id", "fixed_schedules", "id"],
 ].map(([table, column, ref, refColumn]) => ({
   table: table as string,
   column: column as string,
@@ -593,6 +601,17 @@ export interface FakeHooks {
   fail?: (table: string) => boolean;
   onQuery?: (table: string, select: string) => void;
   onWrite?: (table: string, op: string, payload: unknown) => void;
+  /** (#71) insert를 표에 반영한다 */
+  applyWrites?: boolean;
+  /** (#71) 실패시킬 쓰기: 오류 메시지를 돌려주면 실패 */
+  failWrite?: (table: string, op: string, payload: unknown) => string | null | undefined;
+}
+
+let insertedSeq = 0;
+/** 대역이 만드는 새 행 id */
+function newRowId(): string {
+  insertedSeq += 1;
+  return `00000000-0000-4000-8fff-${String(insertedSeq).padStart(12, "0")}`;
 }
 
 export function createFrom(getTables: () => Tables, hooks: FakeHooks = {}) {
@@ -606,6 +625,7 @@ class Builder {
   private root: Scope = emptyScope();
   private mode: "many" | "single" | "maybeSingle" = "many";
   private write: { op: string; payload: unknown } | null = null;
+  private selected = false;
 
   constructor(
     private table: string,
@@ -614,6 +634,7 @@ class Builder {
   ) {}
 
   select(columns = "*", options: { count?: string; head?: boolean } = {}) {
+    this.selected = true;
     this.selectText = columns;
     this.countMode = options.count ?? null;
     this.head = Boolean(options.head);
@@ -761,6 +782,19 @@ class Builder {
   private async execute(): Promise<PgResult> {
     if (this.write) {
       this.hooks.onWrite?.(this.table, this.write.op, this.write.payload);
+      if (this.hooks.applyWrites) await this.hooks.before?.(this.table);
+      const failure = this.hooks.failWrite?.(this.table, this.write.op, this.write.payload);
+      if (failure) {
+        return {
+          data: null,
+          error: { message: failure, code: "42501", details: null, hint: null },
+          count: null,
+          status: 403,
+          statusText: "Forbidden",
+        };
+      }
+      if (this.hooks.applyWrites && this.write.op === "insert")
+        return this.applyInsert(this.write.payload);
       return { data: null, error: null, count: null, status: 204, statusText: "No Content" };
     }
     this.hooks.onQuery?.(this.table, this.selectText);
@@ -791,6 +825,32 @@ class Builder {
         statusText: "Bad Request",
       };
     }
+  }
+
+  private applyInsert(payload: unknown): PgResult {
+    const tables = this.getTables();
+    const rows = (tables[this.table] ??= []);
+    const template = rows[0];
+    const list = (Array.isArray(payload) ? payload : [payload]) as Row[];
+    const inserted = list.map((p) => {
+      const row: Row = {};
+      if (template) for (const key of Object.keys(template)) row[key] = null;
+      const { id: _ignored, ...rest } = p;
+      void _ignored;
+      Object.assign(row, rest);
+      if (!template || "id" in template) row.id = newRowId();
+      row.created_at = new Date().toISOString();
+      return row;
+    });
+    rows.push(...inserted);
+    if (!this.selected)
+      return { data: null, error: null, count: null, status: 201, statusText: "Created" };
+    const fields = parseSelect(this.selectText);
+    const out = inserted.map((r) => projectRow(tables, this.table, r, fields, emptyScope()).out);
+    if (this.mode !== "many") {
+      return { data: out[0] ?? null, error: null, count: null, status: 201, statusText: "Created" };
+    }
+    return { data: out, error: null, count: null, status: 201, statusText: "Created" };
   }
 
   private run(): PgResult {

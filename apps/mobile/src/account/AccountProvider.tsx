@@ -1,7 +1,8 @@
 // 로그인 뒤 갈 화면(AUTH-02, docs/screens.md 1장, #63 결정 1).
-// 로그인되면 내 users 행을 읽고, 학생이면 수강 관계(enrollments) 수를 센다. 판정은 packages/shared landingScreen.
+// 로그인되면 내 users 행을 읽고, 학생이면 수강 관계(enrollments) 수를, 트레이너면 내 trainer_profiles의
+// 승인 상태·프로필 이름을 읽는다(2026-12-08 결정 3). 판정은 packages/shared landingScreen.
 // users 조회가 실패하면 "가입 이어서 하기"로 보내지 않고 오류 상태가 된다(C3).
-import type { LandingScreen, UserRole, UserStatus } from "@vocals/shared";
+import type { LandingScreen, TrainerApprovalStatus, UserRole, UserStatus } from "@vocals/shared";
 import { landingScreen } from "@vocals/shared";
 import type { ReactNode } from "react";
 import {
@@ -32,6 +33,8 @@ export type AccountState =
       landing: LandingScreen;
       me: Me | null;
       enrollmentCount: number;
+      /** 트레이너면 trainer_profiles.display_name(인사말, design 5장 "트레이너는 프로필 이름") */
+      trainerName: string | null;
     };
 
 interface AccountContextValue {
@@ -71,6 +74,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         if (users.error) return finish({ status: "error" });
         const me = (users.data as Me | null) ?? null;
         let enrollmentCount = 0;
+        let trainerApproval: TrainerApprovalStatus | null = null;
+        let trainerName: string | null = null;
         if (me && me.role === "student" && me.status === "active") {
           const enrollments = await client
             .from("enrollments")
@@ -79,11 +84,26 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           if (enrollments.error) return finish({ status: "error" });
           enrollmentCount = enrollments.count ?? 0;
         }
+        if (me && me.role === "trainer" && me.status === "active") {
+          const profile = await client
+            .from("trainer_profiles")
+            .select("approval_status, display_name")
+            .eq("user_id", userId)
+            .maybeSingle();
+          if (profile.error) return finish({ status: "error" });
+          const row = profile.data as {
+            approval_status: TrainerApprovalStatus;
+            display_name: string | null;
+          } | null;
+          trainerApproval = row?.approval_status ?? null;
+          trainerName = row?.display_name ?? null;
+        }
         finish({
           status: "ready",
           me,
           enrollmentCount,
-          landing: landingScreen({ hasSession: true, user: me, enrollmentCount }),
+          trainerName,
+          landing: landingScreen({ hasSession: true, user: me, enrollmentCount, trainerApproval }),
         });
       } catch {
         finish({ status: "error" });
@@ -114,6 +134,13 @@ export function useAccount(): AccountContextValue {
   const value = useContext(AccountContext);
   if (!value) throw new Error("AccountProvider 안에서 써야 합니다");
   return value;
+}
+
+/** 트레이너 화면에서 쓰는 내 정보. 트레이너 화면은 landing이 T-06일 때만 열린다 */
+export function useTrainer(): { me: Me; name: string } | null {
+  const { account } = useAccount();
+  if (account.status !== "ready" || !account.me || account.landing !== "T-06") return null;
+  return { me: account.me, name: account.trainerName ?? account.me.nickname };
 }
 
 /** 학생 화면에서 쓰는 내 정보. 학생 화면은 landing이 S-04·S-05일 때만 열린다 */
