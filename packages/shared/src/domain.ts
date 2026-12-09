@@ -115,12 +115,14 @@ export type PushTokenPlatform = (typeof PUSH_TOKEN_PLATFORMS)[number];
 
 /**
  * 알림 종류 (NOTI-02, erd 8장 "값 목록은 packages/shared에 둔다"). DB 컬럼 notifications.type은 text다.
- * 이번에는 feedback_added만 정한다(2026-11-30 결정 5). payload는 NotificationPayloads를 따른다.
+ * feedback_added(2026-11-30 결정 5), ticket_one_left(PAY-07, 2026-12-09 결정, #73). payload는 NotificationPayloads를 따른다.
  */
-export const NOTIFICATION_TYPES = ["feedback_added"] as const;
+export const NOTIFICATION_TYPES = ["feedback_added", "ticket_one_left"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-/** 알림 종류별 payload 모양 (2026-11-30 결정 5) */
+/** 알림 종류별 payload 모양 (erd 8장) */
 export interface NotificationPayloads {
   feedback_added: { submission_id: string };
+  /** 수강권 1회 남음(학생). 출결 체크 서버 함수가 만든다 (PAY-07) */
+  ticket_one_left: { ticket_id: string };
 }

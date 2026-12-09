@@ -1,4 +1,10 @@
-import type { AttendanceStatus } from "./domain";
+import type {
+  AttendanceStatus,
+  LessonSessionKind,
+  LessonSessionStatus,
+  TicketEndReason,
+  TicketStatus,
+} from "./domain";
 
 /**
  * 출결 상태가 수강권 1회를 차감하는지 (PRD ATT-02).
@@ -31,4 +37,94 @@ export function needsAttendanceCheck(
   if (session.status !== "scheduled") return false;
   if (new Date(session.ends_at).getTime() >= now.getTime()) return false;
   return attendees.some((a) => a.attendance === "none");
+}
+
+/**
+ * T-13에서 고를 수 있는 출결 값 (ATT-01, screens T-13).
+ * 일반·일회권 회차는 출석·결석, 보강 회차는 보강·결석. 사전 취소·미체크는 고르는 값이 아니다.
+ */
+export function selectableAttendances(kind: LessonSessionKind): AttendanceStatus[] {
+  switch (kind) {
+    case "regular":
+    case "single":
+      return ["present", "absent"];
+    case "makeup":
+      return ["makeup", "absent"];
+  }
+}
+
+/**
+ * 출결을 기록할 수 있는지 (ATT-03, 팀장 결정 2026-12-09 (1), erd 4장 "출결 체크").
+ * 회차가 scheduled이고 시작(starts_at)이 지금이거나 지났고, 참여 행이 미체크(none)일 때만.
+ * 이미 기록한 행(사전 취소 포함)을 고치는 것(ATT-06)은 범위 밖이다.
+ */
+export function canRecordAttendance(
+  input: {
+    session: { status: LessonSessionStatus; starts_at: string | Date };
+    attendee: { attendance: AttendanceStatus };
+  },
+  now: Date,
+): boolean {
+  const { session, attendee } = input;
+  if (session.status !== "scheduled") return false;
+  if (new Date(session.starts_at).getTime() > now.getTime()) return false;
+  return attendee.attendance === "none";
+}
+
+export interface TicketAfterDeduction {
+  remaining_sessions: number;
+  status: TicketStatus;
+  end_reason: TicketEndReason | null;
+  /** 1회 남음 알림(ticket_one_left) 대상 (PAY-07) */
+  one_left: boolean;
+}
+
+/**
+ * 1회 차감한 뒤의 수강권 (PAY-05, PAY-07, erd 4장 "출결 체크").
+ * 남은 횟수가 1이 되면 1회 남음 알림 대상, 0이 되면 ended·used_up. 남은 횟수가 0이면 차감할 수 없다(RangeError).
+ */
+export function ticketAfterDeduction(ticket: {
+  remaining_sessions: number;
+  status: TicketStatus;
+}): TicketAfterDeduction {
+  const { remaining_sessions: remaining, status } = ticket;
+  if (!Number.isInteger(remaining) || remaining < 1) {
+    throw new RangeError(`남은 횟수가 없는 수강권은 차감할 수 없다: ${remaining}`);
+  }
+  const next = remaining - 1;
+  if (next === 0) {
+    return { remaining_sessions: 0, status: "ended", end_reason: "used_up", one_left: false };
+  }
+  return { remaining_sessions: next, status, end_reason: null, one_left: next === 1 };
+}
+
+const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/**
+ * 연습 영상 purge_after (HW-14, erd 5장, 팀장 결정 2026-12-09 (2)).
+ * 수강권 종료 시각(endedAt)의 1년 뒤 같은 날짜·시각(Asia/Seoul 기준, 2월 29일 → 2월 28일).
+ * 이미 더 이른 값(existing, 탈퇴)이 있으면 그 값을 그대로 쓴다(두 날짜 중 빠른 날).
+ * 한국은 일광 절약 시간이 없어 UTC+9로 고정해 계산한다(time.ts와 같다).
+ */
+export function practicePurgeAfter(endedAt: string | Date, existing: string | Date | null): Date {
+  const seoul = new Date(new Date(endedAt).getTime() + SEOUL_OFFSET_MS);
+  const year = seoul.getUTCFullYear() + 1;
+  const month = seoul.getUTCMonth();
+  const day = month === 1 && seoul.getUTCDate() === 29 ? 28 : seoul.getUTCDate();
+  const next = new Date(
+    Date.UTC(
+      year,
+      month,
+      day,
+      seoul.getUTCHours(),
+      seoul.getUTCMinutes(),
+      seoul.getUTCSeconds(),
+      seoul.getUTCMilliseconds(),
+    ) - SEOUL_OFFSET_MS,
+  );
+  if (existing !== null) {
+    const prior = new Date(existing);
+    if (prior.getTime() < next.getTime()) return prior;
+  }
+  return next;
 }
