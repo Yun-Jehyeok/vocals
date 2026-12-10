@@ -117,6 +117,7 @@ erDiagram
 
 - 한 계정은 하나의 역할만 가진다(`role`). 운영자 계정도 따로 쓴다. (AUTH-02, PRD 4장)
 - 로그인 수단(카카오·구글·애플)은 Supabase Auth가 저장한다(`auth.identities`). `users.id`는 Supabase Auth 사용자 id와 같다. 운영자가 로그인 수단을 봐야 하면 서버 함수로 조회한다. (AUTH-01, ADM-07)
+- 트레이너 프로필의 사진(TRN-01, 화면 S-01·T-03)은 `users.profile_image_url`이다. `trainer_profiles`에 사진 컬럼을 따로 두지 않는다. 트레이너 프로필 이름은 `trainer_profiles.display_name`이고, 단체 채팅방 등 공통 화면의 이름은 `users.nickname`이다. (AUTH-06, TRN-01)
 - 남에게 보이면 안 되는 정보는 1:1 별도 테이블에 둔다. 다른 사용자에게는 `users`(닉네임·프로필 사진 등)와 `trainer_profiles`만 보인다. (AUTH-06, CHAT-04)
   - `user_private_profiles`: 본인인증 결과 중 실명·생년월일·휴대폰 번호. 본인, 운영자, 자기 학생의 트레이너가 본다. "자기 학생"은 그 트레이너의 `tickets` 중 `status`가 `waiting_schedule` 또는 `active`인 것이 있는 학생이다(3장의 테이블이 생긴 뒤 구현). (AUTH-03, AUTH-09, ADM-07, 화면 A-01, T-08)
   - `user_account_records`: 중복 가입 확인용 연계정보와 탈퇴 일정. 본인과 운영자만 본다. 트레이너는 자기 학생 것도 보지 못한다. (AUTH-03, AUTH-08, AUTH-09)
