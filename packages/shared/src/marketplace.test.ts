@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ListedProduct, TrainerForSort } from "./marketplace";
+import type { ListedProduct, TrainerForSort } from "./marketplace.ts";
 import {
   PRICE_BANDS,
   TRAINER_SORTS,
@@ -9,7 +9,7 @@ import {
   perSessionPrice,
   sortTrainers,
   visibleReviewCount,
-} from "./marketplace";
+} from "./marketplace.ts";
 
 const regular = (price: number, count: number, active = true): ListedProduct => ({
   ticket_type: "regular",

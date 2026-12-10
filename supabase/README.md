@@ -7,7 +7,7 @@
 - `tests/` — 권한(RLS)·스키마 테스트와 로컬 DB용 Supabase shim
 - `tests/acceptance/` — 이슈별 인수 테스트. QA만 쓴다(아래 "인수 테스트")
 - `scripts/` — 로컬 DB 명령, ERD 드리프트 센서
-- `functions/` — Edge Functions. 아직 만들지 않음.
+- `functions/` — Edge Functions(서버 함수). 지금은 `check-attendance`(출결 체크, 이슈 #73) 하나다. 배포는 PM이 한다(아래 "서버 함수 배포").
 
 ## 로컬 DB
 
@@ -128,6 +128,57 @@ supabase migration list --remote                       # Local과 Remote 칸이 
 - 팀장과 정하지 않은 `supabase migration repair`, `db pull`, `db push --include-all`: 원격의 마이그레이션 이력이나 로컬 파일을 바꾼다.
 - 대시보드(테이블 편집기·SQL 편집기)에서 스키마를 직접 바꾸기. 스키마는 `migrations/`의 새 파일로만 바꾼다.
 
+## 서버 함수 배포
+
+Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`)에 배포하는 방법. 마이그레이션처럼 PM이 자기 컴퓨터에서 Supabase CLI로 한다(이슈 #73, 2026-11-23 절차와 같은 방식). 에이전트와 CI는 배포하지 않는다.
+
+### 함수 목록
+
+| 함수               | 폴더                          | 하는 일                                                                                                                                                                                  |
+| ------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check-attendance` | `functions/check-attendance/` | 트레이너가 지난 회차의 미체크 출결을 기록한다. 차감·회차 금액·1회 남음 알림 행·횟수 소진(`used_up`)과 연습 영상 `purge_after`를 한 트랜잭션으로 쓴다(ATT-01~03, STL-02, PAY-05, PAY-07). |
+
+- `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
+- 함수가 읽는 비밀 값은 Supabase가 배포된 함수에 넣어 주는 환경 변수(`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`)뿐이다. 레포·`.env`·`supabase secrets set`에 따로 넣을 값은 없다.
+- 함수 로그에는 오류 종류(이름·SQLSTATE)만 남긴다. 요청 본문, 실명·생년월일·전화번호 같은 개인정보는 남기지 않는다.
+
+### 준비물
+
+- 위 "테스트 프로젝트에 올리기"의 준비물과 같다(최신 main, Supabase CLI 3.x, 테스트 프로젝트가 있는 조직의 계정). DB 비밀번호는 필요 없다.
+- 이 함수가 쓰는 테이블의 마이그레이션이 먼저 올라가 있어야 한다(`supabase migration list --remote`에서 Local과 Remote 칸이 모두 채워짐).
+
+### 순서
+
+레포 루트에서 실행한다.
+
+```sh
+git checkout main && git pull                          # merge 전 확인이면 main 대신 PR 브랜치(예: feat/73-attendance)
+supabase --version                                     # 3.x인지 확인
+supabase login                                         # 이미 로그인했으면 건너뛴다
+
+supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 대상 ref 확인. 처음이면 목록이 비어 있다
+supabase functions deploy check-attendance --project-ref lzymeasuarakudsbsvpt  # 배포
+supabase functions list --project-ref lzymeasuarakudsbsvpt                     # check-attendance가 ACTIVE인지 확인
+```
+
+- `--project-ref`는 매번 `lzymeasuarakudsbsvpt`로 직접 적는다. 출력 첫머리나 대시보드 주소(`/project/lzymeasuarakudsbsvpt/functions`)의 ref가 다르면 멈춘다.
+- CLI 3.x가 `--project-ref`는 폐기 예정이니 `--remote=<ref>`를 쓰라고 경고해도 위 명령을 그대로 쓴다(경고일 뿐 배포는 된다).
+- Docker가 없으면 CLI가 파일을 올리고 서버에서 번들한다. 서버 번들러는 확장자를 추측하지 않으므로 `packages/shared`와 함수 폴더의 상대 import는 `.ts`까지 적는다(#73).
+- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/check-attendance`다. 앱은 `supabase.functions.invoke("check-attendance", …)`로 부른다.
+- 다시 배포하면 같은 이름의 함수가 새 코드로 바뀐다(DB는 바뀌지 않는다).
+
+### 실패하면
+
+- 다시 시도하거나 다른 플래그를 붙이지 않는다. 함수 코드·`deno.json`·`config.toml`을 고치지 않는다.
+- 실패한 명령과 오류 메시지 전체를 팀장에게 보낸다(토큰·비밀번호는 빼고). 특히 `packages/shared`를 가져오지 못한다는 오류, 앱에서 부를 때 게이트웨이가 401(`Invalid JWT`)을 돌려주는 경우는 그대로 알린다.
+
+### 하지 말 것
+
+- 운영 프로젝트(생기면)나 다른 프로젝트에 배포하기. `--project-ref`를 빼고 배포하지 않는다.
+- `--no-verify-jwt` 붙이기, 대시보드에서 "Enforce JWT verification" 끄기: 로그인하지 않은 요청도 함수까지 들어온다.
+- `supabase secrets set`으로 비밀 값 넣기, 대시보드 함수 편집기에서 코드를 직접 고치기. 코드는 레포 PR로만 바꾼다.
+- `supabase functions delete`, `supabase config push`
+
 ## 테스트 프로젝트 더미 데이터
 
 실기기(Expo Go)에서 첫 흐름 화면(트레이너 찾기 → 프로필, 학생 홈, 숙제 목록·상세)을 테스트 프로젝트에 붙여 보기 위한 더미 데이터다(팀장 결정 2026-11-30, 이슈 #63). PM이 직접 적용한다. 에이전트와 CI는 원격 DB에 적용하지 않는다.
@@ -197,7 +248,9 @@ psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/te
 
 - 넣는 것
   - PM을 트레이너로 만든다: `users` role `trainer`, 고정 더미 이름 "테스트 트레이너"의 `approved`·`listed = false` 프로필.
-  - 가짜 학생 5명(로그인 불가): 1:1 `active` 1명, 그룹 반 3명(1명은 다음 그룹 회차를 사전 취소), `waiting_schedule` 1명.
+  - 가짜 학생 7명(로그인 불가): 1:1 `active` 1명, 그룹 반 3명(1명은 다음 그룹 회차를 사전 취소), `waiting_schedule` 1명, 남은 횟수 2회·1회인 1:1 수강권 학생 각 1명(#73).
+  - 남은 횟수 2회·1회 수강권에는 시작이 지난 미체크 회차가 있다. T-13(출결 체크)으로 기록하면 1회 남음 알림 행(`ticket_one_left`)과 횟수 소진(`ended`·`used_up`)을 볼 수 있다(서버 함수 `check-attendance`가 배포되어 있어야 한다, 위 "서버 함수 배포").
+  - 차감된 참여 행의 회차 금액(`session_amount`)은 `sessionAmount`로 계산한 값이다(#73). #71 때 적용한 테스트 프로젝트에 다시 적용하면 비어 있던 금액만 채운다.
   - 가짜 학생에게 명백한 가짜 본인인증 값(이름 `테스트학생n`, 전화 `010-0000-000n`)을 넣는다(팀장 결정 8).
   - 회차: 지난 체크됨·지난 미체크·오늘 끝난 미체크·오늘 남은·다가오는·취소.
   - 숙제: 새 숙제 제출(피드백 없음, 더미 연습 영상)과 미제출.

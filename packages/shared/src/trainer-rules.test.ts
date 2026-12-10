@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { needsAttendanceCheck } from "./attendance";
-import { defaultHomeworkDueAt, defaultHomeworkTargets, isNewSubmission } from "./homework";
-import { landingScreen } from "./landing";
+import { needsAttendanceCheck } from "./attendance.ts";
+import { defaultHomeworkDueAt, defaultHomeworkTargets, isNewSubmission } from "./homework.ts";
+import { landingScreen } from "./landing.ts";
 
 describe("defaultHomeworkDueAt (HW-02, 팀장 결정 5)", () => {
   const home = { id: "h", starts_at: "2026-11-23T01:00:00Z", group_class_id: null };

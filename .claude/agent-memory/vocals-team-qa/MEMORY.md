@@ -60,3 +60,9 @@
 - 한 테스트에서 앱을 두 번 켤 때는 로그인 전에 기기 저장소 대역(memory·async·secure)을 비운다. (#71)
 - 화면에 없어야 하는 섹션은 글자 포함이 아니라 `queryAllByText(title, { exact: true })`(제목 요소)로 보고, 기본 상태에서 같은 판정이 true인 짝을 둔다. (#71 T-06)
 - 디자인 비교는 아트보드 글자를 뽑아 앱 코드에 `grep -F`로 찾고(없는 줄이 데이터 값·아트보드 제목뿐인지), design.md 5장 문구 목록과 코드 템플릿 문자열을 맞춘다. 픽셀 비교는 못 했다고 적는다. (#71)
+- 서버 함수(Edge Function) 인수 테스트는 core.ts를 `pathToFileURL`로 동적 import해 PGlite service_role 연결(savepoint로 흉내 낸 transaction)로 판정한다. 견본 구현은 scratch 테스트에서 vi.mock(fixture) 뒤 인수 테스트 파일을 import해 미리 돌려 본다(#73).
+- expo-router testing-library의 `screen`에는 getPathname이 없다. renderRouter 결과에서 읽는다(#73).
+- 새 화면이 '준비 중' 자리였던 버튼을 잇는 이슈는 앞 이슈 앱 인수 테스트의 '준비 중' 단정을 같은 QA 커밋에서 뺀다(#73: 71 C4·C7).
+- 서버 함수 동시성은 PGlite로 판정할 수 없다(연결 하나). /usr/lib/postgresql/16/bin 임시 클러스터에 shim·마이그레이션·seed를 적용하고 두 psql 세션(한쪽 pg_sleep)으로 잠금 대기·잠근 뒤 값을 본다(#73).
+- 출결·차감 서버 함수는 참여 행뿐 아니라 수강권 status(ended인데 남은 횟수 > 0: 만료·환불)도 시험한다(#73).
+- acceptance-guard는 커밋하지 않은 변경엔 경고만 한다. 막힘 확인은 임시 브랜치에 트레일러 없이 커밋해 본다(#73).

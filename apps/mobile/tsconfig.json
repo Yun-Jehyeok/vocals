@@ -3,7 +3,9 @@
   "compilerOptions": {
     "jsx": "react-native",
     "types": ["jest", "react-native"],
-    "noEmit": true
+    "noEmit": true,
+    // packages/shared 소스의 상대 import가 .ts로 끝난다(서버 함수 번들, #73). 옵션은 프로그램 단위라 앱에도 둔다.
+    "allowImportingTsExtensions": true
   },
   "include": ["app", "src", "tests", "expo-env.d.ts"]
 }

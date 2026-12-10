@@ -1,4 +1,4 @@
-import type { AttendanceStatus } from "./domain";
+import type { AttendanceStatus } from "./domain.ts";
 
 /**
  * 숙제 상태·마감 배지 (HW-11, 2026-11-22 결정, design 3장 상태 배지).

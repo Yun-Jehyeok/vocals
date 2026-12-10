@@ -5,5 +5,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["tests", "scripts", "vitest.config.ts"]
+  "include": ["tests", "scripts", "vitest.config.ts", "functions/*/core.ts"]
 }

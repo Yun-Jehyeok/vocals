@@ -73,6 +73,9 @@ export const FKS: Fk[] = [
   ["fixed_schedules", "ticket_id", "tickets", "id"],
   ["fixed_schedules", "group_class_id", "group_classes", "id"],
   ["lesson_sessions", "fixed_schedule_id", "fixed_schedules", "id"],
+  // #73 학생 상세(T-08)
+  ["user_private_profiles", "user_id", "users", "id"],
+  ["fixed_schedule_slots", "fixed_schedule_id", "fixed_schedules", "id"],
 ].map(([table, column, ref, refColumn]) => ({
   table: table as string,
   column: column as string,

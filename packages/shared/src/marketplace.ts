@@ -1,4 +1,4 @@
-import type { TicketType } from "./domain";
+import type { TicketType } from "./domain.ts";
 
 /**
  * 트레이너 찾기 규칙 (S-20, MKT-02, MKT-04).

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { homeworkBody, homeworkState, homeworkTitle, sortPendingHomeworks } from "./homework";
-import { landingScreen } from "./landing";
+import { homeworkBody, homeworkState, homeworkTitle, sortPendingHomeworks } from "./homework.ts";
+import { landingScreen } from "./landing.ts";
 
 const NOW = new Date("2026-11-23T03:00:00Z");
 const H = 3_600_000;

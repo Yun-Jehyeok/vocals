@@ -1141,9 +1141,9 @@ describe("#71 T-06 홈 — SCH-09, ATT-03, PAY-05, PAY-10, HW-11", () => {
     });
   });
 
-  it("C4 출결 체크·일정 입력 버튼, 새 숙제 제출 줄, 환불 요청 줄은 '준비 중'만, 화면이 바뀌지 않고 쓰지 않는다", async () => {
+  // [출결 체크]는 #73에서 T-13으로 잇는다(73-app.test.tsx C1). 여기서는 나머지 자리만 본다.
+  it("C4 일정 입력 버튼, 새 숙제 제출 줄, 환불 요청 줄은 '준비 중'만, 화면이 바뀌지 않고 쓰지 않는다", async () => {
     const app = await loginToTrainerHome();
-    await expectPreparing(app, app.screen.getAllByText("출결 체크")[0], T06.attendance);
     await expectPreparing(app, app.screen.getAllByText("일정 입력")[0], T06.attendance);
     await expectPreparing(app, app.screen.getAllByText(HW_TITLE.A)[0], T06.attendance);
     const refundRows = app.screen.getAllByText(/민트초코/);
@@ -1278,9 +1278,9 @@ describe("#71 T-12 회차 상세 — SCH-09, ATT-03, ATT-05, HW-01", () => {
     await app.lib.waitFor(() => expect(textInputs(app).length).toBeGreaterThan(0));
   });
 
-  it("C7 [출결 체크]·일정 변경·회차 취소는 '준비 중'", async () => {
+  // [출결 체크]는 #73에서 T-13으로 잇는다(73-app.test.tsx C1). 여기서는 나머지 자리만 본다.
+  it("C7 일정 변경·회차 취소는 '준비 중'", async () => {
     const app = await openSession(SS.TODAY_DONE);
-    await expectPreparing(app, app.screen.getAllByText("출결 체크")[0], "민트초코");
     await expectPreparing(app, app.screen.getAllByText(/일정 변경/)[0], "민트초코");
     await expectPreparing(app, app.screen.getAllByText(/회차 취소/)[0], "민트초코");
   });

@@ -1,7 +1,7 @@
 // 트레이너 화면 틀(screens 1장, design 3장 TabBar·4장, 2026-12-08 결정 3·4).
-// 하단 탭바는 탭의 첫 화면(T-06 홈, T-11 일정)에만 있다. 두 탭은 /trainer-home 안에서 바로 바꾼다.
-// 상세(T-12, T-15, T-17)는 탭 위 스택으로 열고 뒤로 가기로 돌아간다(탭바 없음, 탭 선택은 그대로 남는다).
-// 학생·채팅·내 정보 탭은 이번 범위 밖이라 누르면 "준비 중" 안내만(이슈 #71).
+// 하단 탭바는 탭의 첫 화면(T-06 홈, T-07 학생, T-11 일정)에만 있다. 세 탭은 /trainer-home 안에서 바로 바꾼다.
+// 상세(T-08, T-12, T-13, T-15, T-17)는 탭 위 스택으로 열고 뒤로 가기로 돌아간다(탭바 없음, 탭 선택은 그대로 남는다).
+// 채팅·내 정보 탭은 이번 범위 밖이라 누르면 "준비 중" 안내만(이슈 #71, 학생 탭은 #73부터 T-07).
 import { Stack, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
@@ -15,10 +15,9 @@ import { ROLE_TABS } from "./roleTabs";
 /** 트레이너 탭 화면이 있는 주소 */
 export const TRAINER_HOME_PATH = "/trainer-home";
 
-export type TrainerTabKey = "home" | "schedule";
-const TRAINER_TABS: readonly TrainerTabKey[] = ["home", "schedule"];
+export type TrainerTabKey = "home" | "students" | "schedule";
+const TRAINER_TABS: readonly TrainerTabKey[] = ["home", "students", "schedule"];
 const PREPARING_TABS: Record<string, string> = {
-  students: "학생 화면",
   chat: "채팅",
   me: "내 정보",
 };
@@ -26,7 +25,7 @@ const PREPARING_TABS: Record<string, string> = {
 interface TrainerShellValue {
   tab: TrainerTabKey;
   selectTab: (key: TrainerTabKey) => void;
-  /** 숙제를 등록하면 늘어난다. 회차·숙제를 보여 주는 화면은 이 값으로 다시 읽는다 */
+  /** 숙제를 등록하거나 출결을 기록하면 늘어난다. 회차·숙제를 보여 주는 화면은 이 값으로 다시 읽는다 */
   dataVersion: number;
   dataChanged: () => void;
 }

@@ -3,8 +3,14 @@
 // 규칙(출결 미체크, 마감·대상 기본값, 새 제출, 숙제 상태)은 packages/shared 함수를 쓴다.
 // 쓰기는 T-15 숙제 등록(homeworks insert → 돌려받은 id로 homework_targets insert)뿐이다(결정 7).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AttendanceStatus, LessonSessionStatus } from "@vocals/shared";
+import type {
+  AttendanceStatus,
+  LessonSessionKind,
+  LessonSessionStatus,
+  TicketStatus,
+} from "@vocals/shared";
 import {
+  canRecordAttendance,
   defaultHomeworkDueAt,
   defaultHomeworkTargets,
   homeworkState,
@@ -17,13 +23,14 @@ import { must } from "../lib/useLoader";
 import type { Section } from "./student";
 
 type TicketBrief = { lesson_type: string; ticket_type: string; total_sessions: number };
+type AttendeeTicket = TicketBrief & { remaining_sessions: number; status: TicketStatus };
 
 export interface SessionAttendee {
   student_id: string;
   nickname: string;
   attendance: AttendanceStatus;
   ticket_id: string | null;
-  ticket: TicketBrief | null;
+  ticket: AttendeeTicket | null;
 }
 
 export interface TrainerSession {
@@ -31,6 +38,7 @@ export interface TrainerSession {
   starts_at: string;
   ends_at: string;
   status: LessonSessionStatus;
+  kind: LessonSessionKind;
   group_class_id: string | null;
   group_name: string | null;
   attendees: SessionAttendee[];
@@ -42,6 +50,7 @@ interface SessionRow {
   starts_at: string;
   ends_at: string;
   status: LessonSessionStatus;
+  kind: LessonSessionKind;
   group_class_id: string | null;
   group_classes: { name: string } | null;
   session_attendees: {
@@ -49,12 +58,12 @@ interface SessionRow {
     attendance: AttendanceStatus;
     ticket_id: string | null;
     users: { nickname: string } | null;
-    tickets: TicketBrief | null;
+    tickets: AttendeeTicket | null;
   }[];
 }
 
 const SESSION_SELECT =
-  "id, trainer_id, starts_at, ends_at, status, group_class_id, group_classes(name), session_attendees(student_id, attendance, ticket_id, users!student_id(nickname), tickets(lesson_type, ticket_type, total_sessions))";
+  "id, trainer_id, starts_at, ends_at, status, kind, group_class_id, group_classes(name), session_attendees(student_id, attendance, ticket_id, users!student_id(nickname), tickets(lesson_type, ticket_type, total_sessions, remaining_sessions, status))";
 
 const byNickname = (a: { nickname: string }, b: { nickname: string }) =>
   a.nickname.localeCompare(b.nickname, "ko");
@@ -65,6 +74,7 @@ function toSession(row: SessionRow): TrainerSession {
     starts_at: row.starts_at,
     ends_at: row.ends_at,
     status: row.status,
+    kind: row.kind,
     group_class_id: row.group_class_id,
     group_name: row.group_classes?.name ?? null,
     attendees: row.session_attendees
@@ -79,9 +89,18 @@ function toSession(row: SessionRow): TrainerSession {
   };
 }
 
-/** 회차가 끝났고 출결 미체크 학생이 있는지 (ATT-03) */
+/** 회차가 끝났고 출결 미체크 학생이 있는지 (ATT-03). 끝난 수강권의 학생은 기록할 수 없어 세지 않는다(공유 규칙) */
 export function sessionNeedsCheck(session: TrainerSession, now: Date): boolean {
   return needsAttendanceCheck({ session, attendees: session.attendees }, now);
+}
+
+/**
+ * 출결을 기록할 학생이 있는지 (ATT-03, 결정 2026-12-09 (1)): 회차가 시작했고(끝나기 전 포함) none 학생이 있다.
+ * 끝난(ended) 수강권의 학생은 남은 횟수가 있어도 기록하지 않는다(PAY-05, 팀장 결정 2026-12-09).
+ * T-12 [출결 체크]를 보일지 정한다. 판정은 공유 규칙 canRecordAttendance를 쓴다.
+ */
+export function sessionHasRecordable(session: TrainerSession, now: Date): boolean {
+  return session.attendees.some((attendee) => canRecordAttendance({ session, attendee }, now));
 }
 
 /** 내 회차 전부(시작 순). T-06·T-11 */
@@ -485,4 +504,37 @@ export async function loadHomeworkStatus(
     submitted: targets.filter((t) => t.state.submitted),
     pending: targets.filter((t) => !t.state.submitted),
   };
+}
+
+// ---------------------------------------------------------------------------
+// T-13 출결 체크 (이슈 #73)
+// ---------------------------------------------------------------------------
+
+/** null = 볼 수 없음(내 회차가 아님) */
+export async function loadAttendanceSession(
+  client: SupabaseClient,
+  trainerId: string,
+  sessionId: string,
+): Promise<TrainerSession | null> {
+  return loadOwnSession(client, trainerId, sessionId);
+}
+
+export interface AttendanceRecord {
+  student_id: string;
+  attendance: AttendanceStatus;
+}
+
+/**
+ * 출결 기록(ATT-01~03). 서버 함수 check-attendance 한 번에 고른 학생 전원을 보낸다.
+ * 차감·남은 횟수·1회 남음 알림은 서버가 한다. 실패하면 던진다(오류 내용은 화면·로그에 쓰지 않는다).
+ */
+export async function checkAttendance(
+  client: SupabaseClient,
+  sessionId: string,
+  records: readonly AttendanceRecord[],
+): Promise<void> {
+  const { error } = await client.functions.invoke("check-attendance", {
+    body: { session_id: sessionId, records },
+  });
+  if (error) throw new Error("check-attendance failed");
 }
