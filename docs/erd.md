@@ -308,6 +308,11 @@ erDiagram
   - 회차 `starts_at`·`ends_at`은 시간대가 있는 시각(Postgres `timestamptz`)으로 저장한다.
   - 요일, 고정 일정의 `start_time`·`effective_from`·`effective_to`, 화면 표시는 Asia/Seoul 기준이다.
   - `weekday`는 0 = 일요일 ~ 6 = 토요일이다(Postgres `extract(dow)`, JavaScript `Date.getDay()`와 같은 기준).
+- 출결 체크 (ATT-03, 팀장 결정 2026-12-09, #73)
+  - 트레이너는 자기 회차가 `scheduled`이고 시작(`starts_at`)이 지난 뒤부터, 미체크(`none`)인 참여 행만 기록한다. 시작 전 회차, `canceled` 회차, 이미 기록한 행, 수강권이 `ended`(`used_up`·`expired`·`refunded`)인 행은 남은 횟수와 상관없이 기록할 수 없다(오류 `not_recordable`, PM 결정 2026-12-10). 기록한 출결을 고치는 것(ATT-06)은 10장의 미정 항목이다(#88).
+  - 차감하면 참여 행(`attendance`·`deducted`·`session_amount`·`checked_at`)과 수강권 `remaining_sessions`를 한 트랜잭션으로 쓴다. `session_amount`의 몇 번째 차감은 `total_sessions − remaining_sessions + 1`(차감 전 값)이다.
+  - `remaining_sessions`가 1이 되면 학생에게 `ticket_one_left` 알림 행을 만든다(PAY-07, 8장).
+  - `remaining_sessions`가 0이 되면 수강권을 `status = ended`, `end_reason = used_up`으로 바꾸고, 그 수강권의 연습 영상(`purpose = practice`) `purge_after`를 정한다(HW-14, 5장). 단체 채팅방 참여 행의 `ticket_ended` 처리는 채팅 서버 함수 이슈에서 한다(10장).
 - 쓰기 경로 (SCH-01~SCH-08, ATT-02~ATT-05, STL-02)
   - 고정 일정·요일, 회차 만들기·취소·삭제, 참여 행(출결 체크, 학생 사전 취소, `deducted`, `session_amount`)은 서버 함수가 쓴다.
   - 클라이언트가 직접 쓰는 것은 트레이너의 회차 시간(`starts_at`·`ends_at`) 변경뿐이다.
@@ -386,6 +391,7 @@ erDiagram
 - 보관 기한 (HW-14, AUTH-08)
   - 연습 영상은 `ticket_id`로 수강권과 연결한다. 수강권이 끝나면(`ended`) `purge_after = 종료일 + 1년`으로 정하고, 그 한 달 전에 학생에게 삭제 예고 알림을 보낸 뒤(`purge_notified_at`) 날짜가 되면 지운다.
   - `purge_after`는 서버가 수강권을 끝낼 때 계산해 넣는다. `tickets`에 종료 시각 컬럼을 따로 두지 않는다. 날짜 계산은 공유 규칙 함수가 하고, DB는 계산·기본값·트리거 없이 넣은 값을 그대로 저장한다.
+  - 횟수 소진(`used_up`)의 종료일은 마지막 차감을 기록한 시각이고, `purge_after`는 그 시각의 1년 뒤 같은 날짜·시각(Asia/Seoul 기준, 2월 29일이면 2월 28일)이다. 이미 더 이른 `purge_after`(탈퇴)가 있으면 그대로 둔다. (팀장 결정 2026-12-09, #73)
   - 예시 영상과 프로필 영상은 수강권 종료 규칙으로는 지우지 않는다. 올린 사람이 탈퇴하면 용도와 관계없이 탈퇴 규칙(약 6개월, 2장)을 따르고, 연습 영상은 두 날짜 중 빠른 날을 쓴다. 그래서 `purge_after`는 용도와 관계없이 넣을 수 있다. (탈퇴 부분은 PM 결정 2026-11-21)
   - 수강권 종료·탈퇴로 영상·제출·피드백 행이 바로 지워지거나 바뀌지 않는다.
 - 숙제 영상은 해당 트레이너, 숙제를 받은 학생, 운영자만 볼 수 있다. 그룹 숙제라도 다른 학생의 제출은 보이지 않는다. (HW-12, NFR-04) `videos` 행 기준으로는 다음과 같다.
@@ -604,6 +610,9 @@ erDiagram
 - 채팅방·1:1 대화 알림 끄기는 `chat_members.muted`로 한다. (CHAT-08, DM-06)
 - enum 타입: `push_tokens_platform`. `notifications.type`은 enum이 아니라 문자열이고, 값 목록은 알림 서버 함수 이슈에서 `packages/shared`에 둔다.
 - 기기 토큰은 서버가 쓴다. 한 기기에서 다른 계정으로 로그인하면 이전 사용자의 줄을 정리해야 해서 클라이언트가 직접 쓰지 않는다. `token`은 고유하다. 본인만 자기 토큰을 본다. (NOTI-01)
+- 정한 `type`과 `payload` (나머지는 알림 서버 함수 이슈에서)
+  - `feedback_added`: `{ "submission_id": uuid }` — 피드백 도착(학생). (팀장 결정 2026-11-30, #63)
+  - `ticket_one_left`: `{ "ticket_id": uuid }` — 수강권 1회 남음(학생, PAY-07). 차감으로 `remaining_sessions`가 1이 될 때 출결 체크 서버 함수가 만든다. 누르면 S-07 수강권 상세로 간다. (팀장 결정 2026-12-09, #73)
 - 알림은 서버가 만든다. 받은 사람만 보고, 받은 사람은 `read_at`만 채운다(비어 있을 때 한 번). 알림은 지우지 않는다(화면 C-06). (NOTI-02)
 
 ## 9. 2단계 대비
@@ -631,7 +640,7 @@ erDiagram
 - 반 배정·해제 때 이후 그룹 회차의 참여 행을 누가 어떻게 맞추나(배정은 클라이언트 직접, 결정 로그 2026-11-21).
 - 1:1 재결제 때 "기존 고정 일정을 새 수강권에 이어 붙인다"(3장, PAY-07)가 새 `fixed_schedules` 행인지, 기존 일정에 새 수강권 참여 행을 만드는 것인지.
 - 1:1 회차 길이(`ends_at`)의 기준(상품 `duration_min` 등).
-- 출결 수정(ATT-06) 때 차감 되돌리기와 `session_amount` 재계산(마지막 차감의 나머지). 금액 계산 로직이라 PM 승인이 필요하다.
+- 출결 수정(ATT-06) 때 차감 되돌리기와 `session_amount` 재계산(마지막 차감의 나머지). 금액 계산 로직이라 PM 승인이 필요하다. 별도 이슈 #88에서 정한다(PM 결정 2026-12-10).
 
 ### 5장 숙제·영상 — 서버 함수 이슈에서 정할 것 (#35에서 넘김)
 
@@ -646,7 +655,8 @@ erDiagram
 - 채팅 사진의 저장 위치와 권한(`messages.image_url`). `docs/tech-stack.md`에 정하지 않았다.
 - 답글 쓰기 서버 함수가 요청한 사람이 그 후기의 트레이너(`reviews.trainer_id`)인지 확인한다(REV-06). `review_replies`에 쓴 사람 컬럼이 없어 DB 제약으로 검사할 수 없다.
 - 후기 수(MKT-03, MKT-04)에 가린 후기를 세는지.
-- 알림 `type` 값 목록과 `payload` 형식(NOTI-02).
+- 알림 `type` 값 목록과 `payload` 형식(NOTI-02). `feedback_added`·`ticket_one_left`는 8장에 정했다.
+- 수강권이 끝날 때(`ended`) 단체 채팅방 참여 행을 `ticket_ended`로 나가게 하는 것. 출결 체크 서버 함수(#73)는 하지 않고 채팅 서버 함수 이슈에서 한다(팀장 결정 2026-12-09).
 
 ### 7장 사용자 이용 제한 — 서버 함수 이슈에서 정할 것 (#45에서 넘김)
 
