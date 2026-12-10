@@ -99,8 +99,12 @@ const selectUser = (id: string, setup?: Setup): OpCase => ({
   ...(setup ? { setup } : {}),
 });
 
+// #79 A8(팀장 결정 4): profile_image_url은 null이거나 profile-images 버킷 안 본인 폴더 공개 주소만 받는다.
+// 그래서 바꾸는 값은 그 사람 폴더의 주소로 둔다(#79 QA가 고침).
 const updateUserColumn = (id: string, column: string, setup?: Setup): OpCase => ({
-  sql: `update public.users set ${column} = 'https://example.test/new.png' where id = $1`,
+  sql: `update public.users
+           set ${column} = 'https://qa16testref.supabase.co/storage/v1/object/public/profile-images/' || id::text || '/new.png'
+         where id = $1`,
   params: [id],
   ...(setup ? { setup } : {}),
 });
