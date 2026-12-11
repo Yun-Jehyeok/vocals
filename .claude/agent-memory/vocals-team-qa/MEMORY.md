@@ -74,3 +74,5 @@
 - renderRouter의 testRouter.push는 결과 경로를 검사하므로 리다이렉트되는 경로는 expo-router의 router.push로 연다(#81).
 - /시작/ 정규식으로 버튼을 누르면 스택에 남은 S-01 [시작하기]가 잡힐 수 있다(#81).
 - Expo Go 주소(exps://…/--/…)는 jest에서 extractExpoPathFromURL로 안 풀린다. parsePathFromExpoGoLink를 쓴다(#81).
+- 앱 인수 테스트에서 한 it 안에서 loginStudent()를 여러 번 부를 때는 반복마다 stopApp()을 부르고 doubles를 새로 만든다(#81).
+- PGlite는 연결이 하나라 동시성 판정이 안 된다. /usr/lib/postgresql/16/bin으로 /tmp에 임시 클러스터를 띄워 확인한다(#81).
