@@ -66,3 +66,5 @@
 - 서버 함수 동시성은 PGlite로 판정할 수 없다(연결 하나). /usr/lib/postgresql/16/bin 임시 클러스터에 shim·마이그레이션·seed를 적용하고 두 psql 세션(한쪽 pg_sleep)으로 잠금 대기·잠근 뒤 값을 본다(#73).
 - 출결·차감 서버 함수는 참여 행뿐 아니라 수강권 status(ended인데 남은 횟수 > 0: 만료·환불)도 시험한다(#73).
 - acceptance-guard는 커밋하지 않은 변경엔 경고만 한다. 막힘 확인은 임시 브랜치에 트레일러 없이 커밋해 본다(#73).
+- jest.resetModules 뒤 앱이 "expo"를 다시 읽으면 winter runtime이 globalThis.fetch를 expo/fetch로 다시 설치한다. fetch 대역은 startApp 뒤에 다시 건다(#79).
+- 56-static의 env 이름과 쓰기 허용 목록은 tech-stack 3.12 표와 이슈별 쓰기 범위에 맞춰 QA가 넓힌다. update는 칸 단위로 허용한다(#79).
