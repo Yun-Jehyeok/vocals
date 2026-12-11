@@ -499,6 +499,8 @@ export interface TargetStatus {
   nickname: string;
   submission_count: number;
   last_submitted_at: string | null;
+  /** 이 숙제에 낸 마지막 제출(T-17 → T-18, #83) */
+  last_submission_id: string | null;
   has_feedback: boolean;
   state: ReturnType<typeof homeworkState>;
 }
@@ -548,13 +550,13 @@ export async function loadHomeworkStatus(
   // 대상이 아닌 학생은 보이지 않는다(HW-12)
   const targets: TargetStatus[] = row.homework_targets.map((t) => {
     const mine = row.submissions.filter((s) => s.student_id === t.student_id);
-    const times = mine.map((s) => s.submitted_at).sort();
-    const last = times[times.length - 1] ?? null;
+    const latest = [...mine].sort((a, b) => a.submitted_at.localeCompare(b.submitted_at)).at(-1);
     return {
       student_id: t.student_id,
       nickname: t.users?.nickname ?? "",
       submission_count: mine.length,
-      last_submitted_at: last,
+      last_submitted_at: latest?.submitted_at ?? null,
+      last_submission_id: latest?.id ?? null,
       has_feedback: mine.some((s) => s.feedback_comments.length > 0),
       state: homeworkState({ due_at: row.due_at, submission_count: mine.length }, now),
     };

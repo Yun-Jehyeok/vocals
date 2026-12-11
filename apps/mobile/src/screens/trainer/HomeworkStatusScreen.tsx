@@ -1,7 +1,8 @@
 // T-17 숙제 제출 현황(HW-07, HW-11, HW-12, design T-17). 탭바 없음.
 // 숙제 제목(설명 첫 줄) → 메타(반 이름 또는 닉네임 · 레슨 날짜, 마감) → "n명 중 m명 제출" → 제출됨(제출 수·마지막 제출·피드백 여부)
 // → 미제출(마감 배지, #63 규칙) → 설명 전문. 대상이 아닌 학생은 보이지 않는다.
-// 학생 줄(→ T-18)은 이번 범위 밖이라 "준비 중" 안내만(이슈 #71). 내가 낸 숙제가 아니면 "볼 수 없음".
+// '제출됨' 학생 줄은 그 학생이 이 숙제에 낸 마지막 제출의 T-18(#83, 결정 2026-12-11 (5)). '미제출' 줄은 누르지 않는다.
+// 내가 낸 숙제가 아니면 "볼 수 없음".
 import { formatSeoulDate, formatSeoulTime12 } from "@vocals/shared";
 import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -18,11 +19,11 @@ import { homeworkBadges, StatusBadge } from "../../components/StatusBadge";
 import type { HomeworkStatusData, TargetStatus } from "../../data/trainer";
 import { loadHomeworkStatus } from "../../data/trainer";
 import { dayLabel, dueLabel, initials } from "../../lib/format";
-import { showPreparing } from "../../lib/preparing";
 import { useLoader, useSkeleton } from "../../lib/useLoader";
 import { useGoToTrainerTab, useTrainerData } from "../../navigation/TrainerShell";
 import { colors, radii, spacing } from "../../theme";
 import { Badges, Chevron, ListRow, trainerStyles as ts } from "./common";
+import { submissionFeedbackPath } from "./SubmissionFeedbackScreen";
 
 export function HomeworkStatusScreen({ homeworkId }: { homeworkId: string }) {
   const trainer = useTrainer();
@@ -138,13 +139,15 @@ function StudentRow({
   now: Date;
   divider: boolean;
 }) {
+  const router = useRouter();
   const last = target.last_submitted_at;
+  const lastId = target.state.submitted ? target.last_submission_id : null;
   return (
     <ListRow
       divider={divider}
-      onPress={() => showPreparing("학생 제출 화면")}
+      onPress={lastId ? () => router.push(submissionFeedbackPath(lastId)) : undefined}
       leading={<Avatar imageUrl={null} text={initials(target.nickname, "start")} size={40} />}
-      trailing={<Chevron />}
+      trailing={lastId ? <Chevron /> : undefined}
     >
       <View style={ts.rowLine}>
         <Text style={ts.rowTitle}>{target.nickname}</Text>

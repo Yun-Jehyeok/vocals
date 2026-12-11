@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MAX_FEEDBACK_BODY_LENGTH, normalizeFeedbackBody } from "./feedback.ts";
+import {
+  feedbackAtSec,
+  MAX_FEEDBACK_BODY_LENGTH,
+  normalizeFeedbackBody,
+  sortFeedbackComments,
+} from "./feedback.ts";
 
 describe("normalizeFeedbackBody (HW-10)", () => {
   it("HW-10 최대 길이는 1000자다", () => {
@@ -37,5 +42,59 @@ describe("normalizeFeedbackBody (HW-10)", () => {
 
   it("HW-10 문자열이 아니면 null", () => {
     expect(normalizeFeedbackBody(undefined as unknown as string)).toBeNull();
+  });
+});
+
+describe("feedbackAtSec (HW-10)", () => {
+  it("HW-10 멈춘 위치의 초 내림이다(42.7 → 42, 0.4 → 0)", () => {
+    expect(feedbackAtSec(42.7, 75)).toBe(42);
+    expect(feedbackAtSec(0.4, 75)).toBe(0);
+    expect(feedbackAtSec(30, 75)).toBe(30);
+  });
+
+  it("HW-10 영상 길이를 넘지 않고 0보다 작지 않다", () => {
+    expect(feedbackAtSec(75.9, 75)).toBe(75);
+    expect(feedbackAtSec(120, 75)).toBe(75);
+    expect(feedbackAtSec(-1, 75)).toBe(0);
+  });
+
+  it("HW-10 길이를 모르면 위쪽은 자르지 않는다", () => {
+    expect(feedbackAtSec(130.2, null)).toBe(130);
+  });
+
+  it("HW-10 위치가 숫자가 아니면 null(시점 없음)", () => {
+    expect(feedbackAtSec(Number.NaN, 75)).toBeNull();
+    expect(feedbackAtSec(Number.POSITIVE_INFINITY, 75)).toBeNull();
+  });
+});
+
+describe("sortFeedbackComments (HW-10)", () => {
+  const c = (id: string, at_sec: number | null, minute: number) => ({
+    id,
+    at_sec,
+    created_at: `2026-11-20T01:${String(minute).padStart(2, "0")}:00Z`,
+  });
+
+  it("HW-10 시점 코멘트를 at_sec 오름차순(같으면 작성 순)으로 먼저, 그다음 텍스트 코멘트를 작성 순으로", () => {
+    const rows = [
+      c("c1", null, 0),
+      c("c2", 30, 1),
+      c("c3", 10, 2),
+      c("c4", null, 3),
+      c("c5", 10, 4),
+    ];
+    expect(sortFeedbackComments(rows).map((r) => r.id)).toEqual(["c3", "c5", "c2", "c1", "c4"]);
+  });
+
+  it("HW-10 at_sec 0은 시점 코멘트다(텍스트 코멘트보다 앞)", () => {
+    const rows = [c("t", null, 0), c("z", 0, 5)];
+    expect(sortFeedbackComments(rows).map((r) => r.id)).toEqual(["z", "t"]);
+  });
+
+  it("HW-10 작성 시각도 같으면 들어온 순서를 지키고, 원래 배열은 바꾸지 않는다", () => {
+    const rows = [c("a", 10, 1), c("b", 10, 1), c("x", null, 2), c("y", null, 2)];
+    const before = rows.map((r) => r.id);
+    expect(sortFeedbackComments(rows).map((r) => r.id)).toEqual(["a", "b", "x", "y"]);
+    expect(rows.map((r) => r.id)).toEqual(before);
   });
 });

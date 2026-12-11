@@ -2,7 +2,7 @@
 // 읽기 권한은 기존 RLS가 정한다(완료 조건 A). RLS가 보여 주지만 화면이 걸러야 하는 것은 여기서 거른다:
 //   S-20은 approval_status = approved이고 listed = true만(MKT-07), 후기 수는 hidden = false만(결정 3),
 //   상품은 active만(TRN-03), 프로필은 approved만(정지 트레이너는 볼 수 없음, ADM-02).
-// 쓰기는 S-15 제출(submissions insert, #76)뿐이다(알림 read_at도 채우지 않는다).
+// 쓰기는 S-15 제출(submissions insert, #76)뿐이다. S-16을 열 때의 알림 읽음(read_at, #83)은 data/feedback.ts가 한다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ListedProduct, TicketStatus } from "@vocals/shared";
 import {
@@ -14,6 +14,8 @@ import {
   visibleReviewCount,
 } from "@vocals/shared";
 import { must } from "../lib/useLoader";
+import type { FeedbackComment } from "./feedback";
+import { FEEDBACK_COLUMNS, orderedComments } from "./feedback";
 
 type Region = { sido: string; sigungu: string };
 
@@ -683,7 +685,7 @@ export async function createSubmission(
 }
 
 // ---------------------------------------------------------------------------
-// S-16 제출 상세 (#76: 재생만)
+// S-16 제출 상세 (#76 재생, #83 피드백 코멘트)
 // ---------------------------------------------------------------------------
 
 export interface SubmissionDetailData {
@@ -693,6 +695,10 @@ export interface SubmissionDetailData {
   submitted_at: string;
   question: string | null;
   video_id: string;
+  /** 영상 길이(초). 시점 표시 위치에 쓴다 */
+  duration_sec: number | null;
+  /** 피드백 코멘트(HW-10 순서, #83) */
+  comments: FeedbackComment[];
 }
 
 /** 내 제출이 아니면(RLS로 0행) null (HW-12) */
@@ -705,7 +711,7 @@ export async function loadSubmissionDetail(
     await client
       .from("submissions")
       .select(
-        "id, homework_id, video_id, question, submitted_at, created_at, homeworks(description)",
+        `id, homework_id, video_id, question, submitted_at, created_at, homeworks(description), videos(duration_sec), feedback_comments(${FEEDBACK_COLUMNS})`,
       )
       .eq("id", submissionId)
       .eq("student_id", studentId)
@@ -718,6 +724,8 @@ export async function loadSubmissionDetail(
     submitted_at: string | null;
     created_at: string;
     homeworks: { description: string } | null;
+    videos: { duration_sec: number | null } | null;
+    feedback_comments: FeedbackComment[];
   } | null;
   if (!row) return null;
   const same = must(
@@ -736,5 +744,7 @@ export async function loadSubmissionDetail(
     submitted_at: row.submitted_at ?? row.created_at,
     question: row.question,
     video_id: row.video_id,
+    duration_sec: row.videos?.duration_sec ?? null,
+    comments: orderedComments(row.feedback_comments ?? []),
   };
 }
