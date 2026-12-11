@@ -162,3 +162,34 @@ export function validateFixedScheduleInput(
 
   return fields.length === 0 ? { ok: true } : { ok: false, fields };
 }
+
+/**
+ * 같은 요일·시각이 앞 줄에 이미 있는 줄 번호(0부터) (SCH-01, design T-09 "같은 요일·시각(뒤 줄에)").
+ * 요일이나 시각이 비었거나 틀린 줄은 비교하지 않는다(그 줄은 필수 값 검사가 맡는다).
+ */
+export function duplicateSlotRows(
+  slots: readonly { weekday: number | null; start_time: string }[],
+): number[] {
+  const seen = new Set<string>();
+  const rows: number[] = [];
+  slots.forEach((slot, index) => {
+    if (slot.weekday === null || !isSlotTime(slot.start_time)) return;
+    const key = `${slot.weekday} ${slot.start_time}`;
+    if (seen.has(key)) rows.push(index);
+    else seen.add(key);
+  });
+  return rows;
+}
+
+/** 두 고정 일정의 요일·시각 묶음이 같은가(줄 순서와 관계없이) (SCH-04, design T-09 수정 모드 "값이 지금과 같으면") */
+export function sameSlotSet(
+  a: readonly FixedScheduleSlot[],
+  b: readonly FixedScheduleSlot[],
+): boolean {
+  const keys = (slots: readonly FixedScheduleSlot[]) =>
+    slots
+      .map((s) => `${s.weekday} ${s.start_time.slice(0, 5)}`)
+      .sort()
+      .join("|");
+  return keys(a) === keys(b);
+}

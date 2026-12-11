@@ -38,6 +38,7 @@ export function TextField({
   multiline = false,
   editable = true,
   keyboardType,
+  unit,
 }: {
   label: string;
   value: string;
@@ -51,31 +52,46 @@ export function TextField({
   multiline?: boolean;
   editable?: boolean;
   keyboardType?: KeyboardTypeOptions;
+  /** 상자 오른쪽 단위 글자(ink-muted, #82 T-09 “회”·“분”). 읽기 이름에는 넣지 않는다 */
+  unit?: string;
 }) {
   const length = Array.from(value).length;
+  const input = (
+    <TextInput
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !editable }}
+      value={value}
+      onChangeText={onChangeText}
+      onBlur={onBlur}
+      placeholder={placeholder}
+      placeholderTextColor={colors.inkMuted}
+      multiline={multiline}
+      editable={editable}
+      keyboardType={keyboardType}
+      textAlignVertical={multiline ? "top" : "center"}
+      style={[
+        styles.input,
+        multiline && styles.inputMultiline,
+        value.length > 0 && styles.inputFilled,
+        error ? styles.inputError : null,
+        !editable && styles.inputDisabled,
+        unit ? styles.inputWithUnit : null,
+      ]}
+    />
+  );
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: !editable }}
-        value={value}
-        onChangeText={onChangeText}
-        onBlur={onBlur}
-        placeholder={placeholder}
-        placeholderTextColor={colors.inkMuted}
-        multiline={multiline}
-        editable={editable}
-        keyboardType={keyboardType}
-        textAlignVertical={multiline ? "top" : "center"}
-        style={[
-          styles.input,
-          multiline && styles.inputMultiline,
-          value.length > 0 && styles.inputFilled,
-          error ? styles.inputError : null,
-          !editable && styles.inputDisabled,
-        ]}
-      />
+      {unit ? (
+        <View>
+          {input}
+          <Text importantForAccessibility="no" accessibilityElementsHidden style={styles.unit}>
+            {unit}
+          </Text>
+        </View>
+      ) : (
+        input
+      )}
       {error || helper || max !== undefined ? (
         <View style={styles.helperRow}>
           {error ? (
@@ -281,6 +297,17 @@ const styles = StyleSheet.create({
   inputFilled: { borderWidth: 2, borderColor: colors.primary },
   inputError: { borderWidth: 2, borderColor: colors.danger },
   inputDisabled: { backgroundColor: colors.surfaceSunken },
+  inputWithUnit: { paddingRight: spacing.space4 + 24 },
+  unit: {
+    ...typography.body,
+    color: colors.inkMuted,
+    position: "absolute",
+    right: spacing.space4,
+    top: 0,
+    bottom: 0,
+    textAlignVertical: "center",
+    lineHeight: 52,
+  },
   helperRow: { flexDirection: "row", gap: spacing.space3, alignItems: "flex-start" },
   helper: { ...typography.caption, color: colors.inkMuted, flex: 1 },
   counter: { ...typography.caption, color: colors.inkMuted },

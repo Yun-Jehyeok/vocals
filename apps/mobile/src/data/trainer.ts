@@ -21,6 +21,7 @@ import {
 } from "@vocals/shared";
 import { must } from "../lib/useLoader";
 import type { Section } from "./student";
+import { loadPendingPilots } from "./trainerStudents";
 
 type TicketBrief = { lesson_type: string; ticket_type: string; total_sessions: number };
 type AttendeeTicket = TicketBrief & { remaining_sessions: number; status: TicketStatus };
@@ -122,11 +123,13 @@ export async function loadMySessions(
 // T-06 트레이너 홈
 // ---------------------------------------------------------------------------
 
-export interface WaitingStudent {
-  ticket_id: string;
-  nickname: string;
-  ticket: TicketBrief;
-}
+/**
+ * 일정 입력이 필요한 학생 한 줄. ticket: 결제한 waiting_schedule 수강권(PAY-05),
+ * enrollment: 수강권 없는 파일럿 수강 관계(PLT-03, #82 결정 2026-12-11 (6))
+ */
+export type WaitingStudent =
+  | { kind: "ticket"; ticket_id: string; nickname: string; created_at: string; ticket: TicketBrief }
+  | { kind: "enrollment"; enrollment_id: string; nickname: string; created_at: string };
 
 export interface NewSubmission {
   id: string;
@@ -148,7 +151,7 @@ export interface TrainerHomeData {
   today: TrainerSession[];
   /** 끝났고 출결 미체크 학생이 있는 회차, 오래된 순 (ATT-03) */
   attendance: TrainerSession[];
-  /** 일정 입력이 필요한 학생: waiting_schedule 수강권 (PAY-05) */
+  /** 일정 입력이 필요한 학생: waiting_schedule 수강권과 수강권 없는 파일럿 학생, 오래된 순 (PAY-05, PLT-03) */
   waiting: Section<WaitingStudent[]>;
   /** 피드백이 하나도 없는 제출 (HW-11, 2026-11-22 결정) */
   submissions: Section<NewSubmission[]>;
@@ -174,9 +177,9 @@ export async function loadTrainerHome(
 ): Promise<TrainerHomeData> {
   const [sessions, waiting, submissions, refunds] = await Promise.all([
     loadMySessions(client, trainerId),
-    section(async () => {
-      const rows = must(
-        await client
+    section(async (): Promise<WaitingStudent[]> => {
+      const [ticketRes, pilots] = await Promise.all([
+        client
           .from("tickets")
           .select(
             "id, lesson_type, ticket_type, total_sessions, created_at, enrollments!inner(trainer_id, users!student_id(nickname))",
@@ -184,19 +187,33 @@ export async function loadTrainerHome(
           .eq("status", "waiting_schedule")
           .eq("enrollments.trainer_id", trainerId)
           .order("created_at"),
-      ) as (TicketBrief & {
+        loadPendingPilots(client, trainerId),
+      ]);
+      const rows = must(ticketRes) as (TicketBrief & {
         id: string;
+        created_at: string;
         enrollments: { trainer_id: string; users: { nickname: string } | null };
       })[];
-      return rows.map((r) => ({
-        ticket_id: r.id,
-        nickname: r.enrollments.users?.nickname ?? "",
-        ticket: {
-          lesson_type: r.lesson_type,
-          ticket_type: r.ticket_type,
-          total_sessions: r.total_sessions,
-        },
-      }));
+      const waiting: WaitingStudent[] = [
+        ...rows.map((r) => ({
+          kind: "ticket" as const,
+          ticket_id: r.id,
+          nickname: r.enrollments.users?.nickname ?? "",
+          created_at: r.created_at,
+          ticket: {
+            lesson_type: r.lesson_type,
+            ticket_type: r.ticket_type,
+            total_sessions: r.total_sessions,
+          },
+        })),
+        ...pilots.map((p) => ({
+          kind: "enrollment" as const,
+          enrollment_id: p.enrollment_id,
+          nickname: p.nickname,
+          created_at: p.created_at,
+        })),
+      ];
+      return waiting.sort((a, b) => a.created_at.localeCompare(b.created_at));
     }),
     section(async () => {
       const rows = must(

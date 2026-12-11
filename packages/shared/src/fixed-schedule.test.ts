@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSessionStarts,
+  duplicateSlotRows,
   isDateString,
   isSlotTime,
   pilotTicketValidUntil,
+  sameSlotSet,
   sessionsExceedValidUntil,
   validateFixedScheduleInput,
 } from "./fixed-schedule.ts";
@@ -147,5 +149,57 @@ describe("validateFixedScheduleInput (SCH-01, SCH-04, PLT-03)", () => {
         NOW,
       ),
     ).toEqual({ ok: true });
+  });
+});
+
+describe("duplicateSlotRows·sameSlotSet (SCH-01, SCH-04)", () => {
+  it("SCH-01 같은 요일·시각은 뒤 줄만 중복으로 센다", () => {
+    expect(
+      duplicateSlotRows([
+        { weekday: 1, start_time: "19:00" },
+        { weekday: 4, start_time: "20:00" },
+        { weekday: 1, start_time: "19:00" },
+        { weekday: 1, start_time: "19:00" },
+      ]),
+    ).toEqual([2, 3]);
+  });
+  it("SCH-01 요일·시각이 비었거나 틀린 줄은 중복으로 보지 않는다", () => {
+    expect(
+      duplicateSlotRows([
+        { weekday: null, start_time: "19:00" },
+        { weekday: null, start_time: "19:00" },
+        { weekday: 2, start_time: "" },
+        { weekday: 2, start_time: "" },
+        { weekday: 3, start_time: "9:00" },
+        { weekday: 3, start_time: "9:00" },
+      ]),
+    ).toEqual([]);
+  });
+  it("SCH-01 같은 요일 다른 시각, 다른 요일 같은 시각은 중복이 아니다", () => {
+    expect(
+      duplicateSlotRows([
+        { weekday: 1, start_time: "19:00" },
+        { weekday: 1, start_time: "20:00" },
+        { weekday: 2, start_time: "19:00" },
+      ]),
+    ).toEqual([]);
+  });
+  it("SCH-04 줄 순서·초 표기와 관계없이 같은 묶음이면 같다", () => {
+    expect(
+      sameSlotSet(
+        [
+          { weekday: 6, start_time: "09:30:00" },
+          { weekday: 1, start_time: "19:00:00" },
+        ],
+        [
+          { weekday: 1, start_time: "19:00" },
+          { weekday: 6, start_time: "09:30" },
+        ],
+      ),
+    ).toBe(true);
+    expect(
+      sameSlotSet([{ weekday: 6, start_time: "09:30" }], [{ weekday: 4, start_time: "09:30" }]),
+    ).toBe(false);
+    expect(sameSlotSet([{ weekday: 6, start_time: "09:30" }], [])).toBe(false);
   });
 });

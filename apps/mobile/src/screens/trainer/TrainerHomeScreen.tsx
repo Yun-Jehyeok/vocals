@@ -1,7 +1,8 @@
 // T-06 트레이너 홈(SCH-09, ATT-03, PAY-05, PAY-10, HW-11, design T-06):
 // 인사말·오늘 날짜 → 오늘의 레슨(→ T-12) → 출결 체크가 필요한 회차 → 일정 입력이 필요한 학생 → 새 숙제 제출 → 환불 요청.
 // 섹션 제목 옆에 건수. 오늘의 레슨은 항상 보이고, 나머지는 항목이 없으면 숨긴다. 모두 없으면 '확인할 일이 모두 끝났어요'.
-// [출결 체크]는 그 회차의 T-13을 연다(#73). [일정 입력](T-09)·새 제출 줄(T-18)·환불 요청 줄(T-20)은 "준비 중" 안내만(#71).
+// [출결 체크]는 그 회차의 T-13을 연다(#73). [일정 입력]은 1:1 정기권·수강권 없는 파일럿 학생이면 T-09를 연다(#82),
+// 그룹·일회권의 [일정 입력]·새 제출 줄(T-18)·환불 요청 줄(T-20)은 "준비 중" 안내만(#71).
 import { formatSeoulDate } from "@vocals/shared";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
@@ -14,7 +15,8 @@ import { Card, SectionError, SectionHeader } from "../../components/Layout";
 import { Avatar } from "../../components/Media";
 import { Skeleton, SkeletonBlock } from "../../components/Skeleton";
 import { StateView } from "../../components/StateView";
-import type { TrainerHomeData, TrainerSession } from "../../data/trainer";
+import { opensScheduleInput, scheduleInputPath } from "../../data/fixedSchedule";
+import type { TrainerHomeData, TrainerSession, WaitingStudent } from "../../data/trainer";
 import { loadTrainerHome } from "../../data/trainer";
 import type { Section } from "../../data/student";
 import { initials, relativeTime, sessionWhen, ticketName, timeRange } from "../../lib/format";
@@ -130,6 +132,18 @@ function HomeContent({
 }) {
   const router = useRouter();
   const goToTab = useGoToTrainerTab();
+  const openScheduleInput = (w: WaitingStudent) => {
+    if (w.kind === "ticket" && !opensScheduleInput(w.ticket)) {
+      showPreparing("일정 입력");
+      return;
+    }
+    markUserRequest();
+    router.push(
+      w.kind === "ticket"
+        ? scheduleInputPath("ticket", w.ticket_id)
+        : scheduleInputPath("enrollment", w.enrollment_id),
+    );
+  };
   const openSession = (s: TrainerSession) => {
     markUserRequest();
     router.push(`/session/${s.id}`);
@@ -227,7 +241,7 @@ function HomeContent({
         render={(rows) =>
           rows.map((w, i) => (
             <ListRow
-              key={w.ticket_id}
+              key={w.kind === "ticket" ? w.ticket_id : w.enrollment_id}
               divider={i > 0}
               leading={<Avatar imageUrl={null} text={initials(w.nickname, "start")} size={40} />}
             >
@@ -235,13 +249,15 @@ function HomeContent({
                 <Text style={ts.rowTitle}>{w.nickname}</Text>
                 <Badges badges={[{ label: "일정 대기", tone: "warning" }]} />
               </View>
-              <Text style={ts.meta}>{ticketName(w.ticket)}</Text>
+              <Text style={ts.meta}>
+                {w.kind === "ticket" ? ticketName(w.ticket) : "수강권 발급 전"}
+              </Text>
               <View style={styles.rowButton}>
                 <Button
                   label="일정 입력"
                   variant="secondary"
                   size="md"
-                  onPress={() => showPreparing("일정 입력")}
+                  onPress={() => openScheduleInput(w)}
                 />
               </View>
             </ListRow>

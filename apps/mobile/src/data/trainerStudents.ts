@@ -37,20 +37,64 @@ export interface StudentListItem {
   nickname: string;
   profile_image_url: string | null;
   tickets: StudentTicketLine[];
-  /** 일정 대기 수강권이 있다 (PAY-05) */
+  /** 일정 대기 수강권이 있거나 수강권 없는 파일럿 학생이다 (PAY-05, PLT-03) */
   waiting: boolean;
+  /** 수강권 없는 파일럿 수강 관계(“수강권 발급 전”, #82 결정 2026-12-11 (6)) */
+  pending_pilot: boolean;
+}
+
+/** 수강권 없는 파일럿 수강 관계(pilot_free, 탈퇴하지 않은 학생) — T-06 일정 입력 목록·T-07 '일정 대기' (PLT-03) */
+export interface PendingPilot {
+  enrollment_id: string;
+  student_id: string;
+  nickname: string;
+  profile_image_url: string | null;
+  created_at: string;
+}
+
+export async function loadPendingPilots(
+  client: SupabaseClient,
+  trainerId: string,
+): Promise<PendingPilot[]> {
+  const rows = must(
+    await client
+      .from("enrollments")
+      .select(
+        "id, trainer_id, student_id, created_at, users!student_id(nickname, profile_image_url, status), tickets(id)",
+      )
+      .eq("trainer_id", trainerId)
+      .eq("pilot_free", true)
+      .order("created_at"),
+  ) as {
+    id: string;
+    trainer_id: string;
+    student_id: string;
+    created_at: string;
+    users: { nickname: string; profile_image_url: string | null; status: string } | null;
+    tickets: { id: string }[];
+  }[];
+  return rows
+    .filter((r) => r.trainer_id === trainerId && r.tickets.length === 0)
+    .filter((r) => r.users?.status === "active")
+    .map((r) => ({
+      enrollment_id: r.id,
+      student_id: r.student_id,
+      nickname: r.users?.nickname ?? "",
+      profile_image_url: r.users?.profile_image_url ?? null,
+      created_at: r.created_at,
+    }));
 }
 
 /**
- * 수강 중인 학생: 끝나지 않은(waiting_schedule·active) 수강권이 있는 학생만 (PAY-08, design T-07).
+ * 수강 중인 학생: 끝나지 않은(waiting_schedule·active) 수강권이 있는 학생과 수강권 없는 파일럿 학생 (PAY-08, PLT-03, design T-07).
  * 순서: 일정 대기 학생 먼저, 그다음 닉네임 가나다순.
  */
 export async function loadMyStudents(
   client: SupabaseClient,
   trainerId: string,
 ): Promise<StudentListItem[]> {
-  const rows = must(
-    await client
+  const [ticketRes, pilots] = await Promise.all([
+    client
       .from("tickets")
       .select(
         "id, lesson_type, ticket_type, total_sessions, remaining_sessions, status, created_at, group_classes(name), enrollments!inner(trainer_id, student_id, users!student_id(nickname, profile_image_url))",
@@ -58,7 +102,9 @@ export async function loadMyStudents(
       .neq("status", "ended")
       .eq("enrollments.trainer_id", trainerId)
       .order("created_at"),
-  ) as (TicketBase & {
+    loadPendingPilots(client, trainerId),
+  ]);
+  const rows = must(ticketRes) as (TicketBase & {
     group_classes: { name: string } | null;
     enrollments: {
       trainer_id: string;
@@ -76,6 +122,7 @@ export async function loadMyStudents(
       profile_image_url: row.enrollments.users?.profile_image_url ?? null,
       tickets: [],
       waiting: false,
+      pending_pilot: false,
     };
     item.tickets.push({
       id: row.id,
@@ -88,6 +135,17 @@ export async function loadMyStudents(
     });
     if (row.status === "waiting_schedule") item.waiting = true;
     students.set(sid, item);
+  }
+  for (const p of pilots) {
+    if (students.has(p.student_id)) continue;
+    students.set(p.student_id, {
+      student_id: p.student_id,
+      nickname: p.nickname,
+      profile_image_url: p.profile_image_url,
+      tickets: [],
+      waiting: true,
+      pending_pilot: true,
+    });
   }
   return [...students.values()].sort((a, b) =>
     a.waiting === b.waiting ? byNickname(a, b) : a.waiting ? -1 : 1,
@@ -108,6 +166,8 @@ export interface StudentTicket extends TicketBase {
   group_name: string | null;
   /** 지금 걸린 고정 일정의 요일·시각. 없으면 빈 배열 */
   slots: FixedSlot[];
+  /** 앞으로 시작하는 고정 일정(적용일이 오늘 뒤, SCH-04). 없으면 null */
+  upcoming: { effective_from: string; slots: FixedSlot[] } | null;
 }
 
 export interface StudentAttendanceRow {
@@ -141,6 +201,8 @@ export interface StudentDetailData {
     | { kind: "missing" }
     | { kind: "ended" };
   tickets: StudentTicket[];
+  /** 수강권 없는 파일럿 수강 관계면 그 id(“아직 수강권이 없어요” + [일정 입력], PLT-03). 아니면 null */
+  pending_pilot_enrollment_id: string | null;
   /** 지난 회차(시작한 회차) 최근 순 (ATT-05) */
   attendances: StudentAttendanceRow[];
   /** 이 학생에게 낸 숙제, 마감 가까운 순 (HW-11) */
@@ -161,9 +223,23 @@ function currentSlots(schedules: FixedScheduleRow[], today: string): FixedSlot[]
     )
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from))[0];
   if (!current) return [];
-  return [...current.fixed_schedule_slots].sort(
+  return sortSlots(current.fixed_schedule_slots);
+}
+
+function sortSlots(slots: FixedSlot[]): FixedSlot[] {
+  return [...slots].sort(
     (a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time),
   );
+}
+
+/** 오늘(서울 날짜) 뒤에 시작하는 고정 일정 중 가장 이른 것 (SCH-04 적용일이 뒤인 수정) */
+function upcomingSchedule(schedules: FixedScheduleRow[], today: string): StudentTicket["upcoming"] {
+  const next = schedules
+    .filter((s) => s.effective_from > today)
+    .sort((a, b) => a.effective_from.localeCompare(b.effective_from))[0];
+  return next
+    ? { effective_from: next.effective_from, slots: sortSlots(next.fixed_schedule_slots) }
+    : null;
 }
 
 /** 서울 날짜 "YYYY-MM-DD" */
@@ -183,7 +259,7 @@ export async function loadStudentDetail(
       client
         .from("enrollments")
         .select(
-          "id, trainer_id, created_at, tickets(id, lesson_type, ticket_type, total_sessions, remaining_sessions, status, valid_until, created_at, group_classes(name, fixed_schedules(effective_from, effective_to, fixed_schedule_slots(weekday, start_time))), fixed_schedules(effective_from, effective_to, fixed_schedule_slots(weekday, start_time)))",
+          "id, trainer_id, pilot_free, created_at, tickets(id, lesson_type, ticket_type, total_sessions, remaining_sessions, status, valid_until, created_at, group_classes(name, fixed_schedules(effective_from, effective_to, fixed_schedule_slots(weekday, start_time))), fixed_schedules(effective_from, effective_to, fixed_schedule_slots(weekday, start_time)))",
         )
         .eq("student_id", studentId)
         .eq("trainer_id", trainerId)
@@ -216,6 +292,7 @@ export async function loadStudentDetail(
   const enrollment = must(enrollmentRes) as {
     id: string;
     trainer_id: string;
+    pilot_free: boolean;
     created_at: string;
     tickets: (TicketBase & {
       valid_until: string;
@@ -258,20 +335,21 @@ export async function loadStudentDetail(
   const today = seoulDate(now);
   const tickets: StudentTicket[] = [...enrollment.tickets]
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .map((t) => ({
-      id: t.id,
-      lesson_type: t.lesson_type,
-      ticket_type: t.ticket_type,
-      total_sessions: t.total_sessions,
-      remaining_sessions: t.remaining_sessions,
-      status: t.status,
-      valid_until: t.valid_until,
-      group_name: t.group_classes?.name ?? null,
-      slots: currentSlots(
-        t.group_classes ? t.group_classes.fixed_schedules : t.fixed_schedules,
-        today,
-      ),
-    }));
+    .map((t) => {
+      const schedules = t.group_classes ? t.group_classes.fixed_schedules : t.fixed_schedules;
+      return {
+        id: t.id,
+        lesson_type: t.lesson_type,
+        ticket_type: t.ticket_type,
+        total_sessions: t.total_sessions,
+        remaining_sessions: t.remaining_sessions,
+        status: t.status,
+        valid_until: t.valid_until,
+        group_name: t.group_classes?.name ?? null,
+        slots: currentSlots(schedules, today),
+        upcoming: upcomingSchedule(schedules, today),
+      };
+    });
   const hasOpenTicket = tickets.some((t) => t.status !== "ended");
   const identity: StudentDetailData["identity"] = !hasOpenTicket
     ? { kind: "ended" }
@@ -310,6 +388,8 @@ export async function loadStudentDetail(
     since: enrollment.created_at,
     identity,
     tickets,
+    pending_pilot_enrollment_id:
+      enrollment.pilot_free === true && tickets.length === 0 ? enrollment.id : null,
     attendances,
     homeworks,
   };
