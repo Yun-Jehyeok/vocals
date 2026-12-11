@@ -1,7 +1,7 @@
 // 학생 화면 틀(screens 1장, design 3장 TabBar, 디자인 답 2026-11-30).
-// 하단 탭바는 탭의 첫 화면(S-04·S-05·S-20·S-13)에만 있다. 홈·찾기·레슨 탭은 /home 안에서 바로 바꾼다.
-// 상세(S-01, S-14)는 탭 위 스택으로 열고 뒤로 가기로 돌아간다(탭 선택은 그대로 남는다).
-// 채팅·내 정보 탭은 이번 범위 밖이라 누르면 "준비 중" 안내만(이슈 #63).
+// 하단 탭바는 탭의 첫 화면(S-04·S-05·S-20·S-13·S-17)에만 있다. 홈·찾기·레슨·채팅 탭은 /home 안에서 바로 바꾼다.
+// 상세(S-01, S-14, 채팅방 S-18·S-21)는 탭 위 스택으로 열고 뒤로 가기로 돌아간다(탭 선택은 그대로 남는다).
+// 내 정보 탭은 이번 범위 밖이라 누르면 "준비 중" 안내만(이슈 #63). 채팅 탭은 #84부터 S-17.
 import { Stack, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
@@ -15,9 +15,9 @@ import { ROLE_TABS } from "./roleTabs";
 /** 학생 탭 화면이 있는 주소 */
 export const STUDENT_HOME_PATH = "/home";
 
-export type StudentTabKey = "home" | "find" | "lessons";
-const STUDENT_TABS: readonly StudentTabKey[] = ["home", "find", "lessons"];
-const PREPARING_TABS: Record<string, string> = { chat: "채팅", me: "내 정보" };
+export type StudentTabKey = "home" | "find" | "lessons" | "chat";
+const STUDENT_TABS: readonly StudentTabKey[] = ["home", "find", "lessons", "chat"];
+const PREPARING_TABS: Record<string, string> = { me: "내 정보" };
 
 interface StudentTabsValue {
   tab: StudentTabKey;

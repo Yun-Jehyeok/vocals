@@ -1,7 +1,7 @@
 // 트레이너 화면 틀(screens 1장, design 3장 TabBar·4장, 2026-12-08 결정 3·4).
-// 하단 탭바는 탭의 첫 화면(T-06 홈, T-07 학생, T-11 일정)에만 있다. 세 탭은 /trainer-home 안에서 바로 바꾼다.
-// 상세(T-08, T-12, T-13, T-15, T-17)는 탭 위 스택으로 열고 뒤로 가기로 돌아간다(탭바 없음, 탭 선택은 그대로 남는다).
-// 채팅 탭은 이번 범위 밖이라 누르면 "준비 중" 안내만(이슈 #71, 학생 탭은 #73부터 T-07).
+// 하단 탭바는 탭의 첫 화면(T-06 홈, T-07 학생, T-11 일정, T-22 채팅)에만 있다. 탭은 /trainer-home 안에서 바로 바꾼다.
+// 상세(T-08, T-12, T-13, T-15, T-17, T-22 채팅방)는 탭 위 스택으로 열고 뒤로 가기로 돌아간다(탭바 없음, 탭 선택은 그대로 남는다).
+// 학생 탭은 #73부터 T-07, 채팅 탭은 #84부터 T-22.
 // 내 정보 탭은 #81부터 최소 T-23(링크 공유만 동작, 팀장 결정 2026-12-11 (7)).
 import { Stack, useRouter } from "expo-router";
 import type { ReactNode } from "react";
@@ -16,11 +16,9 @@ import { ROLE_TABS } from "./roleTabs";
 /** 트레이너 탭 화면이 있는 주소 */
 export const TRAINER_HOME_PATH = "/trainer-home";
 
-export type TrainerTabKey = "home" | "students" | "schedule" | "me";
-const TRAINER_TABS: readonly TrainerTabKey[] = ["home", "students", "schedule", "me"];
-const PREPARING_TABS: Record<string, string> = {
-  chat: "채팅",
-};
+export type TrainerTabKey = "home" | "students" | "schedule" | "chat" | "me";
+const TRAINER_TABS: readonly TrainerTabKey[] = ["home", "students", "schedule", "chat", "me"];
+const PREPARING_TABS: Record<string, string> = {};
 
 interface TrainerShellValue {
   tab: TrainerTabKey;
