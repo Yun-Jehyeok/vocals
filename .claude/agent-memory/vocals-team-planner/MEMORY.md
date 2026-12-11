@@ -13,3 +13,6 @@
 - 파일럿 트레이너는 상품(T-04)이 없다. 파일럿 수강권은 product_id 없이 만들고 레슨 길이는 T-09 입력값을 쓴다(#82).
 - #76: T-18 시점 코멘트는 #83 몫이고, #76은 S-16 재생과 video-playback까지다. Mux 연결은 새 컬럼 없이 passthrough = videos.id, storage_key = signed 재생 ID로 한다(erd 5장).
 - 개인정보 공개 범위나 법이 걸린 질문(해외 이전 동의 등)은 정하지 않고 prd 10장 "결정 필요"에 번호로 더한다.
+- 클라이언트가 직접 쓰는 행에 알림이 필요하면 쓰기 경로는 그대로 두고 DB 트리거로 알림 행을 만든다. 푸시는 #85 몫(#83).
+- 문서 worktree에는 node_modules가 없어 pnpm check:harness가 pglite를 못 찾는다. 문서만 바꿀 때는 prettier만 돌리고 하네스는 CI에 맡긴다(#83).
+- gh api …/comments -F body=@파일로 올릴 때는 꼬리말을 파일에 먼저 넣는다(#83).
