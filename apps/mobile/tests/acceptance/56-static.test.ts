@@ -42,6 +42,13 @@ function stripComments(source: string): string {
 }
 
 const read = (path: string) => readFileSync(path, "utf8");
+
+/** tech-stack 3.12 환경 변수 표의 이름(정렬). 표에 이름이 더해지면 QA가 고친다 */
+const PUBLIC_ENV_NAMES = [
+  "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+  "EXPO_PUBLIC_SUPABASE_URL",
+  "EXPO_PUBLIC_SUPPORT_EMAIL",
+];
 const rel = (path: string) => relative(REPO_DIR, path);
 
 describe("#56 기본 틀·검사 — NFR-01", () => {
@@ -91,24 +98,64 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     expect(hits).toEqual([]);
   });
 
-  it("tech-stack 3.12 앱이 읽는 EXPO_PUBLIC_ 환경 변수는 SUPABASE_URL과 SUPABASE_PUBLISHABLE_KEY뿐이다(ANON_KEY 등 다른 키 없음)", () => {
+  // tech-stack 3.12 표의 세 이름만 읽는다. EXPO_PUBLIC_SUPPORT_EMAIL은 #79(T-02 거절 상태, 팀장 결정 5)부터.
+  it("tech-stack 3.12 앱이 읽는 EXPO_PUBLIC_ 환경 변수는 3.12 표의 SUPABASE_URL·SUPABASE_PUBLISHABLE_KEY·SUPPORT_EMAIL뿐이다(ANON_KEY 등 다른 키 없음)", () => {
     const names = new Set<string>();
     for (const file of appSourceFiles()) {
       for (const m of stripComments(read(file)).matchAll(/EXPO_PUBLIC_[A-Z0-9_]+/g))
         names.add(m[0]);
     }
-    expect([...names].sort()).toEqual([
-      "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-      "EXPO_PUBLIC_SUPABASE_URL",
-    ]);
+    expect([...names].sort()).toEqual(PUBLIC_ENV_NAMES);
+    // 공개 값 이름에 비밀처럼 보이는 단어가 없다(3.11)
+    for (const name of names) expect(name).not.toMatch(/SECRET|SERVICE|ANON|PRIVATE|PASSWORD/);
   });
 
   // #63부터 앱이 DB를 읽는다(AUTH-02 로그인 뒤 분기, 학생 첫 흐름 화면). 쓰기·rpc·schema는 범위 밖이다
   // (#63 "만들지 않는 것": 다른 화면으로 가는 버튼은 '준비 중' 안내만, 데이터를 쓰지 않는다).
   // #71부터 트레이너 숙제 등록(T-15)의 두 insert만 허용한다: homeworks, homework_targets(팀장 결정 7 2026-12-08, 클라이언트 두 번 쓰기).
-  // 그 밖의 쓰기(update·upsert·delete, 다른 테이블 insert)와 rpc·schema는 계속 막는다.
-  const ALLOWED_WRITES = new Set(["insert homeworks", "insert homework_targets"]);
-  it("이슈 범위(#56→#63→#71): 앱 코드는 #71 숙제 등록 insert(homeworks·homework_targets) 말고 DB에 쓰지 않는다(rpc·schema 없음)", () => {
+  // #79부터 트레이너 T-03 프로필 편집 저장(TRN-01·TRN-08·MKT-07, 이슈 #79 C5·A6)의 쓰기를 허용한다:
+  // trainer_profiles update(T-03 칸만), trainer_genres insert·delete, users update(profile_image_url만, erd 2장).
+  // 가입은 서버 함수 complete-signup이 한다(tech-stack 3.12) — 앱은 users·user_account_records·trainer_* 를 insert하지 않는다.
+  // 그 밖의 쓰기(upsert, 다른 테이블 쓰기)와 rpc·schema는 계속 막는다.
+  const ALLOWED_WRITES = new Set([
+    "insert homeworks",
+    "insert homework_targets",
+    "update trainer_profiles",
+    "insert trainer_genres",
+    "delete trainer_genres",
+    "update users",
+  ]);
+  /** update로 바꿀 수 있는 컬럼(#79 A6·팀장 결정 6). 승인 상태·파일럿·링크·정산·역할·상태 컬럼은 앱이 쓰지 않는다 */
+  const UPDATE_COLUMNS: Record<string, string[]> = {
+    trainer_profiles: ["display_name", "career", "bio", "lesson_place", "region_id", "listed"],
+    users: ["profile_image_url"],
+  };
+  /** .update( 바로 뒤 객체 글자의 맨 위 키 이름들 */
+  function updateKeys(text: string, at: number): string[] | null {
+    const open = text.indexOf("{", at);
+    if (open === -1 || text.slice(at, open).replace(/\s/g, "") !== ".update(") return null;
+    let depth = 0;
+    let end = open;
+    for (; end < text.length; end++) {
+      if (text[end] === "{") depth++;
+      else if (text[end] === "}" && --depth === 0) break;
+    }
+    // 안쪽 괄호·중괄호·대괄호 내용은 지우고 맨 위 키만 본다
+    let body = text.slice(open + 1, end);
+    for (let prev = ""; prev !== body;) {
+      prev = body;
+      body = body.replace(/\([^()]*\)|\{[^{}]*\}|\[[^[\]]*\]/g, "");
+    }
+    const keys: string[] = [];
+    for (const part of body.split(",")) {
+      const t = part.trim();
+      if (!t) continue;
+      const m = /^([A-Za-z_]\w*)\s*(:|$)/.exec(t);
+      keys.push(m ? (m[1] as string) : t.slice(0, 20));
+    }
+    return keys;
+  }
+  it("이슈 범위(#56→#63→#71→#79): 앱 코드는 #71 숙제 등록 insert와 #79 T-03 저장(trainer_profiles·trainer_genres·users 사진) 말고 DB에 쓰지 않는다(rpc·schema 없음)", () => {
     const hits: string[] = [];
     const allowed: string[] = [];
     for (const file of appSourceFiles()) {
@@ -123,12 +170,23 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
           /supabase\s*$/.test(before);
         if (!isQuery && !/^(rpc|schema)$/.test(m[1] as string)) continue;
         const key = `${m[1]} ${fromCall?.[1] ?? "?"}`;
-        if (ALLOWED_WRITES.has(key)) allowed.push(`${rel(file)}: ${key}`);
-        else hits.push(`${rel(file)}: ${m[0]} (${key})`);
+        if (!ALLOWED_WRITES.has(key)) {
+          hits.push(`${rel(file)}: ${m[0]} (${key})`);
+          continue;
+        }
+        if (m[1] === "update") {
+          // update는 허용한 컬럼만, 펼치기(...) 없이 객체 글자로 쓴다
+          const keys = updateKeys(text, (m.index ?? 0) + m[0].indexOf("."));
+          const allowedCols = UPDATE_COLUMNS[fromCall?.[1] ?? ""] ?? [];
+          const bad =
+            keys === null ? ["(객체 글자가 아님)"] : keys.filter((k) => !allowedCols.includes(k));
+          if (bad.length > 0) hits.push(`${rel(file)}: ${key} 허용 밖 컬럼 ${bad.join(",")}`);
+        }
+        allowed.push(`${rel(file)}: ${key}`);
       }
     }
     expect(hits).toEqual([]);
-    // 허용 목록 밖으로 넓어지지 않았는지: 허용한 쓰기는 두 종류뿐이다
+    // 허용 목록 밖으로 넓어지지 않았는지
     expect(new Set(allowed.map((a) => a.split(": ")[1])).size).toBeLessThanOrEqual(
       ALLOWED_WRITES.size,
     );
@@ -149,7 +207,7 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
 });
 
 describe("#56 설정 파일 — CLAUDE.md 보안, tech-stack 3.12", () => {
-  it("CLAUDE.md 보안: .env.example에 두 키 이름만 있고 값은 비어 있다", () => {
+  it("CLAUDE.md 보안: .env.example에 tech-stack 3.12 표의 키 이름만 있고 값은 비어 있다", () => {
     const candidates = [join(APP_DIR, ".env.example"), join(REPO_DIR, ".env.example")];
     const entries = new Map<string, string>();
     for (const file of candidates) {
@@ -159,10 +217,7 @@ describe("#56 설정 파일 — CLAUDE.md 보안, tech-stack 3.12", () => {
         if (m) entries.set(m[1] as string, (m[2] as string).trim());
       }
     }
-    expect([...entries.keys()].sort()).toEqual([
-      "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-      "EXPO_PUBLIC_SUPABASE_URL",
-    ]);
+    expect([...entries.keys()].sort()).toEqual(PUBLIC_ENV_NAMES);
     for (const value of entries.values()) expect(value).toBe("");
   });
 

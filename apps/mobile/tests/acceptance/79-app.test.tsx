@@ -628,6 +628,10 @@ async function startApp() {
   jest.resetModules();
   for (const [name, mod] of sharedLibs) jest.doMock(name, () => mod);
   const router = await routerTesting.renderRouter("./app", { initialUrl: "/" });
+  // resetModules 뒤 앱이 "expo"를 다시 읽으면 expo/src/winter/runtime.native가 전역 fetch를
+  // expo/fetch로 다시 설치해 대역을 덮는다(jest-expo의 expo/fetch 대역은 arrayBuffer가 없다).
+  // 앱을 띄운 뒤 파일 읽기 대역을 다시 건다.
+  installFileFetch();
   jest.spyOn(sharedRN.Alert, "alert").mockImplementation(() => undefined);
   current = { lib: routerTesting, rn: sharedRN, screen: routerTesting.screen, router };
   return current;
@@ -865,12 +869,7 @@ const payloads = (table: string, op: string) =>
 
 jest.setTimeout(30_000);
 
-const realFetch = globalThis.fetch;
-beforeEach(() => {
-  (globalThis as unknown as Record<string, Doubles | undefined>)[DOUBLES_KEY] = createDoubles();
-  process.env.EXPO_PUBLIC_SUPABASE_URL = TEST_SUPABASE_URL;
-  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = TEST_PUBLISHABLE_KEY;
-  process.env.EXPO_PUBLIC_SUPPORT_EMAIL = SUPPORT_EMAIL;
+function installFileFetch() {
   // 사진 파일 읽기(file: 주소)만 답한다. 그 밖의 주소는 실패(외부 연결 없음)
   globalThis.fetch = (async (input: unknown) => {
     const url =
@@ -888,6 +887,15 @@ beforeEach(() => {
       }),
     } as unknown as Response;
   }) as typeof fetch;
+}
+
+const realFetch = globalThis.fetch;
+beforeEach(() => {
+  (globalThis as unknown as Record<string, Doubles | undefined>)[DOUBLES_KEY] = createDoubles();
+  process.env.EXPO_PUBLIC_SUPABASE_URL = TEST_SUPABASE_URL;
+  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = TEST_PUBLISHABLE_KEY;
+  process.env.EXPO_PUBLIC_SUPPORT_EMAIL = SUPPORT_EMAIL;
+  installFileFetch();
 });
 afterEach(async () => {
   d().hold?.gate.resolve();
