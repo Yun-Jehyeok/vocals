@@ -443,13 +443,20 @@ erDiagram
   - 클라이언트가 직접 쓰는 것: 트레이너의 자기 예시 영상 `hidden_in_library`, 트레이너의 숙제 만들기와 `description`·`due_at` 고치기, 대상·예시 영상 연결 만들기, 학생의 제출 만들기, 트레이너의 피드백 달기. 직접 쓰기는 모두 탈퇴하지 않은 사용자만 한다. (AUTH-07)
   - 숙제의 `session_id`·`trainer_id`는 바꾸지 않는다. 대상·예시 영상 연결·제출·피드백은 고치거나 지우지 않는다(제출은 HW-07로 남긴다).
   - 정지된 트레이너도 기존 학생에게 숙제를 내고 피드백을 단다. `docs/prd.md` 결정 필요 3이 정해지면 다시 본다. (ADM-02)
+- 업로드·재생 (Mux, NFR-03, NFR-04, HW-08, HW-09, 팀장 결정 2026-12-11, #76). 서버 함수와 비밀값은 `docs/tech-stack.md` 3.3.
+  - `videos` 행은 업로드 주소를 주기 전에 서버 함수 `create-video-upload`가 `uploading`으로 만든다. Mux 업로드의 `passthrough`에 `videos.id`를 넣어 웹훅이 그 행을 찾는다. #76은 `example`·`practice`만 만들고 `profile`(TRN-07)은 만들지 않는다.
+  - `storage_key`는 Mux의 signed 재생 ID(playback ID)다. 영상 자산 ID는 저장하지 않고, 지울 때 재생 ID로 찾는다. 새 컬럼은 없다.
+  - `upload_status`는 웹훅(`mux-webhook`)이 `uploading`에서만 바꾼다. 자산이 준비되고 길이가 1~300초(반올림, `packages/shared` 규칙 함수)이면 `ready`와 `duration_sec`·`storage_key`를 함께 쓴다. 길이가 벗어나면 `failed`로 두고 Mux 자산을 지운다. 업로드·자산 오류, 취소, 시간 초과는 `failed`다. `ready`·`failed`는 다시 바뀌지 않는다(같은 이벤트가 다시 와도 그대로).
+  - 연습 영상의 `ticket_id`는 업로드를 만들 때 서버가 정한다: 그 숙제 회차에서 그 학생 참여 행의 수강권.
+  - 재생은 서버 함수 `video-playback`이 주는 서명 토큰으로만 한다. 위 열람 기준(RLS)으로 읽을 수 있는 `ready` 영상이고 `purge_after`가 지나지 않았을 때만 준다. #76에서는 운영자에게 주지 않는다(파일럿에는 운영자 로그인이 없고, `ADM-07` 재생은 운영자 화면 이슈에서 본다).
+  - 제출은 영상이 `ready`가 된 뒤 앱이 직접 `submissions`를 만든다. 서버가 대신 만들지 않으므로, 준비 전에 화면을 떠나면 제출 없는 연습 영상만 남는다(다시 쓰는 화면은 없다).
 - 마감(`due_at`)이 지나도, 수강권이 끝난 뒤에도 대상 학생은 제출할 수 있다. 늦음 상태는 없다. `submitted_at`은 DB가 넣는다. (HW-07, HW-11)
 - DB 제약으로 값의 범위와 관계를 지킨다(서버 쓰기에도 걸린다). `purge_after` 날짜 계산은 검사하지 않는다. (HW-01~HW-10, TRN-07)
   - `videos`: `duration_sec`은 비었거나 1~300이고, `ready`이면 `duration_sec`·`storage_key`가 있다. `storage_key`는 고유하다. `ticket_id`는 `practice`일 때만 있고 반드시 있으며, 그 수강권의 학생이 `owner_id`다. `profile`·`example`은 트레이너, `practice`는 학생이 올린다. `purge_notified_at`은 `purge_after`가 있을 때만 있다. `visibility`는 `private`만이다(9장).
   - `homeworks`: `trainer_id`는 회차의 트레이너이고, `canceled` 회차에는 만들 수 없다. `description`은 비어 있지 않고 `due_at`은 있다.
   - `homework_targets`: 학생은 그 회차에 참여 행이 있는 학생이고, (숙제, 학생)은 하나다.
-  - `homework_videos`: 영상은 숙제 트레이너가 올린 `example` 영상이고, (숙제, 영상)은 하나다.
-  - `submissions`: 영상은 제출한 학생이 올린 `practice`·`ready` 영상이고, 그 `ticket_id`는 그 학생의 숙제 회차 참여 행의 수강권이다. 학생은 숙제 대상이다. 영상 하나는 제출 하나에만 쓰인다.
+  - `homework_videos`: 영상은 숙제 트레이너가 올린 `example`·`ready` 영상이고, (숙제, 영상)은 하나다. (`ready` 조건은 팀장 결정 2026-12-11, #76. 기존 행은 그대로 둔다)
+  - `submissions`: 영상은 제출한 학생이 올린 `practice`·`ready` 영상이고, 그 `ticket_id`는 그 학생의 숙제 회차 참여 행의 수강권이다. 학생은 숙제 대상이다. 영상 하나는 제출 하나에만 쓰인다. `question`은 비었거나, 앞뒤 공백이 없고 비어 있지 않은 500자 이하 글이다(HW-13, 팀장 결정 2026-12-11, #76).
   - `feedback_comments`: `author_id`는 숙제 트레이너다. `body`는 비어 있지 않고, `at_sec`은 비었거나 0 이상 영상 `duration_sec` 이하다.
 
 ## 6. 정산

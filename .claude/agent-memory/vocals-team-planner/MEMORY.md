@@ -11,3 +11,5 @@
 - 이 환경의 `gh issue view`(GraphQL)는 403. 이슈 읽기·댓글은 `gh api repos/Yun-Jehyeok/vocals/issues/<n>`(REST)로 한다(#81).
 - erd-drift는 erd에만 있는 컬럼을 실패로 본다. 기획 docs PR에서 새 컬럼을 다이어그램에 넣으면 마이그레이션 전까지 check가 깨진다. 컬럼 없이 풀 방법을 먼저 찾는다(#82).
 - 파일럿 트레이너는 상품(T-04)이 없다. 파일럿 수강권은 product_id 없이 만들고 레슨 길이는 T-09 입력값을 쓴다(#82).
+- #76: T-18 시점 코멘트는 #83 몫이고, #76은 S-16 재생과 video-playback까지다. Mux 연결은 새 컬럼 없이 passthrough = videos.id, storage_key = signed 재생 ID로 한다(erd 5장).
+- 개인정보 공개 범위나 법이 걸린 질문(해외 이전 동의 등)은 정하지 않고 prd 10장 "결정 필요"에 번호로 더한다.
