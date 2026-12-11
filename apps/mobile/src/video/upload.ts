@@ -1,0 +1,235 @@
+// 영상 올리기(NFR-03, docs/tech-stack.md 3.3 "Mux 연결 방식", 팀장 결정 2026-12-11 #76 (1)·(8), design 5장 "#76 업로드 흐름").
+// 1) 서버 함수 create-video-upload를 한 번 불러 videos 행(uploading)과 업로드 주소를 받는다(Mux 비밀값은 앱에 없다).
+// 2) 고른 파일을 조각(CHUNK_BYTES)으로 나눠 같은 주소에 PUT한다(Content-Range). 받는 쪽은 덜 받았으면 308 + Range.
+// 3) 보내다 끊기면(fetch 실패) "다시 연결하는 중"으로 두고, 기다렸다가 받은 곳을 물은 뒤(Content-Range bytes */전체)
+//    받은 끝 + 1부터 같은 주소로 이어 보낸다. 업로드를 새로 만들지 않는다(앱이 켜져 있는 동안만, 결정 (8)).
+// 4) 다 보내면 "영상 준비 중"으로 두고 videos 행(upload_status)을 다시 읽어 ready/failed를 안다(웹훅이 바꾼다).
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/** 한 번에 보내는 조각 크기. 32 MiB 이하이고 업로드 서버가 요구하는 256 KiB의 배수다 */
+export const CHUNK_BYTES = 16 * 1024 * 1024;
+/** 끊긴 뒤 다시 시도하기까지 기다리는 시간(ms). 갈수록 길어지고 마지막 값에서 멈춘다 */
+const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000];
+/** 영상 준비 상태를 다시 읽는 간격(ms) */
+export const POLL_MS = 2000;
+
+export type UploadRequest = { purpose: "example" } | { purpose: "practice"; homework_id: string };
+
+export type UploadFailure =
+  /** 전송이 끝나지 못함(주소 만료, 서버 함수 실패 등) */
+  | "upload"
+  /** 올렸지만 처리에 실패(failed) */
+  | "processing";
+
+export type UploadPhase =
+  | { kind: "uploading"; percent: number }
+  | { kind: "reconnecting"; percent: number }
+  | { kind: "processing" }
+  | { kind: "ready"; durationSec: number | null }
+  | { kind: "failed"; reason: UploadFailure };
+
+/** 멈추기 표시. 화면을 떠나거나 영상을 빼면 cancelled = true */
+export interface CancelToken {
+  cancelled: boolean;
+}
+
+interface BlobLike {
+  size: number;
+  slice: (start?: number, end?: number) => unknown;
+}
+
+type ChunkResult =
+  { kind: "done" } | { kind: "more"; next: number } | { kind: "retry" } | { kind: "failed" };
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** 308 응답의 Range "bytes=0-<끝>" → 다음에 보낼 첫 바이트. Range가 없으면 아무것도 받지 않았다(0) */
+function nextFromRange(range: string | null): number {
+  const m = range?.match(/bytes=\d+-(\d+)/);
+  return m ? Number(m[1]) + 1 : 0;
+}
+
+function percentOf(accepted: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.min(100, Math.floor((accepted * 100) / total));
+}
+
+/** PUT 한 번의 응답 → 다음 할 일. 5xx는 끊김과 같게 다시 시도, 그 밖의 오류는 실패 */
+function interpret(res: { status: number; headers: { get: (n: string) => string | null } }) {
+  if (res.status === 200 || res.status === 201) return { kind: "done" } as const;
+  if (res.status === 308)
+    return { kind: "more", next: nextFromRange(res.headers.get("range")) } as const;
+  if (res.status >= 500 || res.status === 408 || res.status === 429)
+    return { kind: "retry" } as const;
+  return { kind: "failed" } as const;
+}
+
+async function putChunk(
+  url: string,
+  file: BlobLike,
+  start: number,
+  total: number,
+): Promise<ChunkResult> {
+  const end = Math.min(start + CHUNK_BYTES, total) - 1;
+  try {
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Range": `bytes ${start}-${end}/${total}` },
+      body: file.slice(start, end + 1) as Blob,
+    });
+    return interpret(res);
+  } catch {
+    return { kind: "retry" };
+  }
+}
+
+/** 받은 곳 묻기(빈 본문 PUT). 묻다가 끊기면 retry */
+async function queryReceived(url: string, total: number): Promise<ChunkResult> {
+  try {
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Range": `bytes */${total}` },
+    });
+    return interpret(res);
+  } catch {
+    return { kind: "retry" };
+  }
+}
+
+/** 업로드 주소 받기. 실패하면 null */
+async function createUpload(
+  client: SupabaseClient,
+  request: UploadRequest,
+): Promise<{ videoId: string; uploadUrl: string } | null> {
+  try {
+    const { data, error } = await client.functions.invoke("create-video-upload", { body: request });
+    const body = data as { ok?: boolean; video_id?: unknown; upload_url?: unknown } | null;
+    if (
+      error ||
+      !body?.ok ||
+      typeof body.video_id !== "string" ||
+      typeof body.upload_url !== "string"
+    )
+      return null;
+    return { videoId: body.video_id, uploadUrl: body.upload_url };
+  } catch {
+    return null;
+  }
+}
+
+/** 파일을 끝까지 보낸다. 다 보냈으면 true, 실패면 false, 멈췄으면 null */
+async function sendFile(
+  url: string,
+  file: BlobLike,
+  token: CancelToken,
+  onPhase: (phase: UploadPhase) => void,
+): Promise<boolean | null> {
+  const total = file.size;
+  let next = 0;
+  let reconnecting = false;
+  let attempt = 0;
+  onPhase({ kind: "uploading", percent: 0 });
+  for (;;) {
+    if (token.cancelled) return null;
+    const result = reconnecting
+      ? await queryReceived(url, total)
+      : await putChunk(url, file, next, total);
+    if (token.cancelled) return null;
+    if (result.kind === "done") return true;
+    if (result.kind === "failed") return false;
+    if (result.kind === "more") {
+      next = result.next;
+      if (reconnecting) {
+        // 받은 곳을 알았다. 다음 조각이 받아들여질 때까지 "다시 연결하는 중"을 둔다
+        const sent = await putChunk(url, file, next, total);
+        if (token.cancelled) return null;
+        if (sent.kind === "done") return true;
+        if (sent.kind === "failed") return false;
+        if (sent.kind === "retry") {
+          await wait(RETRY_DELAYS_MS[Math.min(attempt++, RETRY_DELAYS_MS.length - 1)] as number);
+          continue;
+        }
+        next = sent.next;
+        reconnecting = false;
+        attempt = 0;
+      }
+      onPhase({ kind: "uploading", percent: percentOf(next, total) });
+      continue;
+    }
+    // 끊김: 막대는 멈춘 채 같은 주소로 다시
+    reconnecting = true;
+    onPhase({ kind: "reconnecting", percent: percentOf(next, total) });
+    await wait(RETRY_DELAYS_MS[Math.min(attempt++, RETRY_DELAYS_MS.length - 1)] as number);
+  }
+}
+
+/** 준비가 끝날 때까지 videos 행을 다시 읽는다. 읽기가 실패하면 다음 차례에 다시 */
+async function waitProcessed(
+  client: SupabaseClient,
+  videoId: string,
+  token: CancelToken,
+): Promise<UploadPhase | null> {
+  for (;;) {
+    if (token.cancelled) return null;
+    try {
+      const { data, error } = await client
+        .from("videos")
+        .select("upload_status, duration_sec")
+        .eq("id", videoId)
+        .maybeSingle();
+      const row = data as { upload_status: string; duration_sec: number | null } | null;
+      if (!error && row?.upload_status === "ready")
+        return { kind: "ready", durationSec: row.duration_sec };
+      if (!error && row?.upload_status === "failed")
+        return { kind: "failed", reason: "processing" };
+    } catch {
+      // 다음 차례에 다시 읽는다
+    }
+    await wait(POLL_MS);
+  }
+}
+
+/**
+ * 고른 영상 하나를 올리고 준비될 때까지 상태를 알린다. 멈추면(token.cancelled) 더 알리지 않는다.
+ * onCreated: videos 행이 생기면 그 id(제출·숙제 붙이기에 쓴다).
+ */
+export async function runVideoUpload(input: {
+  client: SupabaseClient;
+  request: UploadRequest;
+  uri: string;
+  token: CancelToken;
+  onPhase: (phase: UploadPhase) => void;
+  onCreated: (videoId: string) => void;
+}): Promise<void> {
+  const { client, request, uri, token } = input;
+  const onPhase = (phase: UploadPhase) => {
+    if (!token.cancelled) input.onPhase(phase);
+  };
+  onPhase({ kind: "uploading", percent: 0 });
+  const upload = await createUpload(client, request);
+  if (token.cancelled) return;
+  if (!upload) {
+    onPhase({ kind: "failed", reason: "upload" });
+    return;
+  }
+  input.onCreated(upload.videoId);
+
+  let file: BlobLike;
+  try {
+    file = (await (await fetch(uri)).blob()) as BlobLike;
+  } catch {
+    onPhase({ kind: "failed", reason: "upload" });
+    return;
+  }
+  const sent = await sendFile(upload.uploadUrl, file, token, onPhase);
+  if (sent === null || token.cancelled) return;
+  if (!sent) {
+    onPhase({ kind: "failed", reason: "upload" });
+    return;
+  }
+  onPhase({ kind: "processing" });
+  const done = await waitProcessed(client, upload.videoId, token);
+  if (done) onPhase(done);
+}

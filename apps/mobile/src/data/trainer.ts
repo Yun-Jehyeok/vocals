@@ -1,7 +1,8 @@
 // 트레이너 첫 흐름 화면의 조회·쓰기(이슈 #71). 테이블·컬럼 이름은 docs/erd.md 그대로다.
 // 읽기·쓰기 권한은 기존 RLS가 정한다(완료 조건 A, 스키마 변경 없음). 트레이너는 자기 회차·숙제만 보인다.
 // 규칙(출결 미체크, 마감·대상 기본값, 새 제출, 숙제 상태)은 packages/shared 함수를 쓴다.
-// 쓰기는 T-15 숙제 등록(homeworks insert → 돌려받은 id로 homework_targets insert)뿐이다(결정 7).
+// 쓰기는 T-15 숙제 등록(homeworks insert → 돌려받은 id로 [homework_videos insert(#76)] → homework_targets insert, 결정 7)과
+// T-16 보관함에서 숨기기(videos.hidden_in_library = true, #76)뿐이다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AttendanceStatus,
@@ -438,6 +439,55 @@ export async function linkHomeworkTargets(
       .from("homework_targets")
       .insert(studentIds.map((student_id) => ({ homework_id: homeworkId, student_id }))),
   );
+}
+
+/**
+ * 예시 영상 붙이기(HW-04). ready 영상만, 한 숙제에 3개까지(팀장 결정 2026-12-11 #76 (6)). 붙일 영상이 없으면 아무것도 하지 않는다.
+ * 대상 잇기보다 먼저 부른다: 학생에게는 대상이 이어져야 숙제가 보이므로 영상이 빠진 숙제가 먼저 보이지 않는다.
+ */
+export async function linkHomeworkVideos(
+  client: SupabaseClient,
+  homeworkId: string,
+  videoIds: readonly string[],
+): Promise<void> {
+  if (videoIds.length === 0) return;
+  must(
+    await client
+      .from("homework_videos")
+      .insert(videoIds.map((video_id) => ({ homework_id: homeworkId, video_id }))),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// T-16 영상 보관함 (#76, HW-05)
+// ---------------------------------------------------------------------------
+
+export interface LibraryVideo {
+  id: string;
+  duration_sec: number | null;
+  created_at: string;
+}
+
+/** 내 예시 영상 중 숨기지 않은 ready만, 최근 올린 순(팀장 결정 2026-12-11 #76 (7)) */
+export async function loadVideoLibrary(
+  client: SupabaseClient,
+  trainerId: string,
+): Promise<LibraryVideo[]> {
+  return must(
+    await client
+      .from("videos")
+      .select("id, duration_sec, created_at")
+      .eq("owner_id", trainerId)
+      .eq("purpose", "example")
+      .eq("upload_status", "ready")
+      .eq("hidden_in_library", false)
+      .order("created_at", { ascending: false }),
+  ) as LibraryVideo[];
+}
+
+/** 보관함에서 숨기기(되돌리기 없음). 이미 붙인 숙제에서는 학생이 계속 본다. 실패하면 던진다 */
+export async function hideLibraryVideo(client: SupabaseClient, videoId: string): Promise<void> {
+  must(await client.from("videos").update({ hidden_in_library: true }).eq("id", videoId));
 }
 
 // ---------------------------------------------------------------------------

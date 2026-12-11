@@ -1,9 +1,11 @@
 // S-14 숙제 상세(HW-02, HW-07, HW-11, HW-12, design S-14): 상태 배지 → 제목·트레이너·레슨 회차·마감일
 // → 예시 영상(있을 때, 보관함에서 숨긴 영상 포함) → 설명 → 내 제출 기록 → 하단 고정 [제출하기].
-// 영상 재생·제출 업로드·피드백 화면(S-15, S-16)은 이번 범위 밖이라 "준비 중" 안내만(이슈 #63).
+// #76: ready 예시 영상을 누르면 그 자리에서 VideoPlayer로 재생(video-playback), ready가 아니면 "영상 준비 중".
+// [제출하기] → S-15, 제출 기록 줄 → S-16. S-15에서 제출하고 돌아오면 다시 읽는다.
 // 내가 대상이 아닌 숙제는 RLS로 0행이라 권한 없음(lock) 상태다(HW-12).
 import { formatSeoulDate, formatSeoulTime12, formatSeoulTime24 } from "@vocals/shared";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useStudent } from "../account/AccountProvider";
@@ -12,13 +14,13 @@ import { AppBar } from "../components/AppBar";
 import { Button } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { VideoCard } from "../components/Media";
+import { VideoPlayer } from "../components/Video";
 import { Skeleton, SkeletonBlock } from "../components/Skeleton";
 import { StateView } from "../components/StateView";
 import { StatusBadge, homeworkBadges } from "../components/StatusBadge";
 import type { HomeworkDetailData } from "../data/student";
 import { loadHomeworkDetail } from "../data/student";
 import { duration } from "../lib/format";
-import { showPreparing } from "../lib/preparing";
 import { useLoader, useSkeleton } from "../lib/useLoader";
 import { useGoToTab } from "../navigation/StudentShell";
 import { colors, radii, shadows, sizes, spacing, typography } from "../theme";
@@ -38,7 +40,16 @@ export function HomeworkDetailScreen({ homeworkId }: { homeworkId: string }) {
   );
   const showSkeleton = useSkeleton(loader.state);
   const back = () => (router.canGoBack() ? router.back() : goToTab("lessons"));
-  const submit = () => showPreparing("영상 제출");
+  const submit = () => router.push(`/submit/${homeworkId}`);
+  // S-15·S-16에서 돌아오면 다시 읽는다(제출 뒤 새 기록, design 4장 S-14 "#76 제출 뒤")
+  const refresh = loader.refresh;
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) void refresh();
+      focused.current = true;
+    }, [refresh]),
+  );
 
   return (
     <View style={styles.screen}>
@@ -68,7 +79,10 @@ export function HomeworkDetailScreen({ homeworkId }: { homeworkId: string }) {
         </StateView>
       ) : (
         <>
-          <Detail homework={loader.state.data} />
+          <Detail
+            homework={loader.state.data}
+            onOpenSubmission={(id) => router.push(`/submission/${id}`)}
+          />
           <BottomBar onSubmit={submit} />
         </>
       )}
@@ -76,8 +90,18 @@ export function HomeworkDetailScreen({ homeworkId }: { homeworkId: string }) {
   );
 }
 
-function Detail({ homework }: { homework: HomeworkDetailData }) {
+function Detail({
+  homework,
+  onOpenSubmission,
+}: {
+  homework: HomeworkDetailData;
+  onOpenSubmission: (submissionId: string) => void;
+}) {
   const badges = homeworkBadges(homework.state);
+  // 그 자리에서 재생 중인 예시 영상(homework_videos.id). 다른 카드를 누르면 앞 영상은 썸네일로 돌아간다
+  const [playing, setPlaying] = useState<string | null>(null);
+  const many = homework.examples.length > 1;
+  const cardWidth = many ? 300 : 350;
   const sessionLabel = homework.session_starts_at
     ? `${formatSeoulDate(homework.session_starts_at)} 레슨`
     : null;
@@ -106,19 +130,33 @@ function Detail({ homework }: { homework: HomeworkDetailData }) {
       {homework.examples.length > 0 ? (
         <View style={styles.section}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>
-            예시 영상
+            {many ? `예시 영상 ${homework.examples.length}개` : "예시 영상"}
           </Text>
-          <View style={styles.examples}>
-            {homework.examples.map((video, i) => (
-              <VideoCard
-                key={video.id}
-                label={`예시 영상 ${i + 1}`}
-                seconds={video.duration_sec}
-                width={350}
-                onPress={() => showPreparing("영상 재생")}
-              />
-            ))}
-          </View>
+          <ScrollView
+            horizontal={many}
+            scrollEnabled={many}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.examples}
+          >
+            {homework.examples.map((video, i) =>
+              playing === video.id && video.video_id ? (
+                <VideoPlayer
+                  key={video.id}
+                  videoId={video.video_id}
+                  style={[styles.inlinePlayer, { width: cardWidth }]}
+                />
+              ) : (
+                <VideoCard
+                  key={video.id}
+                  label={`예시 영상 ${i + 1}`}
+                  seconds={video.duration_sec}
+                  width={cardWidth}
+                  preparing={!video.ready || !video.video_id}
+                  onPress={() => setPlaying(video.id)}
+                />
+              ),
+            )}
+          </ScrollView>
         </View>
       ) : null}
 
@@ -147,7 +185,7 @@ function Detail({ homework }: { homework: HomeworkDetailData }) {
                 <Pressable
                   key={s.id}
                   accessibilityRole="button"
-                  onPress={() => showPreparing("피드백 화면")}
+                  onPress={() => onOpenSubmission(s.id)}
                   style={({ pressed }) => [
                     styles.submissionRow,
                     i > 0 && styles.divider,
@@ -220,6 +258,7 @@ const styles = StyleSheet.create({
   section: { gap: spacing.space3 },
   sectionTitle: { ...typography.title2, color: colors.ink },
   examples: { gap: spacing.space3 },
+  inlinePlayer: { borderRadius: radii.radiusMd },
   body: { ...typography.body, color: colors.ink },
   emptyBox: {
     backgroundColor: colors.surfaceSunken,

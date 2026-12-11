@@ -2,7 +2,7 @@
 // 읽기 권한은 기존 RLS가 정한다(완료 조건 A). RLS가 보여 주지만 화면이 걸러야 하는 것은 여기서 거른다:
 //   S-20은 approval_status = approved이고 listed = true만(MKT-07), 후기 수는 hidden = false만(결정 3),
 //   상품은 active만(TRN-03), 프로필은 approved만(정지 트레이너는 볼 수 없음, ADM-02).
-// 쓰기는 하지 않는다(알림 read_at도 채우지 않는다, 이슈 #63 범위).
+// 쓰기는 S-15 제출(submissions insert, #76)뿐이다(알림 read_at도 채우지 않는다).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ListedProduct, TicketStatus } from "@vocals/shared";
 import {
@@ -541,7 +541,8 @@ export interface HomeworkDetailData {
   due_at: string;
   trainer_name: string;
   session_starts_at: string | null;
-  examples: { id: string; duration_sec: number | null }[];
+  /** 예시 영상. ready가 아니면 "영상 준비 중"(재생 요청 없음, #76) */
+  examples: { id: string; video_id: string | null; duration_sec: number | null; ready: boolean }[];
   submissions: {
     id: string;
     ordinal: number;
@@ -564,13 +565,13 @@ export async function loadHomeworkDetail(
     client
       .from("homeworks")
       .select(
-        "id, description, due_at, lesson_sessions(starts_at), trainer_profiles(display_name), homework_videos(id, videos(id, duration_sec))",
+        "id, description, due_at, lesson_sessions(starts_at), trainer_profiles(display_name), homework_videos(id, videos(id, duration_sec, upload_status))",
       )
       .eq("id", homeworkId)
       .maybeSingle(),
     client
       .from("submissions")
-      .select("id, submitted_at, question, videos(duration_sec), feedback_comments(id)")
+      .select("id, submitted_at, created_at, question, videos(duration_sec), feedback_comments(id)")
       .eq("homework_id", homeworkId)
       .eq("student_id", studentId)
       .order("submitted_at", { ascending: true }),
@@ -581,11 +582,15 @@ export async function loadHomeworkDetail(
     due_at: string;
     lesson_sessions: { starts_at: string } | null;
     trainer_profiles: { display_name: string | null } | null;
-    homework_videos: { id: string; videos: { id: string; duration_sec: number | null } | null }[];
+    homework_videos: {
+      id: string;
+      videos: { id: string; duration_sec: number | null; upload_status: string } | null;
+    }[];
   } | null;
   const submissionRows = must(submissions) as {
     id: string;
-    submitted_at: string;
+    submitted_at: string | null;
+    created_at: string;
     question: string | null;
     videos: { duration_sec: number | null } | null;
     feedback_comments: { id: string }[];
@@ -601,19 +606,135 @@ export async function loadHomeworkDetail(
     // 예시 영상은 연결된 것 모두(보관함에서 숨긴 영상 포함, C20)
     examples: row.homework_videos.map((hv) => ({
       id: hv.id,
+      video_id: hv.videos?.id ?? null,
       duration_sec: hv.videos?.duration_sec ?? null,
+      ready: hv.videos?.upload_status === "ready",
     })),
     // 최근 제출이 위
     submissions: submissionRows
       .map((s, index) => ({
         id: s.id,
         ordinal: index + 1,
-        submitted_at: s.submitted_at,
+        // submitted_at은 DB가 넣는다(기본값). 없으면 행을 만든 시각
+        submitted_at: s.submitted_at ?? s.created_at,
         has_question: Boolean(s.question),
         duration_sec: s.videos?.duration_sec ?? null,
         feedback_count: s.feedback_comments.length,
       }))
       .reverse(),
     state: homeworkState({ due_at: row.due_at, submission_count: submissionRows.length }, now),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// S-15 숙제 제출 (#76)
+// ---------------------------------------------------------------------------
+
+export interface SubmitFormData {
+  id: string;
+  title: string;
+  due_at: string;
+  trainer_name: string;
+}
+
+/** 볼 수 없으면(대상이 아님 — RLS로 0행) null */
+export async function loadSubmitForm(
+  client: SupabaseClient,
+  homeworkId: string,
+): Promise<SubmitFormData | null> {
+  const row = must(
+    await client
+      .from("homeworks")
+      .select("id, description, due_at, trainer_profiles(display_name)")
+      .eq("id", homeworkId)
+      .maybeSingle(),
+  ) as {
+    id: string;
+    description: string;
+    due_at: string;
+    trainer_profiles: { display_name: string | null } | null;
+  } | null;
+  if (!row) return null;
+  return {
+    id: row.id,
+    title: homeworkTitle(row.description),
+    due_at: row.due_at,
+    trainer_name: row.trainer_profiles?.display_name ?? "",
+  };
+}
+
+/**
+ * 제출 한 줄(HW-06, HW-13). 영상이 ready가 된 뒤 앱이 직접 만든다(팀장 결정 2026-12-11 #76 (5)).
+ * 질문은 앞뒤 공백을 지우고 비면 null(결정 (9)). submitted_at은 DB가 넣는다. 실패하면 던진다
+ */
+export async function createSubmission(
+  client: SupabaseClient,
+  input: { homeworkId: string; studentId: string; videoId: string; question: string },
+): Promise<void> {
+  const question = input.question.trim();
+  must(
+    await client.from("submissions").insert({
+      homework_id: input.homeworkId,
+      student_id: input.studentId,
+      video_id: input.videoId,
+      question: question.length > 0 ? question : null,
+    }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// S-16 제출 상세 (#76: 재생만)
+// ---------------------------------------------------------------------------
+
+export interface SubmissionDetailData {
+  id: string;
+  homework_title: string;
+  ordinal: number;
+  submitted_at: string;
+  question: string | null;
+  video_id: string;
+}
+
+/** 내 제출이 아니면(RLS로 0행) null (HW-12) */
+export async function loadSubmissionDetail(
+  client: SupabaseClient,
+  studentId: string,
+  submissionId: string,
+): Promise<SubmissionDetailData | null> {
+  const row = must(
+    await client
+      .from("submissions")
+      .select(
+        "id, homework_id, video_id, question, submitted_at, created_at, homeworks(description)",
+      )
+      .eq("id", submissionId)
+      .eq("student_id", studentId)
+      .maybeSingle(),
+  ) as {
+    id: string;
+    homework_id: string;
+    video_id: string;
+    question: string | null;
+    submitted_at: string | null;
+    created_at: string;
+    homeworks: { description: string } | null;
+  } | null;
+  if (!row) return null;
+  const same = must(
+    await client
+      .from("submissions")
+      .select("id")
+      .eq("homework_id", row.homework_id)
+      .eq("student_id", studentId)
+      .order("submitted_at", { ascending: true }),
+  ) as { id: string }[];
+  const index = same.findIndex((s) => s.id === row.id);
+  return {
+    id: row.id,
+    homework_title: homeworkTitle(row.homeworks?.description ?? ""),
+    ordinal: index >= 0 ? index + 1 : 1,
+    submitted_at: row.submitted_at ?? row.created_at,
+    question: row.question,
+    video_id: row.video_id,
   };
 }
