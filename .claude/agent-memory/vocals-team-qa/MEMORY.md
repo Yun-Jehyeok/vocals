@@ -101,3 +101,7 @@
 - PG16 임시 클러스터는 initdb -E UTF8 --locale=C.UTF-8(SQL_ASCII면 seed 닉네임 검사 실패), Realtime 발행 시험에는 wal_level=logical(#84).
 - 목록 줄 찾기(rowOf)는 "구분, 이름" 앞부분으로 좁게 써야 디자인 요소("보낸 사람: " 미리보기)를 막지 않는다(#84).
 - 84 fixture는 seed의 운영자(99)가 필요하다. PG16 확인 DB는 seed를 올린 뒤 fixture를 올린다(#84).
+- 고유 키 + on conflict do nothing 점유(send-pending-pushes)는 PG16에서 연결 여럿으로 동시에 부르고, 대조는 on conflict 절과 PK를 빼서 중복 발송을 재현한다(#85).
+- 앱 대역에 "확인이 돌았다" 횟수(permissionChecks 등)를 두고 waitFor로 기다린 뒤 advanceTimersByTime으로 흘려보낸다. renderRouter가 가짜 타이머를 켜서 진짜 setTimeout 대기는 멈춘다(#85).
+- 앞 이슈 정리 테스트를 옮겨 쓸 때 dummyFootprint 기대값(users 등)이 그 테스트에서 만든 사용자 수와 맞는지 확인한다(#85 63).
+- notifications.created_at 기본값 now() 때문에 seed·fixture 알림이 모두 10분 창 안에 든다. 푸시 테스트는 created_at을 먼저 과거로 옮긴다(85-fixture ageNotifications).
