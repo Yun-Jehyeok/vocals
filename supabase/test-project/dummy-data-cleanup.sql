@@ -8,11 +8,27 @@ do $cleanup63$
 declare
   prefix constant text := '00000000-0000-4063-a%';
   students uuid[];
+  rooms uuid[];
 begin
   -- 더미 트레이너와 수강 관계가 있던 더미 밖 학생(PM)
   select coalesce(array_agg(distinct e.student_id), '{}') into students
   from public.enrollments e
   where e.id::text like prefix and e.student_id::text not like prefix;
+
+  -- 채팅(#84): 수강권 트리거가 만든 더미 트레이너의 단체 채팅방(id가 더미가 아니다)과, 앱에서 더미 사용자·PM이 연 1:1 대화.
+  -- 그 방의 메시지·참여 행을 먼저 지운다(PM users 행을 지우려면 PM의 참여 행·메시지가 없어야 한다).
+  select coalesce(array_agg(r.id), '{}') into rooms
+  from public.chat_rooms r
+  where r.trainer_id::text like prefix
+    or exists (
+      select 1
+      from public.chat_members m
+      where m.room_id = r.id
+        and (m.user_id::text like prefix or m.user_id = any (students))
+    );
+  delete from public.messages where room_id = any (rooms);
+  delete from public.chat_members where room_id = any (rooms);
+  delete from public.chat_rooms where id = any (rooms);
 
   -- 더미 제출을 가리키는 알림도 지운다: 피드백 insert 뒤 트리거(#83)가 만든 알림은 id가 더미가 아니다
   delete from public.notifications

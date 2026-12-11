@@ -1271,9 +1271,9 @@ describe("#63 로그인 분기 — AUTH-02 (screens 1장, 결정 후보 1)", () 
     for (const label of TABS) expect(tab(app, label)).toBeOnTheScreen();
   });
 
-  it("C2 채팅·내 정보 탭은 '준비 중' 안내만", async () => {
+  // #84부터 채팅 탭은 S-17 채팅 목록을 연다(84-app.test.tsx 완료 조건 20). 내 정보 탭은 그대로 "준비 중".
+  it("C2 내 정보 탭은 '준비 중' 안내만", async () => {
     const app = await loginToHome();
-    await expectPreparing(app, tab(app, "채팅"), new RegExp(ME_NICKNAME));
     await expectPreparing(app, tab(app, "내 정보"), new RegExp(ME_NICKNAME));
   });
 

@@ -10,6 +10,7 @@ import { Icon } from "./Icon";
 
 interface BottomSheetProps {
   visible: boolean;
+  /** 빈 글이면 제목 줄 없이 닫기만(#84 ProfileSheet) */
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -31,9 +32,13 @@ export function BottomSheet({ visible, title, onClose, children, footer }: Botto
         <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.space4 }]}>
           <View style={styles.handle} />
           <View style={styles.header}>
-            <Text accessibilityRole="header" style={styles.title}>
-              {title}
-            </Text>
+            {title ? (
+              <Text accessibilityRole="header" style={styles.title}>
+                {title}
+              </Text>
+            ) : (
+              <View style={styles.titleSpacer} />
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="닫기"
@@ -110,6 +115,7 @@ const styles = StyleSheet.create({
     minHeight: sizes.touchMin + spacing.space2,
   },
   title: { ...typography.title2, color: colors.ink, flex: 1 },
+  titleSpacer: { flex: 1 },
   close: {
     width: sizes.touchMin,
     height: sizes.touchMin,

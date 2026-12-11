@@ -721,6 +721,73 @@ describe("#71 D6 한 트랜잭션·cleanup", () => {
       await db.close();
     }
   }, 120_000);
+
+  // #84: 수강권 트리거가 PM 트레이너의 단체 채팅방(id가 더미가 아님)과 더미 학생 참여 행을 만든다. PM이 단체 방에 쓰고
+  // 더미 학생과 1:1 대화를 연 뒤에도 cleanup이 오류 없이 지우고, 더미·PM과 상관없는 사람끼리의 대화는 남긴다.
+  it("#84 CHAT-01 DM-02 트리거가 만든 PM의 단체 채팅방·1:1 대화·메시지까지 지우고 더미와 상관없는 대화는 남긴다", async () => {
+    const sql = trainerApply().sql;
+    const cleanup = trainerCleanup().sql;
+    const db = await freshDb([PM]);
+    const OTHER = "00000000-0000-4000-8071-00000000d00a";
+    const OTHER_ROOM = "00000000-0000-4000-8071-00000000d0a1";
+    try {
+      await applySql(db, sql);
+      const group = await one<{ room_id: string }>(
+        db,
+        `select r.id as room_id from public.chat_rooms r where r.type = 'group' and r.trainer_id = $1`,
+        [PM.id],
+      );
+      expect(group).toBeDefined();
+      const student = await one<{ user_id: string }>(
+        db,
+        `select m.user_id from public.chat_members m
+          where m.room_id = $1 and m.user_id <> $2 and m.left_at is null limit 1`,
+        [group?.room_id, PM.id],
+      );
+      expect(student).toBeDefined();
+      await db.query(
+        `insert into public.messages (room_id, sender_id, kind, body) values ($1, $2, 'text', '84 공지'), ($1, $3, 'text', '84 네')`,
+        [group?.room_id, PM.id, student?.user_id],
+      );
+      const direct = await one<{ id: string }>(
+        db,
+        `insert into public.chat_rooms (type, trainer_id) values ('direct', null) returning id`,
+      );
+      await db.query(
+        `insert into public.chat_members (room_id, user_id, member_role) values ($1, $2, 'member'), ($1, $3, 'member')`,
+        [direct?.id, PM.id, student?.user_id],
+      );
+      await db.query(
+        `insert into public.messages (room_id, sender_id, kind, body) values ($1, $2, 'text', '84 1:1')`,
+        [direct?.id, PM.id],
+      );
+      await db.exec(`
+        insert into auth.users (id, email) values ('${OTHER}', 'qa71-other84@example.test');
+        insert into public.users (id, role, nickname) values ('${OTHER}', 'student', '큐에이팔사다른사람');
+        insert into public.chat_rooms (id, type, trainer_id) values ('${OTHER_ROOM}', 'direct', null);
+        insert into public.chat_members (room_id, user_id, member_role)
+          values ('${OTHER_ROOM}', '${BYSTANDER.id}', 'member'), ('${OTHER_ROOM}', '${OTHER}', 'member');
+        insert into public.messages (room_id, sender_id, kind, body) values ('${OTHER_ROOM}', '${OTHER}', 'text', '84 남의 대화');
+      `);
+
+      expect(await errorOf(() => applySql(db, cleanup))).toBeNull();
+      expect(await count(db, `select 1 from public.users where id = $1`, [PM.id])).toBe(0);
+      expect(
+        await count(db, `select 1 from public.users where id <> all ($1::uuid[])`, [
+          [BYSTANDER.id, OTHER],
+        ]),
+      ).toBe(0);
+      expect(await count(db, `select 1 from public.chat_rooms`)).toBe(1);
+      expect(await count(db, `select 1 from public.chat_rooms where id = $1`, [OTHER_ROOM])).toBe(
+        1,
+      );
+      expect(await count(db, `select 1 from public.chat_members`)).toBe(2);
+      expect(await count(db, `select 1 from public.messages`)).toBe(1);
+      expect(await errorOf(() => applySql(db, cleanup))).toBeNull();
+    } finally {
+      await db.close();
+    }
+  }, 120_000);
 });
 
 // ===========================================================================

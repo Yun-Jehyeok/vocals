@@ -1411,12 +1411,19 @@ describe("#81 완료 조건 19 S-03(파일럿): 트레이너 이름·일정 대�
     expect(text).toContain(S03_WAITING);
     expect(enabled(app, HOME)).toHaveLength(1);
   });
-  it("PLT-03 수강권 요약(정기권·일회권·횟수·가격·유효기간)과 단체 채팅방 안내가 없다", async () => {
+  it("PLT-03 수강권 요약(정기권·일회권·횟수·가격·유효기간)이 없다", async () => {
     const app = await toS03();
     const text = allText(app);
     expect(text).not.toMatch(/정기권|일회권|유효기간|남은\s?\d|\d+회/);
     expect(text).not.toContain(won(T.PILOT.price));
-    expect(text).not.toMatch(/채팅방/);
+  });
+  // #84 완료 조건 31(CHAT-03): 파일럿 S-03에 "일정이 정해지면 단체 채팅방에도 들어가요" 안내(문구는 디자인).
+  // 디자인 문구가 정해지지 않아 "단체 채팅방"이 든 안내 한 줄로 본다. (#81 때는 "단체 채팅방 안내가 없다"였다)
+  it("#84 31 CHAT-03 일정이 정해지면 단체 채팅방에 들어간다는 안내가 보인다", async () => {
+    const app = await toS03();
+    const text = allText(app);
+    expect(text).toMatch(/단체 채팅방/);
+    expect(text).toMatch(/일정/);
   });
   it("PAY-05 [홈으로]를 누르면 S-04(홈, S-05 아님)", async () => {
     const app = await toS03();

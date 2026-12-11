@@ -89,6 +89,17 @@ const ticketEnded = (room: string, user: string) =>
 const rejoin = (room: string, user: string, setup?: Setup) =>
   updateMember(room, user, `left_at = null, left_reason = null`, setup);
 
+// #84부터 ticket_ended·self로 나간 학생은 끝나지 않은 수강권이 새로 생기면 tickets 트리거(서버)가 다시 넣는다
+// (팀장 결정 2026-12-11 #84 (2)). "스스로·트레이너가 다시 넣지 못한다"는 서버가 다시 넣지 않는 kicked 줄로 본다.
+const kickedSCWithWaitingTicket: Setup = async (tx) => {
+  await tx.exec("set local role service_role");
+  await tx.exec(
+    `update public.chat_members set left_reason = 'kicked' where room_id = '${ROOM.R1}' and user_id = '${U.SC}'`,
+  );
+  await tx.exec("reset role");
+  await waitingTicketForSC(tx);
+};
+
 const selectMessage = (id: string): OpCase => ({
   sql: `select 1 from public.messages where id = $1`,
   params: [id],
@@ -380,15 +391,15 @@ describe("#41 참여 행 쓰기: 알림 끄기·나가기·내보내기·다시 
       "reject",
     ],
     [
-      "CHAT-03: 일정 대기 수강권이 생겨도 학생C는 스스로 다시 들어오지 못한다(서버만)",
+      "CHAT-03: 내보내진(kicked) 뒤 일정 대기 수강권이 생겨도 학생C는 스스로 다시 들어오지 못한다(서버만, #84)",
       "학생C",
-      rejoin(ROOM.R1, U.SC, waitingTicketForSC),
+      rejoin(ROOM.R1, U.SC, kickedSCWithWaitingTicket),
       "reject",
     ],
     [
-      "CHAT-03: T1은 학생C를 다시 참여 상태로 바꾸지 못한다",
+      "CHAT-03: T1은 내보낸 학생C를 다시 참여 상태로 바꾸지 못한다(#84)",
       "T1",
-      rejoin(ROOM.R1, U.SC, waitingTicketForSC),
+      rejoin(ROOM.R1, U.SC, kickedSCWithWaitingTicket),
       "reject",
     ],
 

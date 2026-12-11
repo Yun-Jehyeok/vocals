@@ -8,7 +8,7 @@
 - `tests/` — 권한(RLS)·스키마 테스트와 로컬 DB용 Supabase shim
 - `tests/acceptance/` — 이슈별 인수 테스트. QA만 쓴다(아래 "인수 테스트")
 - `scripts/` — 로컬 DB 명령, ERD 드리프트 센서
-- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81), `set-fixed-schedule`(고정 일정 입력과 파일럿 수강권 발급, 이슈 #82), `create-video-upload`·`video-playback`·`mux-webhook`(영상 업로드·재생, Mux, 이슈 #76)이 있다. `functions/_shared/`는 Mux 함수 셋이 함께 쓰는 코드다. 배포는 PM이 한다(아래 "서버 함수 배포").
+- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81), `set-fixed-schedule`(고정 일정 입력과 파일럿 수강권 발급, 이슈 #82), `create-video-upload`·`video-playback`·`mux-webhook`(영상 업로드·재생, Mux, 이슈 #76), `open-direct-chat`·`send-message`(1:1 대화 열기·메시지 보내기, 이슈 #84)이 있다. `functions/_shared/`는 Mux 함수 셋이 함께 쓰는 코드다. 배포는 PM이 한다(아래 "서버 함수 배포").
 
 ## 로컬 DB
 
@@ -144,8 +144,10 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
 | `create-video-upload` | `functions/create-video-upload/` | 예시 영상(탈퇴하지 않은 `approved`·`suspended` 트레이너)이나 연습 영상(그 숙제의 대상인 `active` 학생)의 `videos` 행(`uploading`, 연습 영상은 그 숙제 회차 참여 행의 수강권)을 만들고 Mux direct upload 주소를 돌려준다. Mux 업로드는 재생 정책 `signed`만, `passthrough` = `videos.id`, 화질 `basic`·최대 720p. 비밀값이 없으면 `not_configured`(HW-04, HW-06, HW-12, HW-14, NFR-03, NFR-04, 이슈 #76). |
 | `video-playback`      | `functions/video-playback/`      | 볼 수 있는 `ready` 영상(올린 사람, 예시 영상은 붙은 숙제의 대상 학생, 연습 영상은 제출된 숙제의 트레이너. 운영자 제외, `purge_after` 전)의 재생 주소와 1시간짜리 RS256 서명 토큰을 돌려준다. DB를 바꾸지 않고 Mux API를 부르지 않는다(HW-12, HW-14, NFR-04, 이슈 #76).                                                                                                                                   |
 | `mux-webhook`         | `functions/mux-webhook/`         | Mux 웹훅을 받아 `mux-signature`를 확인하고 `uploading` 행만 바꾼다. 자산 준비·길이 1~300초면 `ready`(+`duration_sec`·`storage_key`), 길이가 벗어나면 `failed`+Mux 자산 삭제, 오류·취소·시간 초과는 `failed`. **JWT 검사를 끄고 배포한다**(`config.toml`의 `[functions.mux-webhook] verify_jwt = false`)(HW-08, HW-09, NFR-04, 이슈 #76).                                                                 |
+| `open-direct-chat`    | `functions/open-direct-chat/`    | 상대 사용자 id(`user_id`)로 1:1 대화를 연다. 두 사람의 대화가 있으면 그 방을 돌려주고, 없으면 여는 사람(활성 학생·트레이너, 이용 제한 중이 아님)·상대(활성)·차단(어느 쪽도 아님)·사이(`packages/shared` `canOpenDirectChat`)를 보고 방과 두 참여 행을 한 트랜잭션으로 만든다. 열 수 없으면 모두 `not_allowed`, 제한 중이면 `restricted`. 알림 행을 만들지 않는다(DM-01~03, DM-05, ADM-04, 이슈 #84).     |
+| `send-message`        | `functions/send-message/`        | 방의 현재 참여자(탈퇴하지 않음)가 보낸 글을 앞뒤 공백을 지운 1~1000자 텍스트 메시지로 저장한다(`packages/shared` `normalizeMessageBody`). 금칙어(`containsForbiddenWord`, 파일럿은 빈 목록)·이용 제한을 거른다. 사진은 받지 않고 알림 행을 만들지 않는다(푸시는 #85)(CHAT-05, CHAT-07, DM-04, ADM-04, 이슈 #84).                                                                                         |
 
-- 함수마다 `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*`·`76-*`·`79-*`·`81-*`·`82-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
+- 함수마다 `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*`·`76-*`·`79-*`·`81-*`·`82-*`·`84-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
 - 함수가 읽는 값은 Supabase가 배포된 함수에 넣어 주는 환경 변수(`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`)와, Mux 함수 셋(#76)이 읽는 Mux 비밀값 5개다. Mux 비밀값은 PM이 대시보드 Secrets 화면에 넣는다(아래 "Mux 연결 (#76)"). 레포·`.env`에는 넣지 않는다. 키 이름만 루트 `.env.example`에 있다.
   - `create-video-upload`: `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`
   - `video-playback`: `MUX_SIGNING_KEY_ID`, `MUX_SIGNING_PRIVATE_KEY`
@@ -155,6 +157,7 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
 - 프로필 사진 버킷(`profile-images`)과 Storage 정책은 함수가 아니라 마이그레이션(`20261211090000_pilot_signup.sql`)이 만든다. `complete-signup`을 배포하기 전에 이 마이그레이션을 먼저 올린다(위 "테스트 프로젝트에 올리기").
 - `set-fixed-schedule`은 상품 없는 파일럿 수강권을 만든다. 배포하기 전에 마이그레이션 `20261211150000_pilot_ticket_without_product.sql`(`tickets.product_id` not null 풀기와 검사)을 먼저 올린다.
 - Mux 함수 셋(#76)을 배포하기 전에 마이그레이션 `20261212090000_video_upload_checks.sql`(숙제에는 `ready` 예시 영상만 붙이기, `submissions.question` 검사)을 먼저 올린다. 이미 있는 행은 검사하지 않는다.
+- `open-direct-chat`·`send-message`(#84)를 배포하기 전에 마이그레이션 `20261214090000_chat_group_rooms_and_realtime.sql`(참여 행 검사를 수강 관계로, `tickets` 트리거로 단체 채팅방 만들기·들어가기·`ticket_ended`, 기존 수강권 학생 한 번 채우기, `messages` Realtime 발행)을 먼저 올린다. 이 파일은 올릴 때 끝나지 않은 수강권이 있는 트레이너의 단체 채팅방과 참여 행을 만든다. 새 비밀값은 없다.
 
 ### 준비물
 
@@ -178,14 +181,16 @@ supabase functions deploy set-fixed-schedule --project-ref lzymeasuarakudsbsvpt 
 supabase functions deploy create-video-upload --project-ref lzymeasuarakudsbsvpt # 영상 업로드 만들기(이슈 #76)
 supabase functions deploy video-playback --project-ref lzymeasuarakudsbsvpt     # 영상 재생 토큰(이슈 #76)
 supabase functions deploy mux-webhook --project-ref lzymeasuarakudsbsvpt        # Mux 웹훅(이슈 #76). JWT 검사는 config.toml이 끈다
-supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 일곱 함수가 ACTIVE인지 확인
+supabase functions deploy open-direct-chat --project-ref lzymeasuarakudsbsvpt   # 1:1 대화 열기(이슈 #84)
+supabase functions deploy send-message --project-ref lzymeasuarakudsbsvpt       # 메시지 보내기(이슈 #84)
+supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 아홉 함수가 ACTIVE인지 확인
 ```
 
 - `--project-ref`는 매번 `lzymeasuarakudsbsvpt`로 직접 적는다. 출력 첫머리나 대시보드 주소(`/project/lzymeasuarakudsbsvpt/functions`)의 ref가 다르면 멈춘다.
 - CLI 3.x가 `--project-ref`는 폐기 예정이니 `--remote=<ref>`를 쓰라고 경고해도 위 명령을 그대로 쓴다(경고일 뿐 배포는 된다).
 - Docker가 없으면 CLI가 파일을 올리고 서버에서 번들한다. 서버 번들러는 확장자를 추측하지 않으므로 `packages/shared`와 함수 폴더의 상대 import는 `.ts`까지 적는다(#73).
-- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/<함수 이름>`이다. 앱은 `supabase.functions.invoke("check-attendance", …)`·`supabase.functions.invoke("complete-signup", …)`·`supabase.functions.invoke("join-trainer-link", …)`·`supabase.functions.invoke("set-fixed-schedule", …)`·`supabase.functions.invoke("create-video-upload", …)`·`supabase.functions.invoke("video-playback", …)`로 부른다. `mux-webhook`은 앱이 부르지 않고 Mux가 부른다.
-- `mux-webhook`은 레포 루트에서 배포해야 `supabase/config.toml`의 `verify_jwt = false`가 적용된다. 배포 뒤 대시보드 → Edge Functions → `mux-webhook` → Details에서 "Enforce JWT verification"이 꺼져 있는지 본다. 켜져 있으면 플래그를 붙여 다시 배포하지 말고 팀장에게 알린다. 다른 여섯 함수는 켜져 있어야 한다.
+- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/<함수 이름>`이다. 앱은 `supabase.functions.invoke("check-attendance", …)`·`supabase.functions.invoke("complete-signup", …)`·`supabase.functions.invoke("join-trainer-link", …)`·`supabase.functions.invoke("set-fixed-schedule", …)`·`supabase.functions.invoke("create-video-upload", …)`·`supabase.functions.invoke("video-playback", …)`·`supabase.functions.invoke("open-direct-chat", …)`·`supabase.functions.invoke("send-message", …)`로 부른다. `mux-webhook`은 앱이 부르지 않고 Mux가 부른다.
+- `mux-webhook`은 레포 루트에서 배포해야 `supabase/config.toml`의 `verify_jwt = false`가 적용된다. 배포 뒤 대시보드 → Edge Functions → `mux-webhook` → Details에서 "Enforce JWT verification"이 꺼져 있는지 본다. 켜져 있으면 플래그를 붙여 다시 배포하지 말고 팀장에게 알린다. 다른 여덟 함수는 켜져 있어야 한다.
 - 다시 배포하면 같은 이름의 함수가 새 코드로 바뀐다(DB는 바뀌지 않는다).
 
 ### Mux 연결 (#76)

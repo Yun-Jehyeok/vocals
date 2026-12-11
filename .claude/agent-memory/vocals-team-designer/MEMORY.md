@@ -20,3 +20,6 @@
 - 화면 캔버스는 project/canvas.json boards 좌표가 겹치지 않게 맨 아래 행(#76 기준 y≈52860 아래)부터 더하고, 디자인 시스템은 design-system.json(lastChange)을 맨 마지막에 쓴다(#76).
 - 캔버스 artboard 생성 스크립트는 원본을 따로 보관해 거기서 읽는다. 캔버스 사본(project/)을 다시 읽으면 두 번째 실행에서 정규식이 깨진다(#83).
 - S-16 행 아래 T-15V 제목 노트가 y 50560에 있어 S-16 아트보드 높이는 약 1060이 상한(#83).
+- 채팅 아바타 같은 반복 버튼 이름에 "프로필"을 넣지 않는다. #84 인수 테스트가 /프로필/ 버튼 수를 센다(#84).
+- 디자인 시스템은 컴포넌트 다음에 design-system.json을 마지막에 올리고, 그 버전을 canvas.json designSystems.version에 넣어 다시 올린다(#84).
+- 디자인 worktree에는 node_modules가 없어 pnpm check를 못 돌린다. docs/는 prettier 대상이 아니다(#84).

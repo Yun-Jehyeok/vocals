@@ -78,3 +78,10 @@
 - expo-video 이벤트는 useEventListener 대신 player.addListener로 직접 구독한다. 테스트 대역과 실기기 모두 동작(#83).
 - eslint react-hooks/immutability: 하위 컴포넌트에 넘긴 ref를 바꾸려면 prop 이름이 ...Ref로 끝나야 한다(#83).
 - usePreventRemove 화면에서 확인 뒤 replace하려면 disablePrevention()을 먼저 부르고 router.replace, 같은 확인 안의 뒤로 가기는 repeat()(#83).
+- pnpm check는 mobile 테스트가 실패하면 supabase 테스트와 check:harness를 건너뛴다. 앱 실패가 예상되는 1부에서는 supabase pnpm test와 pnpm check:harness를 따로 돌린다(#84).
+- #84부터 tickets insert가 트리거로 chat_rooms·chat_members를 만든다. seed·더미 SQL은 방을 먼저 넣고 참여 행은 on conflict로 덮어쓰며, 정리 SQL은 트리거가 만든 행까지 지운다(#84).
+- 마이그레이션 파일은 python·sed로 고치면 훅에 막힌다. 처음부터 Edit 도구로 고친다(#84).
+- 채팅 목록 줄 이름(accessibilityLabel)에 다른 사람 닉네임을 넣지 않는다. 테스트 rowOf(닉네임)이 단체 줄을 먼저 잡는다(#84).
+- 시트 안 버튼을 buttons(...).at(-1)로 찾는 테스트가 있다. BottomSheet(Modal)를 화면 JSX 맨 끝에 둔다(#84).
+- 트리거에서 "남은 수강권 판정 → 상태 바꾸기"는 들어오는 경로와 같은 advisory lock을 잡는다(#84 QA 반려).
+- 이 환경은 root라 initdb가 막힌다. 임시 PG16은 postgres 소유 디렉터리를 만들고 su postgres -s /bin/bash -c로 initdb·pg_ctl을 띄운다(#84).
