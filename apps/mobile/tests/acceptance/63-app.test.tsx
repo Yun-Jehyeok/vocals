@@ -1138,7 +1138,8 @@ async function openRoute(app: App, url: string) {
 
 // 화면 문구(화면 캔버스 아트보드)
 const KAKAO_LABEL = "카카오로 시작하기";
-const SIGNUP_PENDING = "가입 이어서 하기";
+// #79 C6: "가입 이어서 하기" 자리 표시는 없어지고 users 행이 없으면 C-04(역할 선택)로 간다. C-04의 "트레이너로 가입 신청"으로 본다(#79 QA가 고침)
+const SIGNUP_PENDING = "트레이너로 가입 신청";
 const RETRY = "다시 시도";
 const TABS = ["홈", "찾기", "레슨", "채팅", "내 정보"];
 const S04 = {
@@ -1248,9 +1249,9 @@ afterEach(async () => {
 // ===========================================================================
 
 describe("#63 로그인 분기 — AUTH-02 (screens 1장, 결정 후보 1)", () => {
-  it("C1 AUTH-02 로그인했고 users 행이 없으면 '가입 이어서 하기'", async () => {
+  it("C1 AUTH-02 로그인했고 users 행이 없으면 C-04 역할 선택(#79)", async () => {
     const app = await login({ me: null });
-    expect(await app.screen.findByText(SIGNUP_PENDING)).toBeOnTheScreen();
+    expect(await app.screen.findByText(SIGNUP_PENDING, { exact: false })).toBeOnTheScreen();
     expect(app.screen.queryByRole("tab", { name: "찾기" })).toBeNull();
   });
 
@@ -1260,7 +1261,7 @@ describe("#63 로그인 분기 — AUTH-02 (screens 1장, 결정 후보 1)", () 
     for (const label of TABS) expect(tab(app, label)).toBeOnTheScreen();
     expect(tabSelected(app, "홈")).toBe(true);
     expect(app.screen.queryByText(S05.lead)).toBeNull();
-    expect(app.screen.queryByText(SIGNUP_PENDING)).toBeNull();
+    expect(app.screen.queryByText(SIGNUP_PENDING, { exact: false })).toBeNull();
   });
 
   it("C2 AUTH-02 학생이고 수강 관계가 없으면 S-05", async () => {
@@ -1281,21 +1282,21 @@ describe("#63 로그인 분기 — AUTH-02 (screens 1장, 결정 후보 1)", () 
     expect(await app.screen.findByRole("button", { name: "로그아웃" })).toBeOnTheScreen();
     expect(app.screen.getAllByText(/준비 중/).length).toBeGreaterThan(0);
     expect(app.screen.queryByRole("tab", { name: "찾기" })).toBeNull();
-    expect(app.screen.queryByText(SIGNUP_PENDING)).toBeNull();
+    expect(app.screen.queryByText(SIGNUP_PENDING, { exact: false })).toBeNull();
   });
 
   it("결정 후보 1 AUTH-02 탈퇴(withdrawn) 학생 계정도 '준비 중' 자리 표시", async () => {
     const app = await login({ me: user(ME, "student", ME_NICKNAME, { status: "withdrawn" }) });
     expect(await app.screen.findByRole("button", { name: "로그아웃" })).toBeOnTheScreen();
     expect(app.screen.queryByRole("tab", { name: "찾기" })).toBeNull();
-    expect(app.screen.queryByText(SIGNUP_PENDING)).toBeNull();
+    expect(app.screen.queryByText(SIGNUP_PENDING, { exact: false })).toBeNull();
   });
 
   it("C3 AUTH-02 users 조회가 실패하면 '가입 이어서 하기'로 가지 않고 오류 + [다시 시도], 다시 시도하면 S-04", async () => {
     d().failing = (t) => t === "users";
     const app = await login();
     expect(await app.screen.findByRole("button", { name: RETRY })).toBeOnTheScreen();
-    expect(app.screen.queryByText(SIGNUP_PENDING)).toBeNull();
+    expect(app.screen.queryByText(SIGNUP_PENDING, { exact: false })).toBeNull();
     expect(app.screen.queryByText(S05.lead)).toBeNull();
     // 오류 코드·영문 메시지는 보이지 않는다(design 5장)
     expect(allText(app)).not.toContain("Network request failed");
@@ -1314,7 +1315,10 @@ describe("#63 로그인 분기 — AUTH-02 (screens 1장, 결정 후보 1)", () 
     const app = await startApp();
     let sawWrong = false;
     const check = () => {
-      if (app.screen.queryByText(KAKAO_LABEL) || app.screen.queryByText(SIGNUP_PENDING))
+      if (
+        app.screen.queryByText(KAKAO_LABEL) ||
+        app.screen.queryByText(SIGNUP_PENDING, { exact: false })
+      )
         sawWrong = true;
     };
     for (let i = 0; i < 5; i++) {

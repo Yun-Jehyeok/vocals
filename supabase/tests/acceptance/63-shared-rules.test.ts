@@ -20,7 +20,8 @@
 //     { submitted: boolean; deadline: "due_soon" | "overdue" | null } (HW-11, 2026-11-22 결정)
 //   sortPendingHomeworks<T extends { due_at: string }>(homeworks: T[], now: Date): T[] — 미제출 숙제 정렬, 새 배열 (HW-11, design S-13)
 //   landingScreen(input: { hasSession: boolean; user: { role: "student" | "trainer" | "admin"; status: "active" | "withdrawn" } | null;
-//     enrollmentCount: number }): "C-02" | "signup-pending" | "S-04" | "S-05" | "role-pending" (AUTH-02, screens 1장, 결정 후보 1)
+//     enrollmentCount: number }): "C-02" | "C-04" | "S-04" | "S-05" | "role-pending" (AUTH-02, screens 1장, 결정 후보 1)
+//     (#79 B3: users 행 없음은 "가입 이어서 하기"(signup-pending) 대신 C-04. 79-shared-rules.test.ts, #79 QA가 고침)
 //   알림 종류 상수: 값 "feedback_added"가 내보내기(문자열이나 객체·배열의 값) 어딘가에 있다 (erd 8장, 이슈 #63 데이터 변경)
 import * as shared from "@vocals/shared";
 import { describe, expect, it } from "vitest";
@@ -42,7 +43,7 @@ type TrainerForSort = {
   reviews: { hidden: boolean }[];
 };
 type HomeworkState = { submitted: boolean; deadline: "due_soon" | "overdue" | null };
-type Landing = "C-02" | "signup-pending" | "S-04" | "S-05" | "role-pending";
+type Landing = "C-02" | "C-04" | "S-04" | "S-05" | "role-pending";
 
 const exports_ = shared as unknown as Record<string, unknown>;
 
@@ -340,8 +341,8 @@ describe("#63 B6 로그인 뒤 갈 화면 — AUTH-02 (screens 1장, 결정 후�
   it("AUTH-02 세션 없음 → C-02", () => {
     expect(landing({ hasSession: false, user: null, enrollmentCount: 0 })).toBe("C-02");
   });
-  it("AUTH-02 users 행 없음 → 가입 이어서 하기", () => {
-    expect(landing({ hasSession: true, user: null, enrollmentCount: 0 })).toBe("signup-pending");
+  it("AUTH-02 users 행 없음 → C-04 역할 선택(#79 B3, 파일럿 가입)", () => {
+    expect(landing({ hasSession: true, user: null, enrollmentCount: 0 })).toBe("C-04");
   });
   it("AUTH-02 학생이고 수강 관계 0개 → S-05", () => {
     expect(landing({ hasSession: true, user: active("student"), enrollmentCount: 0 })).toBe("S-05");

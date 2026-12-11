@@ -38,6 +38,12 @@ export function formatSeoulDate(at: string | Date): string {
   return `${p.month}월 ${p.day}일 (${WEEKDAYS[p.weekday]})`;
 }
 
+/** "12월 10일" (요일 없이, T-02 가입 신청일 #79) */
+export function formatSeoulMonthDay(at: string | Date): string {
+  const p = seoulParts(at);
+  return `${p.month}월 ${p.day}일`;
+}
+
 /** "23:59" (24시간 표기, 숙제 마감) */
 export function formatSeoulTime24(at: string | Date): string {
   const p = seoulParts(at);

@@ -533,8 +533,9 @@ const SPINNER_LABEL = "불러오는 중";
 const INTRO = /숙제를 내고, 연습을 올리고,\s*피드백을 받는 보컬 레슨/;
 const TERMS = "시작하면 이용약관과 개인정보 처리방침에 동의하게 돼요.";
 const LOGIN_ERROR = "로그인하지 못했어요. 다시 시도해 주세요.";
-const LOGGED_IN_KAKAO = "카카오로 로그인됨";
-const IDENTITY_PENDING = "본인인증은 준비 중이에요";
+// #79 C6: 로그인했고 users 행이 없으면 "가입 이어서 하기" 자리 표시 대신 C-04(역할 선택)로 간다.
+// 그래서 "로그인한 뒤 첫 화면"은 C-04의 "트레이너로 가입 신청"으로 본다(screens C-04, #79 QA가 고침)
+const LOGGED_IN_KAKAO = /트레이너로 가입 신청/;
 const LOGOUT = "로그아웃";
 const CONFIG_MISSING = "설정 값이 없어요";
 const TAB_PREVIEW = "탭 미리보기";
@@ -959,11 +960,11 @@ describe("#56 첫 화면 분기·자리 표시·로그아웃 — AUTH-01, AUTH-0
     expect(await findKakaoButton(app)).toBeOnTheScreen();
   });
 
-  it("AUTH-03 자리 표시 화면: '카카오로 로그인됨', '본인인증은 준비 중이에요', [로그아웃]. 닉네임·이메일·사용자 id는 보여 주지 않는다 (결정 1)", async () => {
+  it("AUTH-02 로그인 뒤 users 행이 없으면 C-04: '학생'·'트레이너로 가입 신청'·[로그아웃]. 닉네임·이메일·사용자 id는 보여 주지 않는다 (#79 C1·C6)", async () => {
     await seedStoredSession();
     const app = await startApp();
     expect(await app.screen.findByText(LOGGED_IN_KAKAO)).toBeOnTheScreen();
-    expect(app.screen.getByText(new RegExp(IDENTITY_PENDING))).toBeOnTheScreen();
+    expect(app.screen.getAllByText(/^학생$/).length).toBeGreaterThan(0);
     expect(app.screen.getByRole("button", { name: LOGOUT })).toBeOnTheScreen();
     const text = allText(app);
     for (const v of [SECRET.nickname, SECRET.email, SECRET.userId, SECRET.kakaoSub]) {
@@ -1014,7 +1015,12 @@ describe("#56 역할별 탭 뼈대·탭 미리보기 — screens 1장, design 3�
     async (_role, { button, labels }) => {
       await seedStoredSession();
       const app = await startApp();
-      await press(app, await app.screen.findByRole("button", { name: TAB_PREVIEW }));
+      // #79: "가입 이어서 하기" 자리 표시(탭 미리보기 진입점)가 없어져 주소로 연다(개발 모드 라우트)
+      await app.screen.findByText(LOGGED_IN_KAKAO);
+      await app.lib.act(async () => {
+        app.lib.testRouter.push("/tab-preview" as never);
+      });
+      await flush(app);
       await press(app, await app.screen.findByRole("button", { name: button }));
 
       // 탭 라벨 = maxFontSizeMultiplier 1.5인 글자(design 1장 원칙 3: 탭바 라벨·상태 배지만 1.5)
@@ -1051,11 +1057,15 @@ describe("#56 역할별 탭 뼈대·탭 미리보기 — screens 1장, design 3�
     },
   );
 
-  it("결정 1 탭 미리보기 진입점은 개발 모드(__DEV__)에서만 보인다", async () => {
+  it("결정 1 개발 모드(__DEV__)에서는 탭 미리보기 주소(/tab-preview)가 열린다(#79: 진입 버튼이 있던 자리 표시가 없어짐)", async () => {
     await seedStoredSession();
     const app = await startApp();
     await app.screen.findByText(LOGGED_IN_KAKAO);
-    expect(app.screen.getByRole("button", { name: TAB_PREVIEW })).toBeOnTheScreen();
+    await app.lib.act(async () => {
+      app.lib.testRouter.push("/tab-preview" as never);
+    });
+    await flush(app);
+    expect(await app.screen.findByRole("button", { name: "운영자" })).toBeOnTheScreen();
   });
 
   it("결정 1 운영 번들(__DEV__ = false)로 렌더하면 탭 미리보기 진입점이 없다", async () => {

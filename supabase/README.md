@@ -8,7 +8,7 @@
 - `tests/` — 권한(RLS)·스키마 테스트와 로컬 DB용 Supabase shim
 - `tests/acceptance/` — 이슈별 인수 테스트. QA만 쓴다(아래 "인수 테스트")
 - `scripts/` — 로컬 DB 명령, ERD 드리프트 센서
-- `functions/` — Edge Functions(서버 함수). 지금은 `check-attendance`(출결 체크, 이슈 #73) 하나다. 배포는 PM이 한다(아래 "서버 함수 배포").
+- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73)와 `complete-signup`(가입, 이슈 #79)이 있다. 배포는 PM이 한다(아래 "서버 함수 배포").
 
 ## 로컬 DB
 
@@ -135,13 +135,15 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
 
 ### 함수 목록
 
-| 함수               | 폴더                          | 하는 일                                                                                                                                                                                  |
-| ------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check-attendance` | `functions/check-attendance/` | 트레이너가 지난 회차의 미체크 출결을 기록한다. 차감·회차 금액·1회 남음 알림 행·횟수 소진(`used_up`)과 연습 영상 `purge_after`를 한 트랜잭션으로 쓴다(ATT-01~03, STL-02, PAY-05, PAY-07). |
+| 함수               | 폴더                          | 하는 일                                                                                                                                                                                                                                                                                                       |
+| ------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check-attendance` | `functions/check-attendance/` | 트레이너가 지난 회차의 미체크 출결을 기록한다. 차감·회차 금액·1회 남음 알림 행·횟수 소진(`used_up`)과 연습 영상 `purge_after`를 한 트랜잭션으로 쓴다(ATT-01~03, STL-02, PAY-05, PAY-07).                                                                                                                      |
+| `complete-signup`  | `functions/complete-signup/`  | 로그인했고 `users` 행이 없는 사람을 가입시킨다. `users`·`user_account_records`(`identity_key` 비움), 트레이너면 `trainer_profiles`(`pending`)·`trainer_business_profiles`(정산 칸 비움)를 한 트랜잭션으로 쓴다. 역할은 `student`·`trainer`만 받는다(AUTH-02, AUTH-03·AUTH-04 파일럿 예외, AUTH-06, 이슈 #79). |
 
-- `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
+- 함수마다 `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*`·`79-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
 - 함수가 읽는 비밀 값은 Supabase가 배포된 함수에 넣어 주는 환경 변수(`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`)뿐이다. 레포·`.env`·`supabase secrets set`에 따로 넣을 값은 없다.
-- 함수 로그에는 오류 종류(이름·SQLSTATE)만 남긴다. 요청 본문, 실명·생년월일·전화번호 같은 개인정보는 남기지 않는다.
+- 함수 로그에는 오류 종류(이름·SQLSTATE)만 남긴다. 요청 본문, 실명·생년월일·전화번호, 닉네임·사업자등록번호·사진 주소 같은 개인정보는 남기지 않는다.
+- 프로필 사진 버킷(`profile-images`)과 Storage 정책은 함수가 아니라 마이그레이션(`20261211090000_pilot_signup.sql`)이 만든다. `complete-signup`을 배포하기 전에 이 마이그레이션을 먼저 올린다(위 "테스트 프로젝트에 올리기").
 
 ### 준비물
 
@@ -158,14 +160,15 @@ supabase --version                                     # 3.x인지 확인
 supabase login                                         # 이미 로그인했으면 건너뛴다
 
 supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 대상 ref 확인. 처음이면 목록이 비어 있다
-supabase functions deploy check-attendance --project-ref lzymeasuarakudsbsvpt  # 배포
-supabase functions list --project-ref lzymeasuarakudsbsvpt                     # check-attendance가 ACTIVE인지 확인
+supabase functions deploy check-attendance --project-ref lzymeasuarakudsbsvpt  # 출결 체크 배포
+supabase functions deploy complete-signup --project-ref lzymeasuarakudsbsvpt   # 가입 배포(이슈 #79)
+supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 두 함수가 ACTIVE인지 확인
 ```
 
 - `--project-ref`는 매번 `lzymeasuarakudsbsvpt`로 직접 적는다. 출력 첫머리나 대시보드 주소(`/project/lzymeasuarakudsbsvpt/functions`)의 ref가 다르면 멈춘다.
 - CLI 3.x가 `--project-ref`는 폐기 예정이니 `--remote=<ref>`를 쓰라고 경고해도 위 명령을 그대로 쓴다(경고일 뿐 배포는 된다).
 - Docker가 없으면 CLI가 파일을 올리고 서버에서 번들한다. 서버 번들러는 확장자를 추측하지 않으므로 `packages/shared`와 함수 폴더의 상대 import는 `.ts`까지 적는다(#73).
-- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/check-attendance`다. 앱은 `supabase.functions.invoke("check-attendance", …)`로 부른다.
+- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/<함수 이름>`이다. 앱은 `supabase.functions.invoke("check-attendance", …)`·`supabase.functions.invoke("complete-signup", …)`로 부른다.
 - 다시 배포하면 같은 이름의 함수가 새 코드로 바뀐다(DB는 바뀌지 않는다).
 
 ### 실패하면
@@ -186,8 +189,11 @@ supabase functions list --project-ref lzymeasuarakudsbsvpt                     #
 
 - 학생 모드(#63): 넣는 파일 `supabase/test-project/dummy-data.sql`, 지우는 파일 `supabase/test-project/dummy-data-cleanup.sql`
 - 트레이너 모드(#71): 넣는 파일 `supabase/test-project/trainer-mode.sql`, 지우는 파일 `supabase/test-project/trainer-mode-cleanup.sql` (아래 "트레이너 모드")
-- PM 카카오 계정은 **한 번에 한 역할**이다(AUTH-02, 팀장 결정 2026-12-08). 두 모드는 cleanup 파일로 오간다.
-- "원격에 seed는 넣지 않는다"(2026-11-23)는 `seed.sql`에 대해 그대로다. **원격에 넣는 더미는 이 두 모드의 파일뿐이다.** `seed.sql`은 넣지 않는다.
+- pending 트레이너 모드(#79): 넣는 파일 `supabase/test-project/trainer-pending-mode.sql`, 지우는 파일 `supabase/test-project/trainer-pending-mode-cleanup.sql` (아래 "가입 심사 모드")
+- rejected 트레이너 모드(#79): 넣는 파일 `supabase/test-project/trainer-rejected-mode.sql`, 지우는 파일 `supabase/test-project/trainer-rejected-mode-cleanup.sql` (아래 "가입 심사 모드")
+- 가입 중(#79): 어느 모드도 넣지 않은 상태다(auth 사용자·카카오 로그인만 있고 `users` 행이 없음). 앱은 로그인 뒤 C-04(역할 선택)로 간다. 넣었던 모드의 cleanup 파일을 적용하면 이 상태로 돌아간다.
+- PM 카카오 계정은 **한 번에 한 역할**이다(AUTH-02, 팀장 결정 2026-12-08). 모드는 cleanup 파일로 오간다.
+- "원격에 seed는 넣지 않는다"(2026-11-23)는 `seed.sql`에 대해 그대로다. **원격에 넣는 더미는 이 모드 파일들뿐이다.** `seed.sql`은 넣지 않는다.
 
 ### 넣는 것
 
@@ -204,7 +210,7 @@ supabase functions list --project-ref lzymeasuarakudsbsvpt                     #
 
 1. 대상이 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`)인지 확인한다. 대시보드 주소(`/project/lzymeasuarakudsbsvpt/…`)나 연결 문자열의 ref를 본다. 운영 프로젝트(생기면)에는 절대 적용하지 않는다.
 2. 마이그레이션이 모두 올라가 있어야 한다(위 "테스트 프로젝트에 올리기"). `supabase migration list --remote`에서 Local과 Remote 칸이 모두 채워졌는지 본다. 빠진 것이 있으면 먼저 `db push`한다.
-3. PM이 앱(Expo Go)에서 카카오로 한 번 로그인해 둔다("가입 이어서 하기" 화면까지). 그래야 `auth.identities`에 카카오 사용자가 생긴다.
+3. PM이 앱(Expo Go)에서 카카오로 한 번 로그인해 둔다(C-04 역할 선택 화면까지, 가입은 끝내지 않는다). 그래야 `auth.identities`에 카카오 사용자가 생긴다.
 
 ### 넣기 — SQL 편집기
 
@@ -235,7 +241,7 @@ set local vocals.dummy_pm_user_id = '<더미를 붙일 사람의 auth 사용자 
 
 ### 지우기
 
-더미 행과 PM의 `users` 행만 지운다. PM의 auth 사용자·카카오 로그인은 남는다. 지우면 PM 계정은 로그인 뒤 "가입 이어서 하기"로 돌아간다. 지역 행은 남긴다.
+더미 행과 PM의 `users` 행만 지운다. PM의 auth 사용자·카카오 로그인은 남는다. 지우면 PM 계정은 로그인 뒤 가입 중(C-04 역할 선택)으로 돌아간다. 지역 행은 남긴다.
 
 ```sh
 # SQL 편집기: supabase/test-project/dummy-data-cleanup.sql 내용을 전부 붙여 넣고 Run
@@ -257,23 +263,46 @@ psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/te
   - 숙제: 새 숙제 제출(피드백 없음, 더미 연습 영상)과 미제출.
 - 시각은 적용한 때 기준이다. 오늘 끝난 회차는 이번 정시 2시간 전, 오늘 남은 회차는 2시간 뒤다. 밤 22시 이후나 새벽 3시 전에 적용하면 둘 중 하나가 다른 날이 된다. 다시 적용하면(행은 늘지 않는다) 시각을 다시 맞춘다.
 - PM의 개인정보 행·사업자 정보 행은 만들지 않는다. 더미 행 id는 모두 `00000000-0000-4071-b`로 시작한다.
-- PM이 학생 모드(#63)일 때 적용하면 아무것도 넣지 않고 "먼저 dummy-data-cleanup.sql" 오류로 멈춘다. 반대로 트레이너 모드일 때 `dummy-data.sql`을 적용해도 멈춘다.
-
-모드 바꾸는 순서:
-
-| 지금 → 바꿀 모드 | 적용 순서                                     |
-| ---------------- | --------------------------------------------- |
-| 학생 → 트레이너  | `dummy-data-cleanup.sql` → `trainer-mode.sql` |
-| 트레이너 → 학생  | `trainer-mode-cleanup.sql` → `dummy-data.sql` |
+- PM이 학생 모드(#63)일 때 적용하면 아무것도 넣지 않고 "먼저 dummy-data-cleanup.sql" 오류로 멈춘다. pending·rejected 트레이너 모드(#79)일 때도 멈춘다. 반대로 트레이너 모드일 때 `dummy-data.sql`을 적용해도 멈춘다.
 
 ```sh
 # 트레이너 모드 넣기(psql). SQL 편집기는 파일 내용을 전부 붙여 넣고 Run
 psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/trainer-mode.sql
-# 트레이너 모드 지우기: PM은 "가입 이어서 하기"로 돌아가고 auth 사용자·카카오 로그인은 남는다
+# 트레이너 모드 지우기: PM은 가입 중(C-04)으로 돌아가고 auth 사용자·카카오 로그인은 남는다
 psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/trainer-mode-cleanup.sql
 ```
 
 - 트레이너 모드로 앱에서 직접 만든 행(숙제 등)이 있으면 cleanup이 FK 오류로 멈출 수 있다. 그때는 오류 메시지 전체를 팀장에게 보낸다(사용자 id는 빼고).
+
+### 가입 심사 모드 (#79)
+
+실기기에서 트레이너 가입 직후 화면(T-02 승인 대기, T-02 거절 상태, T-03 프로필 편집)을 볼 때 PM 카카오 계정을 가입 신청한 트레이너로 만든다(이슈 #79 D3). 적용 전 확인·SQL 편집기·psql·카카오 사용자 2명일 때(`set local` 한 줄)는 학생 모드와 같고, 파일 이름만 바꾼다. 앱에서 직접 가입(C-04 → C-05 → T-01)해도 같은 모양이 된다. 그때는 `complete-signup` 함수와 이슈 #79 마이그레이션이 올라가 있어야 한다.
+
+- 넣는 것: 가입 서버 함수(`complete-signup`)가 트레이너 가입 때 만드는 것과 같은 모양이다. `users`(role `trainer`, 고정 닉네임 "테스트트레이너"), `user_account_records`(`identity_key` 비움), `trainer_profiles`(`is_pilot = false`, `listed = true`, `approved_at` 비움, 이름·지역 등 프로필 내용 비움), `trainer_business_profiles`(`individual`, 정산 칸 비움).
+  - `trainer-pending-mode.sql`: 승인 상태 `pending`(고정 더미 링크 `dummy79-pending`). 앱은 T-02 "운영자 확인 중"을 보여 준다.
+  - `trainer-rejected-mode.sql`: 승인 상태 `rejected`(고정 더미 링크 `dummy79-rejected`). 앱은 T-02 거절 상태(안내·문의처·로그아웃)를 보여 준다.
+- PM의 개인정보 행, 가짜 학생·상품·수강은 넣지 않는다. 다시 적용해도 행이 늘지 않는다.
+- 지우는 파일은 고정 더미 링크로 PM 행만 찾아 지운다(T-03에서 고친 장르 포함). 앱으로 가입한 다른 pending·rejected 트레이너는 남는다. PM의 auth 사용자·카카오 로그인은 남아 가입 중(C-04)으로 돌아간다.
+- PM이 다른 모드일 때 넣는 파일을 적용하면 아무것도 넣지 않고 멈춘다. 먼저 그 모드의 cleanup 파일을 적용한다.
+
+```sh
+psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/trainer-pending-mode.sql
+psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/trainer-pending-mode-cleanup.sql
+psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/trainer-rejected-mode.sql
+psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/trainer-rejected-mode-cleanup.sql
+```
+
+### 모드 바꾸는 순서
+
+지금 모드의 cleanup 파일을 먼저 적용하고(가입 중으로 돌아간다) 바꿀 모드의 넣는 파일을 적용한다.
+
+| 지금 모드              | 먼저 적용하는 cleanup               | 그다음 바꿀 모드의 넣는 파일                                                                  |
+| ---------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| 학생(#63)              | `dummy-data-cleanup.sql`            | `trainer-mode.sql`, `trainer-pending-mode.sql`, `trainer-rejected-mode.sql` 중 하나           |
+| 트레이너(#71)          | `trainer-mode-cleanup.sql`          | `dummy-data.sql`, `trainer-pending-mode.sql`, `trainer-rejected-mode.sql` 중 하나             |
+| pending 트레이너(#79)  | `trainer-pending-mode-cleanup.sql`  | `dummy-data.sql`, `trainer-mode.sql`, `trainer-rejected-mode.sql` 중 하나                     |
+| rejected 트레이너(#79) | `trainer-rejected-mode-cleanup.sql` | `dummy-data.sql`, `trainer-mode.sql`, `trainer-pending-mode.sql` 중 하나                      |
+| 가입 중                | 없음                                | 아무 모드나 바로 적용한다. 앱에서 직접 가입해 볼 때는 아무것도 적용하지 않는다(C-04부터 한다) |
 
 ### 하지 말 것
 
@@ -375,3 +404,8 @@ describeRlsMatrix({
 - 실제 Supabase에서 마이그레이션은 superuser가 아닌 `postgres` 역할로 적용된다. 로컬(PGlite)은 superuser로 적용한다. 이슈 #59에서 Supabase와 비슷하게 역할을 나눈 Postgres 16에 `postgres`(superuser 아님)로 마이그레이션 전체를 적용해 확인했다(자동 테스트는 아니다).
 - PGlite는 Postgres 18이다. Supabase 프로젝트의 Postgres 버전(15·17)과 다를 수 있다. 같은 SQL을 Postgres 16에서도 적용해 확인했다.
 - PostgREST(REST API)는 거치지 않고 SQL을 직접 실행한다. 그래서 `select=*` 같은 API 동작 차이는 테스트하지 않는다.
+- Storage(이슈 #79)는 `storage.buckets`·`storage.objects`의 일부 컬럼과 `storage.foldername`·`filename`·`extension`만 둔다(이름·결과는 실제와 같다). 실제에는 컬럼·함수·트리거가 더 있고 Storage API 서버가 따로 돈다.
+  - 파일 내용이 없다. 업로드는 `storage.objects` 행 insert로, 삭제는 행 delete로 흉내 낸다. 실제 Storage API도 요청한 사람의 역할·JWT로 이 표에 쓰므로 RLS 판정은 같다.
+  - 버킷의 허용 형식(`allowed_mime_types`)과 크기 제한(`file_size_limit`)은 실제로는 Storage API가 업로드 때 거부한다. 로컬 DB는 값만 갖고 막지 않으므로 테스트는 버킷 설정값을 본다.
+  - 공개 버킷(`profile-images`)의 공개 주소 읽기(`/storage/v1/object/public/…`)는 Storage API가 RLS 없이 준다. 로컬에는 없다.
+  - 버킷 행(`profile-images`)과 `storage.objects` 정책은 마이그레이션(`20261211090000_pilot_signup.sql`)이 만든다. 실제 Supabase에서도 마이그레이션의 `insert into storage.buckets`·`create policy … on storage.objects`로 만든다.

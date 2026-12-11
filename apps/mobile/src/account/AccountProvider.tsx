@@ -1,7 +1,8 @@
 // 로그인 뒤 갈 화면(AUTH-02, docs/screens.md 1장, #63 결정 1).
 // 로그인되면 내 users 행을 읽고, 학생이면 수강 관계(enrollments) 수를, 트레이너면 내 trainer_profiles의
 // 승인 상태·프로필 이름을 읽는다(2026-12-08 결정 3). 판정은 packages/shared landingScreen.
-// users 조회가 실패하면 "가입 이어서 하기"로 보내지 않고 오류 상태가 된다(C3).
+// users 조회가 실패하면 가입 화면(C-04)으로 보내지 않고 오류 상태가 된다(C3, #79 AUTH-05: 승인 상태를 못 읽으면 T-02·C-04·T-06이 아니라 오류).
+// 승인 전·거절 트레이너는 T-02(#79 B3)로 가고, T-02·T-03은 trainerApproval·trainerAppliedAt을 쓴다.
 import type { LandingScreen, TrainerApprovalStatus, UserRole, UserStatus } from "@vocals/shared";
 import { landingScreen } from "@vocals/shared";
 import type { ReactNode } from "react";
@@ -21,6 +22,7 @@ export interface Me {
   role: UserRole;
   status: UserStatus;
   nickname: string;
+  profile_image_url: string | null;
 }
 
 export type AccountState =
@@ -35,6 +37,10 @@ export type AccountState =
       enrollmentCount: number;
       /** 트레이너면 trainer_profiles.display_name(인사말, design 5장 "트레이너는 프로필 이름") */
       trainerName: string | null;
+      /** 트레이너면 trainer_profiles.approval_status(프로필이 없으면 null) */
+      trainerApproval: TrainerApprovalStatus | null;
+      /** 트레이너면 가입 신청 시각(trainer_profiles.created_at, T-02 “12월 10일에 신청했어요.”) */
+      trainerAppliedAt: string | null;
     };
 
 interface AccountContextValue {
@@ -68,7 +74,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       try {
         const users = await client
           .from("users")
-          .select("id, role, status, nickname")
+          .select("id, role, status, nickname, profile_image_url")
           .eq("id", userId)
           .maybeSingle();
         if (users.error) return finish({ status: "error" });
@@ -76,6 +82,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         let enrollmentCount = 0;
         let trainerApproval: TrainerApprovalStatus | null = null;
         let trainerName: string | null = null;
+        let trainerAppliedAt: string | null = null;
         if (me && me.role === "student" && me.status === "active") {
           const enrollments = await client
             .from("enrollments")
@@ -87,22 +94,26 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         if (me && me.role === "trainer" && me.status === "active") {
           const profile = await client
             .from("trainer_profiles")
-            .select("approval_status, display_name")
+            .select("approval_status, display_name, created_at")
             .eq("user_id", userId)
             .maybeSingle();
           if (profile.error) return finish({ status: "error" });
           const row = profile.data as {
             approval_status: TrainerApprovalStatus;
             display_name: string | null;
+            created_at: string;
           } | null;
           trainerApproval = row?.approval_status ?? null;
           trainerName = row?.display_name ?? null;
+          trainerAppliedAt = row?.created_at ?? null;
         }
         finish({
           status: "ready",
           me,
           enrollmentCount,
           trainerName,
+          trainerApproval,
+          trainerAppliedAt,
           landing: landingScreen({ hasSession: true, user: me, enrollmentCount, trainerApproval }),
         });
       } catch {
@@ -149,4 +160,24 @@ export function useStudent(): { me: Me; enrollmentCount: number; reload: () => v
   if (account.status !== "ready" || !account.me) return null;
   if (account.landing !== "S-04" && account.landing !== "S-05") return null;
   return { me: account.me, enrollmentCount: account.enrollmentCount, reload };
+}
+
+/** 승인 전·거절 트레이너 화면(T-02·T-03, #79)에서 쓰는 내 정보. landing이 T-02·T-02-rejected일 때만 */
+export function useTrainerApplicant(): {
+  me: Me;
+  name: string | null;
+  approval: "pending" | "rejected";
+  appliedAt: string | null;
+  reload: () => void;
+} | null {
+  const { account, reload } = useAccount();
+  if (account.status !== "ready" || !account.me) return null;
+  if (account.landing !== "T-02" && account.landing !== "T-02-rejected") return null;
+  return {
+    me: account.me,
+    name: account.trainerName,
+    approval: account.landing === "T-02" ? "pending" : "rejected",
+    appliedAt: account.trainerAppliedAt,
+    reload,
+  };
 }

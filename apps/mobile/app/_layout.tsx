@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AccountProvider, useAccount } from "../src/account/AccountProvider";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
+import { SignupDraftProvider } from "../src/signup/SignupDraft";
 import { colors, fontFamilies } from "../src/theme";
 
 // 글꼴과 세션 확인, 로그인 뒤 갈 화면 확인(#63)이 끝날 때까지 스플래시를 유지한다(결정 2)
@@ -39,14 +40,16 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <AccountProvider>
-          <HideSplashWhenReady />
-          <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.surface },
-            }}
-          />
+          <SignupDraftProvider>
+            <HideSplashWhenReady />
+            <StatusBar style="dark" />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.surface },
+              }}
+            />
+          </SignupDraftProvider>
         </AccountProvider>
       </AuthProvider>
     </SafeAreaProvider>
