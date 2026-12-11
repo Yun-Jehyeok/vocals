@@ -119,6 +119,9 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
   // #76부터 영상 쓰기(팀장 결정 2026-12-11 #76 (5)(6)(7)): S-15 제출 submissions insert(C21, 서버가 대신 만들지 않음),
   // T-15 예시 영상 연결 homework_videos insert(C24, DB가 ready만 받음), T-16 숨기기 videos update(hidden_in_library만, C26).
   // videos 행 생성·상태 변경은 서버 함수(create-video-upload·mux-webhook)가 한다 — 앱은 videos를 insert하지 않는다.
+  // #83부터 피드백(팀장 결정 2026-12-11 #83 (1)(2), erd 5장·8장): T-18 코멘트 feedback_comments insert(트레이너 작성),
+  // S-16 열기 notifications update(read_at만, 학생에게 read_at 컬럼 권한만 있음). feedback_added 알림 행은 DB 트리거가 만든다 —
+  // 앱은 notifications를 insert하지 않고, feedback_comments를 고치거나 지우지 않는다(완료 조건 6).
   // 그 밖의 쓰기(upsert, 다른 테이블 쓰기)와 rpc·schema는 계속 막는다.
   const ALLOWED_WRITES = new Set([
     "insert homeworks",
@@ -130,12 +133,15 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     "insert submissions",
     "insert homework_videos",
     "update videos",
+    "insert feedback_comments",
+    "update notifications",
   ]);
   /** update로 바꿀 수 있는 컬럼(#79 A6·팀장 결정 6). 승인 상태·파일럿·링크·정산·역할·상태 컬럼은 앱이 쓰지 않는다 */
   const UPDATE_COLUMNS: Record<string, string[]> = {
     trainer_profiles: ["display_name", "career", "bio", "lesson_place", "region_id", "listed"],
     users: ["profile_image_url"],
     videos: ["hidden_in_library"],
+    notifications: ["read_at"],
   };
   /** .update( 바로 뒤 객체 글자의 맨 위 키 이름들 */
   function updateKeys(text: string, at: number): string[] | null {
@@ -162,7 +168,7 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     }
     return keys;
   }
-  it("이슈 범위(#56→#63→#71→#79→#76): 앱 코드는 #71 숙제 등록 insert, #79 T-03 저장(trainer_profiles·trainer_genres·users 사진), #76 제출·예시 영상 연결·보관함 숨기기 말고 DB에 쓰지 않는다(rpc·schema 없음)", () => {
+  it("이슈 범위(#56→#63→#71→#79→#76→#83): 앱 코드는 #71 숙제 등록 insert, #79 T-03 저장(trainer_profiles·trainer_genres·users 사진), #76 제출·예시 영상 연결·보관함 숨기기, #83 피드백 코멘트 insert·알림 읽음(read_at) 말고 DB에 쓰지 않는다(rpc·schema 없음)", () => {
     const hits: string[] = [];
     const allowed: string[] = [];
     for (const file of appSourceFiles()) {
