@@ -15,3 +15,6 @@
 - 디자인 아티팩트 read_file 결과는 /tmp/claude-tool-results에 저장된다. publish_files 전에 /home/user 아래로 복사한다(#82).
 - origin fetch가 새 브랜치를 안 가져오면 `git fetch origin <branch>:refs/remotes/origin/<branch>`로 받는다(#82).
 - 디자인 시스템 index(design-system.json)는 마지막 publish에 lastChange만 바꿔 함께 보낸다(#82).
+- publish_files는 /tmp 아래 파일을 받지 않는다. 아티팩트에 올릴 파일은 /home/user 아래로 복사해서 올린다(#76).
+- 이슈 댓글은 gh issue comment(GraphQL, 403) 대신 gh api repos/Yun-Jehyeok/vocals/issues/<n>/comments -F body=@파일로 단다(#76).
+- 화면 캔버스는 project/canvas.json boards 좌표가 겹치지 않게 맨 아래 행(#76 기준 y≈52860 아래)부터 더하고, 디자인 시스템은 design-system.json(lastChange)을 맨 마지막에 쓴다(#76).

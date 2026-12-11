@@ -81,3 +81,9 @@
 - 실제 PG16 동시성 판정: core.ts는 parameter property를 써서 --experimental-strip-types로 못 불러온다. /tmp 스크립트는 --experimental-transform-types로 돌리고 postgres.js는 /tmp에 따로 설치한다(#82).
 - worktree의 origin 추적 ref가 갱신되지 않을 수 있다. push 확인은 git ls-remote로 한다(#82).
 - datetimepicker 9.2.1은 RNTL 트리에 호스트 RNDateTimePicker(props.date 밀리초, onChange)만 남긴다. 테스트에서는 onChange({nativeEvent:{timestamp}})로 값을 바꾼다(#82).
+- Mux 웹훅 timed_out 이벤트 형태는 문서로 확인 못 함. 가정은 video.upload.cancelled + data.status timed_out(76-fixture 계약)(#76).
+- 앱 렌더 테스트 대역에서 update 반영은 63-postgrest-fake applyUpdates(옵트인)(#76).
+- T-15 "예시 영상 붙이기" 줄의 접근성 이름에 "새로 촬영, 갤러리, 영상 보관함"이 들어 있어 버튼 이름으로 찾을 때 이 줄을 뺀다(#76).
+- 앱 렌더 테스트에서 전역 fetch 대역이 안 먹히면 startApp의 SHARED_LIBRARIES에 "expo"가 있는지 먼저 본다(#76).
+- 정적 허용 목록(56 ALLOWED_WRITES, 73 D1 환경 변수)은 새 기능마다 문서 근거와 함께 함수별·컬럼별로 좁게 넓힌다(#76).
+- worktree의 origin 추적 참조가 갱신되지 않을 수 있다. push 확인은 git ls-remote로 한다(#76).
