@@ -412,6 +412,49 @@ describe("#81 완료 조건 6 활성 학생이 아니면 만들지 않는다 —
   );
 });
 
+describe('#81 완료 조건 5·6 판정 보강: 탈퇴는 users.status로 판정한다(erd 2장 "탈퇴한 사용자(users.status = withdrawn)") — AUTH-02, TRN-02', () => {
+  // 준비 데이터의 탈퇴 사용자는 status와 withdrawn_at이 함께 있어 어느 쪽으로 판정하는지 가려지지 않는다. 한쪽만 바꿔 본다.
+  const setStatus = (ctx: Ctx, id: string, status: "active" | "withdrawn") =>
+    ctx.rows(`update public.users set status = $2::public.users_status where id = $1`, [
+      id,
+      status,
+    ]);
+  const setWithdrawnAt = (ctx: Ctx, id: string, at: string | null) =>
+    ctx.rows(
+      `update public.user_account_records set withdrawn_at = $2::timestamptz, purge_after = null where user_id = $1`,
+      [id, at],
+    );
+  it("AUTH-02 학생 status = withdrawn, withdrawn_at 없음 → not_student, 아무것도 바뀌지 않는다", async () => {
+    await inWorld(async (ctx) => {
+      await setStatus(ctx, U81.STUDENT, "withdrawn");
+      await setWithdrawnAt(ctx, U81.STUDENT, null);
+      await expectRejected(ctx, U81.STUDENT, link(SLUG.PILOT), ["not_student"]);
+    });
+  });
+  it("TRN-02 트레이너 status = withdrawn, withdrawn_at 없음 → link_unavailable(볼 수 없는 트레이너와 같은 결과)", async () => {
+    await inWorld(async (ctx) => {
+      await setStatus(ctx, U81.PILOT, "withdrawn");
+      await setWithdrawnAt(ctx, U81.PILOT, null);
+      const r = await expectRejected(ctx, U81.STUDENT, link(SLUG.PILOT), ["link_unavailable"]);
+      const missing = await ctx.join(U81.STUDENT, link(SLUG.MISSING));
+      expect(r).toEqual(missing);
+    });
+  });
+  it("PLT-02 withdrawn_at만 있고 status = active인 학생·트레이너는 탈퇴로 보지 않는다 → created", async () => {
+    await inWorld(async (ctx) => {
+      await setWithdrawnAt(ctx, U81.STUDENT, "2026-12-01 10:00:00+09");
+      await setWithdrawnAt(ctx, U81.PILOT, "2026-12-01 10:00:00+09");
+      expect(await ctx.join(U81.STUDENT, link(SLUG.PILOT))).toEqual({
+        ok: true,
+        result: "created",
+      });
+      expect(await enrollmentsOf(ctx, U81.STUDENT, U81.PILOT)).toEqual([
+        { source: "trainer_link", pilot_free: true },
+      ]);
+    });
+  });
+});
+
 // ===========================================================================
 // 7 이용 제한 중인 학생
 // ===========================================================================

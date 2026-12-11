@@ -1534,6 +1534,10 @@ describe("#81 완료 조건 22 형식이 맞지 않는 글·볼 수 없는 트�
   it("TRN-02 모든 경우의 링크 오류 글자가 같다(형식 오류와 볼 수 없는 트레이너를 구분하지 않는다)", async () => {
     const seen: string[] = [];
     for (const [, text] of CASES) {
+      // 한 it 안에서 여러 번 로그인한다. 대역(세션 저장소 포함)은 beforeEach에서만 새로 만들어지므로
+      // 반복마다 앱을 내리고 대역을 새로 만든다(이전 세션이 남으면 앱이 바로 S-05로 열린다)
+      await stopApp();
+      (globalThis as unknown as Record<string, Doubles | undefined>)[DOUBLES_KEY] = createDoubles();
       const app = await loginStudent();
       await pasteAndOpen(app, text);
       await app.lib.waitFor(() => expect(alerts(app).length).toBeGreaterThan(0), {
@@ -1543,5 +1547,172 @@ describe("#81 완료 조건 22 형식이 맞지 않는 글·볼 수 없는 트�
     }
     expect(seen[0]?.length).toBeGreaterThan(0);
     expect(new Set(seen).size).toBe(1);
+  });
+});
+
+// ===========================================================================
+// 판정 보강(개발 뒤 QA): 화면 스택·역할 안내·합류 뒤 다시 읽기
+// 근거: docs/design.md 5장 "#81 합류 흐름 전환"(S-03은 스택 reset, C-01 학생 계정 전용은 역할 첫 화면으로 replace),
+//   팀장 결정 2026-12-11 (4)(가입 뒤 자동 합류), 완료 조건 15·17·19
+// ===========================================================================
+
+type NavState = { index?: number; routes: { name: string; state?: NavState }[] };
+/** 지금 화면 스택에 쌓인 모든 화면 이름(중첩 포함) */
+function stackNames(app: App): string[] {
+  const out: string[] = [];
+  const walk = (s: NavState | undefined) => {
+    if (!s) return;
+    for (const r of s.routes) {
+      out.push(r.name);
+      walk(r.state);
+    }
+  };
+  walk(
+    (app.screen as unknown as { getRouterState: () => unknown }).getRouterState() as
+      NavState | undefined,
+  );
+  return out;
+}
+const S01_ROUTE = "t/[slug]";
+const countS01 = (app: App) => stackNames(app).filter((n) => n === S01_ROUTE).length;
+const canGoBack = () =>
+  (sharedLibs.get("expo-router") as { router: { canGoBack: () => boolean } }).router.canGoBack();
+
+describe("#81 판정 보강 로그인 전 [시작하기] → C-02 → (C-05) → 자동 합류: S-01이 스택에 겹쳐 쌓이지 않는다 — PLT-02, AUTH-02", () => {
+  it("PLT-02 가입 전 계정: 합류 실패로 S-01에 머물 때 스택의 S-01은 하나, [다시 시도] → S-03 뒤에는 S-01·C-05가 스택에 없고 뒤로 갈 곳이 없다", async () => {
+    const app = await openLoggedOut(`/t/${T.PILOT.slug}`, { me: null });
+    await waitProfile(app, T.PILOT);
+    await pressButton(app, S01.start);
+    await press(
+      app,
+      await app.screen.findByRole("button", { name: KAKAO_LABEL }, { timeout: 3000 }),
+    );
+    await findInput(app, NICK);
+    await type(app, NICK, "링크고래");
+    d().joinFail = 1;
+    await pressFinish(app);
+    await app.lib.waitFor(() => expect(alerts(app).length).toBeGreaterThan(0), { timeout: 3000 });
+    expect(countS01(app)).toBe(1);
+    expect(stackNames(app)).not.toContain("signup-profile");
+    await pressButton(app, RETRY);
+    await waitS03(app);
+    expect(countS01(app)).toBe(0);
+    expect(stackNames(app)).not.toContain("signup-profile");
+    expect(canGoBack()).toBe(false);
+    expect(joinBodies()).toHaveLength(2);
+  });
+  it("PLT-02 이미 가입한 학생: 로그인 → 자동 합류 → S-03, 스택에 S-01이 없고 뒤로 갈 곳이 없다(합류는 한 번)", async () => {
+    const app = await openLoggedOut(`/t/${T.PILOT.slug}`, { me: { role: "student" } });
+    await waitProfile(app, T.PILOT);
+    await pressButton(app, S01.start);
+    await press(
+      app,
+      await app.screen.findByRole("button", { name: KAKAO_LABEL }, { timeout: 3000 }),
+    );
+    await waitS03(app);
+    expect(countS01(app)).toBe(0);
+    expect(canGoBack()).toBe(false);
+    expect(joinBodies()).toEqual([{ link_slug: T.PILOT.slug }]);
+  });
+  it("PLT-02 이미 가입한 학생: 합류 실패로 S-01에 머물면 스택의 S-01은 하나(C-02에서 돌아온 S-01만)", async () => {
+    const app = await openLoggedOut(`/t/${T.PILOT.slug}`, { me: { role: "student" } });
+    await waitProfile(app, T.PILOT);
+    await pressButton(app, S01.start);
+    d().joinFail = 1;
+    await press(
+      app,
+      await app.screen.findByRole("button", { name: KAKAO_LABEL }, { timeout: 3000 }),
+    );
+    await app.lib.waitFor(() => expect(alerts(app).length).toBeGreaterThan(0), { timeout: 3000 });
+    expect(countS01(app)).toBe(1);
+    expect(joinBodies()).toHaveLength(1);
+  });
+});
+
+describe("#81 판정 보강 학생이 아닌 계정으로 링크를 열면 역할 첫 화면으로 바꿔 넣고 안내는 한 번 — AUTH-02 (design C-01)", () => {
+  it.each([["approved"], ["suspended"]] as const)(
+    "AUTH-02 %s 트레이너: S-01이 스택에 남지 않고(뒤로 가기로 S-01에 못 감) 안내는 한 번, 합류하지 않는다",
+    async (approval) => {
+      const app = await loginTrainer(approval);
+      await openRoute(app, `/t/${T.PILOT.slug}`);
+      await app.lib.waitFor(() => expect(studentOnlyShown(app)).toBe(true), { timeout: 3000 });
+      await app.lib.waitFor(() => expect(tab(app, "학생")).toBeTruthy(), { timeout: 3000 });
+      await flush(app);
+      // design C-01은 replace다(스택 reset이 아님): S-01만 빠지면 되고, 그 아래 화면은 남을 수 있다
+      expect(countS01(app)).toBe(0);
+      expect(alertCalls().filter((s) => s.includes(STUDENT_ONLY))).toHaveLength(1);
+      expect(allText(app)).not.toContain(T.PILOT.name);
+      expect(joinBodies()).toEqual([]);
+    },
+  );
+  it("AUTH-02 운영자: S-01이 스택에 남지 않고 안내는 한 번", async () => {
+    const app = await login({ me: { role: "admin" } });
+    await app.screen.findByRole("button", { name: LOGOUT }, { timeout: 3000 });
+    await openRoute(app, `/t/${T.PILOT.slug}`);
+    await app.lib.waitFor(() => expect(studentOnlyShown(app)).toBe(true), { timeout: 3000 });
+    await flush(app);
+    expect(countS01(app)).toBe(0);
+    expect(alertCalls().filter((s) => s.includes(STUDENT_ONLY))).toHaveLength(1);
+    expect(joinBodies()).toEqual([]);
+  });
+});
+
+describe("#81 판정 보강 합류 뒤 내 정보 다시 읽기는 화면을 비우지 않는다 — PAY-05, PLT-02 (완료 조건 19·20)", () => {
+  it("PAY-05 다시 읽기(enrollments)가 끝나기 전에도 S-03이 그대로 보이고, 끝나면 [홈으로] → S-04 '일정 대기'(S-05 아님)", async () => {
+    const app = await loginStudent();
+    await openRoute(app, `/t/${T.PILOT.slug}`);
+    await waitProfile(app, T.PILOT);
+    const gate = deferred();
+    d().hold = { match: (table) => table === "enrollments", gate };
+    await pressButton(app, S01.start);
+    await waitS03(app);
+    for (let i = 0; i < 3; i++) {
+      await flush(app);
+      expect(loadingShown(app)).toBe(false);
+      expect(buttons(app, HOME).length).toBeGreaterThan(0);
+      expect(allText(app)).toContain(T.PILOT.name);
+    }
+    gate.resolve();
+    d().hold = null;
+    await flush(app);
+    expect(buttons(app, HOME).length).toBeGreaterThan(0);
+    await pressButton(app, HOME);
+    await app.lib.waitFor(() => expect(exactText(app, S04.badge).length).toBeGreaterThan(0), {
+      timeout: 3000,
+    });
+    expect(app.screen.queryAllByText(S05.lead)).toHaveLength(0);
+    expect(countS01(app)).toBe(0);
+  });
+  it("PAY-05 S-05에서 링크로 합류: S-03 → [홈으로] → S-04, 그동안 '불러오는 중'으로 내려가지 않는다", async () => {
+    const app = await loginStudent();
+    await pasteAndOpen(app, linkOf(T.PILOT.slug));
+    await waitProfile(app, T.PILOT);
+    await pressButton(app, S01.start);
+    await waitS03(app);
+    expect(loadingShown(app)).toBe(false);
+    await pressButton(app, HOME);
+    await app.lib.waitFor(() => expect(exactText(app, S04.badge).length).toBeGreaterThan(0), {
+      timeout: 3000,
+    });
+    expect(app.screen.queryAllByText(S05.lead)).toHaveLength(0);
+    expect(canGoBack()).toBe(false);
+  });
+});
+
+describe("#81 판정 보강 S-05 트레이너 확인 중 연결 실패: 다시 시도할 수 있는 안내, 화면은 그대로 — TRN-02, MKT-01 (팀장 수용 2026-12-11)", () => {
+  const CHECK_FAILED = "링크를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.";
+  it("TRN-02 확인이 실패하면 S-05에 연결 실패 안내(링크 오류 문구가 아님), 서버 함수를 부르지 않고, 연결이 돌아오면 같은 글로 S-01", async () => {
+    const app = await loginStudent();
+    d().failing = (table) => table === "trainer_profiles" || table === "users";
+    await pasteAndOpen(app, linkOf(T.PILOT.slug));
+    await app.lib.waitFor(() => expect(allText(app)).toContain(CHECK_FAILED), { timeout: 3000 });
+    expect(pathname(app)).toBe("/home");
+    expect(app.screen.queryAllByText(S05.lead).length).toBeGreaterThan(0);
+    expect(allText(app)).not.toContain(T.PILOT.name);
+    expect(d().invokes).toEqual([]);
+    d().failing = null;
+    await pressButton(app, S05.open);
+    await waitProfile(app, T.PILOT);
+    expectPilotLinkEntry(app);
   });
 });
