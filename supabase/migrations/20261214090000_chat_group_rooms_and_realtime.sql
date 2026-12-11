@@ -218,19 +218,26 @@ begin
   end if;
 
   -- after update of status: 끝나는 순간에만 본다(ended가 아닌 상태로 되돌아가는 일은 없다, erd 3장)
-  if new.status = 'ended'
-    and old.status is distinct from 'ended'
-    and not private.has_open_ticket_between(ticket_trainer_id, ticket_student_id)
-  then
-    update public.chat_members m
-    set left_at = now(),
-        left_reason = 'ticket_ended'
-    from public.chat_rooms r
-    where r.id = m.room_id
-      and r.type = 'group'
-      and r.trainer_id = ticket_trainer_id
-      and m.user_id = ticket_student_id
-      and m.left_at is null;
+  if new.status = 'ended' and old.status is distinct from 'ended' then
+    -- 입장 경로(enter_group_chat_room)와 같은 트레이너 잠금을 잡은 뒤 판정한다(CHAT-03).
+    -- 잠금 없이 보면 (1) 같은 쌍의 새 수강권 insert가 커밋 전이면 열린 수강권이 남았는데 내보내고
+    -- (2) 마지막 두 수강권이 동시에 끝나면 서로 상대를 열린 것으로 보아 아무도 내보내지 않는다.
+    -- 잠금 뒤의 판정은 새 문장이라 READ COMMITTED에서 앞 트랜잭션이 커밋한 결과를 본다.
+    perform pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended('chat_rooms:group:' || ticket_trainer_id::text, 0)
+    );
+
+    if not private.has_open_ticket_between(ticket_trainer_id, ticket_student_id) then
+      update public.chat_members m
+      set left_at = now(),
+          left_reason = 'ticket_ended'
+      from public.chat_rooms r
+      where r.id = m.room_id
+        and r.type = 'group'
+        and r.trainer_id = ticket_trainer_id
+        and m.user_id = ticket_student_id
+        and m.left_at is null;
+    end if;
   end if;
 
   return null;
