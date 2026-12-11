@@ -194,7 +194,7 @@ erDiagram
     tickets {
         uuid id PK
         uuid enrollment_id FK
-        uuid product_id FK
+        uuid product_id FK "파일럿 무료면 없음"
         uuid payment_id FK "파일럿 무료면 없음"
         enum lesson_type "private, group — 결제 당시 상품 값 복사"
         enum ticket_type "regular, single — 결제 당시 상품 값 복사"
@@ -232,7 +232,7 @@ erDiagram
   - 부르는 사람: 로그인했고 `users.role = student`, `status = active`. 아니면 만들지 않는다. 이용 제한(`user_restrictions`)은 막지 않는다(수업은 막지 않음, PM 결정 2026-11-22).
   - 트레이너: `link_slug`의 트레이너가 `approved`이고 `is_pilot = true`면 `source = trainer_link`, `pilot_free = true`로 만든다. 트레이너가 없거나 `approved`가 아니면(승인 전·거절·정지, 탈퇴 포함) 모두 같은 오류 하나로 돌려준다. `is_pilot = false`면 만들지 않는다(일반 트레이너는 결제로 생긴다, PAY-04).
   - 그 학생·트레이너의 수강 관계가 이미 있으면(어느 `source`든) 새로 만들지 않고 기존 행의 `source`·`pilot_free`도 바꾸지 않는다. 동시에 두 번 불려도 unique 제약으로 하나만 생기고 둘 다 '이미 있음'과 같게 끝난다.
-  - 수강권(`tickets`)은 만들지 않는다. 파일럿 수강권은 트레이너가 고정 일정을 입력할 때 발급한다(PLT-03, T-09).
+  - 수강권(`tickets`)은 만들지 않는다. 파일럿 수강권은 트레이너가 고정 일정을 입력할 때 발급한다(PLT-03, T-09, 아래 "파일럿 수강권 발급").
   - 링크로 왔는지는 `link_slug`를 가졌는지로만 판정한다. `trainer_profiles.link_slug`는 지금 누구나 읽을 수 있어, 결제가 시작되면(PLT-07·MKT-06) 이 판정을 다시 본다(`docs/idea.md` 결정 필요).
 - 수강권은 결제 당시의 상품 내용(유형, 횟수, 가격)과 수수료율을 복사해 둔다. 트레이너가 나중에 가격을 바꾸거나 수수료율이 바뀌어도 이미 산 수강권은 그대로다. (제안)
 - 같은 학생이 같은 트레이너의 1:1과 그룹 수강권을 동시에 가질 수 있다. (PAY-08)
@@ -241,6 +241,14 @@ erDiagram
 - 재결제하면 새 수강권이 생긴다. 1:1이면 기존 고정 일정을 새 수강권에 이어 붙여 회차를 만들고, 그룹이면 같은 그룹 반에 배정한다. (PAY-07)
 - 파일럿 무료 수강권은 트레이너가 `is_pilot = true`이고 수강 관계가 `pilot_free = true`일 때만 발급할 수 있다. 파일럿이 해제되면 이미 발급된 수강권은 그대로 쓰고, 새 수강권은 결제해야 한다. (PLT-03, PLT-05)
 - 파일럿 무료 수강권은 결제가 없어 복사할 수수료율이 없으므로 `fee_rate`를 비워 둔다. `price_paid = 0`이라 정산 항목도 생기지 않는다. (PLT-03, STL-06)
+- 파일럿 수강권 발급 (팀장 결정 2026-12-11, #82. PLT-03, PLT-04, PLT-05, STL-06, 화면 T-09)
+  - 서버 함수 `set-fixed-schedule`이 수강권·고정 일정·요일·회차·참여 행·알림 행을 한 트랜잭션으로 만든다(4장 "고정 일정 입력·수정"). 클라이언트는 수강 관계 id, 횟수, 레슨 길이, 시작일, 요일·시각만 보낸다. 금액·수수료율·유입 경로는 받지 않는다.
+  - 부르는 사람: `role = trainer`이고 `approved`·`is_pilot = true`이며 탈퇴하지 않은 그 수강 관계의 트레이너. 수강 관계는 `pilot_free = true`이고 학생이 `active`이며, 그 수강 관계에 수강권이 하나도 없어야 한다. 파일럿이 해제됐으면 발급하지 않는다(PLT-05).
+  - 만드는 수강권: `product_id`·`payment_id`·`group_class_id` 없음, `lesson_type = private`, `ticket_type = regular`, `total_sessions = remaining_sessions` = 입력 횟수(1~100), `price_paid = 0`, `fee_rate` 없음, `status = active`(일정과 같은 트랜잭션이라 `waiting_schedule`을 거치지 않는다), `end_reason` 없음.
+  - `valid_until`은 발급일(Asia/Seoul 날짜)의 1년 뒤 같은 날짜다. 2월 29일이면 2월 28일이다. 계산은 `packages/shared` 함수로 한다. (PLT-04)
+  - 같은 수강 관계로 동시에 두 번 불려도 수강권은 하나만 생긴다. 나중 것은 '이미 발급됨'으로 끝나고 아무것도 쓰지 않는다.
+  - 수강권이 모두 끝난 파일럿 학생에게 다시 발급하는 것은 이번에 만들지 않는다(PM 확인 대기, #82).
+- 수강권의 `product_id`는 파일럿 무료 수강권에서만 비어 있다. DB는 "`product_id`가 있거나, `payment_id`가 없고 `price_paid = 0`"을 검사한다. 상품이 없는 수강권의 이름은 복사해 둔 `lesson_type`·`ticket_type`·`total_sessions`로 보여 준다(예: "1:1 정기권 8회"). (PLT-03)
 - 상품은 지우지 않는다. 판매를 멈출 때는 `active = false`로 두고, 비활성 상품은 그 트레이너와 운영자만 본다. (TRN-03)
 - 상품 값: `session_count` ≥ 1, `price` > 0, `duration_min` > 0이고, 일회권(`single`)은 `session_count = 1`이다. (TRN-03, TRN-05, TRN-06)
 - 수강권 값: `total_sessions` ≥ 1, 0 ≤ `remaining_sessions` ≤ `total_sessions`, `price_paid` ≥ 0, 일회권은 `total_sessions = 1`, `end_reason`은 `status = ended`일 때만 있다. 수강권의 상품·그룹 반은 그 수강 관계의 트레이너 것이다. DB는 이 범위만 검사하고 금액을 계산하지 않는다. (PAY-03)
@@ -309,7 +317,22 @@ erDiagram
   - 배정은 트레이너가 수강권의 `group_class_id`를 바꾸는 것이다. 반은 그 트레이너, 운영자, 그 반에 배정된 수강권이 있는 학생만 본다. (TRN-04)
   - 수강권이 배정된 반은 지울 수 없다. 배정된 수강권이 없으면 트레이너가 지울 수 있다. (TRN-04)
 - 고정 일정은 1:1이면 수강권에, 그룹이면 그룹 반에 붙는다. 주 여러 요일은 `fixed_schedule_slots` 여러 줄이다. (SCH-01, TRN-04)
-- 고정 일정을 수정하면 기존 일정의 `effective_to`를 수정일로 닫고 새 일정을 만든다. 수정일 이후의 `scheduled` 회차만 지우고 새 일정으로 다시 만든다. 지난 회차와 출결은 그대로 남는다. (SCH-04)
+- 고정 일정을 수정하면 기존 일정의 `effective_to`를 닫고 새 일정을 만든다. 적용일 이후의 아직 시작하지 않은 회차만 지우고 새 일정으로 다시 만든다. 지난 회차와 출결은 그대로 남는다. 자세한 기준은 아래 "고정 일정 입력·수정"이다. (SCH-04)
+- 고정 일정 입력·수정 — 1:1 정기권 (팀장 결정 2026-12-11, #82. SCH-01, SCH-03, SCH-04, PAY-05, PLT-03)
+  - 서버 함수 `set-fixed-schedule` 하나가 세 가지를 하고, 각각 한 트랜잭션이다. 실패하면 아무것도 쓰지 않는다.
+    - 파일럿 첫 수강권 발급과 첫 일정(3장 "파일럿 수강권 발급"). 만들 회차 수 = 입력 횟수.
+    - 결제한 `waiting_schedule` 1:1 정기권의 첫 일정. 만들 회차 수 = `remaining_sessions`. 수강권을 `active`로 바꾼다. 정지된 트레이너도 한다(수업은 이어 간다).
+    - `active` 1:1 정기권의 고정 일정 수정(SCH-04). 정지된 트레이너, 파일럿이 해제된 트레이너도 한다. 탈퇴한 트레이너는 못 한다.
+  - 그룹 반 고정 일정, 일회권(`single`) 회차는 이 함수가 다루지 않는다(그룹 반 T-10·일회권 SCH-02는 PM 확인 대기, #82).
+  - 입력 검사: 요일·시각(`slots`)은 1개 이상이고 같은 요일·시각이 두 번 나오지 않는다. 시각은 분 단위(초 0)다. 시작일·적용일은 오늘(Asia/Seoul) 이후다. 횟수는 1~100, 레슨 길이는 10~240분 정수다.
+  - 회차 만들기: 시작일부터 날짜 순으로 슬롯의 요일에 맞는 날의 시각(Asia/Seoul)을 `starts_at`으로 하고, 지금보다 뒤인 것만 이른 순으로 만들 회차 수만큼 고른다. `ends_at = starts_at + 레슨 길이`. 마지막 회차의 날짜(Asia/Seoul)가 `valid_until`보다 뒤면 아무것도 만들지 않고 오류다. 계산은 `packages/shared` 함수로 한다.
+  - 레슨 길이(1:1 회차 길이 기준): 상품이 있는 수강권은 상품의 `duration_min`, 상품이 없는 파일럿 수강권은 T-09에서 입력한 값이다. 수정 때는 지운 회차 중 가장 이른 것의 길이를 그대로 쓴다. 따로 저장하는 컬럼은 없다.
+  - 만드는 행: `fixed_schedules`(`ticket_id`, `effective_from` = 시작일·적용일, `effective_to` 없음), 요일마다 `fixed_schedule_slots`, 회차마다 `lesson_sessions`(`kind = regular`, `mode = offline`, `status = scheduled`, 그 고정 일정, 트레이너)와 `session_attendees`(그 수강권·학생, `attendance = none`, `deducted = false`).
+  - 수정: 수강권의 `effective_to`가 빈 고정 일정이 하나 있어야 한다. 그 수강권의 회차 중 `kind = regular`, `status = scheduled`, `starts_at`이 적용일 0시(Asia/Seoul)와 지금 중 늦은 시각 이후이고, 참여 행이 `attendance = none`·`deducted = false`인 회차만 지운다(참여 행도 함께). 지운 개수만큼 새 일정으로 적용일부터 다시 만든다. 사전 취소(`pre_canceled`)·취소(`canceled`)·보강(`makeup`)·지난 회차·차감된 회차는 그대로 둔다. 트레이너가 따로 시간을 바꾼 회차도 조건에 맞으면 지우고 다시 만든다.
+    - 기존 일정의 `effective_to`는 적용일 전날이다. 그날이 기존 `effective_from`보다 앞이면 `effective_from`으로 둔다. 새 일정의 `effective_from`은 적용일이다.
+  - 다른 회차(같은 트레이너의 다른 학생 회차 포함)와 시간이 겹치는지는 검사하지 않는다.
+  - 학생 알림 행: 첫 일정(발급 포함)이면 `schedule_set`, 수정이면 `schedule_changed`(8장).
+  - 오류: 로그인 안 함, 트레이너가 아님, 대상 없음(남의 수강 관계·수강권, 없음, 조건에 맞지 않는 상태를 구분하지 않는다), 파일럿 아님, 이미 발급됨, 입력값 오류, 유효기간 넘음. 코드 이름은 개발이 정한다.
 - 회차 하나에 학생이 여러 명일 수 있어서(그룹), 출결은 회차가 아니라 `session_attendees`에 학생별로 둔다. (ATT-03)
 - 출결과 차감 (ATT-01, ATT-02)
   - `present`(출석), `absent`(결석), `makeup`(보강): `deducted = true`, 수강권 `remaining_sessions` 1 감소
@@ -627,6 +650,7 @@ erDiagram
 - 정한 `type`과 `payload` (나머지는 알림 서버 함수 이슈에서)
   - `feedback_added`: `{ "submission_id": uuid }` — 피드백 도착(학생). (팀장 결정 2026-11-30, #63)
   - `ticket_one_left`: `{ "ticket_id": uuid }` — 수강권 1회 남음(학생, PAY-07). 차감으로 `remaining_sessions`가 1이 될 때 출결 체크 서버 함수가 만든다. 누르면 S-07 수강권 상세로 간다. (팀장 결정 2026-12-09, #73)
+  - `schedule_set`: `{ "ticket_id": uuid }` — 트레이너가 첫 고정 일정을 입력함(파일럿 발급 포함, 학생, PAY-05, PLT-03). `schedule_changed`: `{ "ticket_id": uuid }` — 고정 일정이 바뀜(학생, SCH-04). 둘 다 `set-fixed-schedule`이 만들고, 누르면 S-07로 간다. (팀장 결정 2026-12-11, #82)
 - 알림은 서버가 만든다. 받은 사람만 보고, 받은 사람은 `read_at`만 채운다(비어 있을 때 한 번). 알림은 지우지 않는다(화면 C-06). (NOTI-02)
 
 ## 9. 2단계 대비
@@ -650,10 +674,11 @@ erDiagram
 
 ### 4장 일정·출결 — 서버 함수 이슈에서 정할 것 (#32에서 넘김)
 
-- 그룹 반 회차를 몇 개, 언제까지 만드나. SCH-01은 "수강권 횟수만큼"인데 반에는 횟수가 없고 회차가 다른 수강권이 섞인다.
+- 그룹 반 회차를 몇 개, 언제까지 만드나. SCH-01은 "수강권 횟수만큼"인데 반에는 횟수가 없고 회차가 다른 수강권이 섞인다. 파일럿에 그룹 반(T-10)이 필요한지 PM 확인 대기라 #82에서는 정하지 않았다.
 - 반 배정·해제 때 이후 그룹 회차의 참여 행을 누가 어떻게 맞추나(배정은 클라이언트 직접, 결정 로그 2026-11-21).
 - 1:1 재결제 때 "기존 고정 일정을 새 수강권에 이어 붙인다"(3장, PAY-07)가 새 `fixed_schedules` 행인지, 기존 일정에 새 수강권 참여 행을 만드는 것인지.
-- 1:1 회차 길이(`ends_at`)의 기준(상품 `duration_min` 등).
+- ~~1:1 회차 길이(`ends_at`)의 기준(상품 `duration_min` 등).~~ — 상품의 `duration_min`, 상품 없는 파일럿 수강권은 T-09 입력값, 수정 때는 지운 회차의 길이(4장 "고정 일정 입력·수정", 팀장 결정 2026-12-11, #82).
+- ~~고정 일정 수정(SCH-04) 때 회차를 다시 만드는 방법.~~ — 적용일 이후 시작 전·미체크 정규 회차만 지우고 지운 개수만큼 다시 만든다(같은 곳, #82).
 - 출결 수정(ATT-06) 때 차감 되돌리기와 `session_amount` 재계산(마지막 차감의 나머지). 금액 계산 로직이라 PM 승인이 필요하다. 별도 이슈 #88에서 정한다(PM 결정 2026-12-10).
 
 ### 5장 숙제·영상 — 서버 함수 이슈에서 정할 것 (#35에서 넘김)
