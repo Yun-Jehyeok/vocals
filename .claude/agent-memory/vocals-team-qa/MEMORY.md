@@ -92,3 +92,12 @@
 - advisory lock 같은 동시성은 PGlite로 못 본다. /usr/lib/postgresql/16/bin으로 /tmp에 임시 클러스터를 띄우고 lock 줄을 뺀 대조와 비교한다(#83).
 - feedback_comments를 남의 author_id로 insert하면 RLS보다 기존 트리거가 23514로 먼저 막는다. RLS 매트릭스 대신 attemptWrite(거절)로 본다(#83).
 - 35 픽스처 피드백은 service_role로 넣으므로 #83 트리거 뒤 학생 SH·SA에게 읽지 않은 feedback_added가 생긴다. 이 알림에 기대는 테스트는 setup에서 직접 넣는다(#83).
+- QA 실험 복사본은 .git 없이 tar로 만든다(훅이 .git 있는 /tmp 복사본 쓰기도 막는다)(#84).
+- 새 트리거가 기존 QA fixture와 충돌하면 기존 fixture를 고치고(Acceptance: qa) 근거 결정을 주석에 적는다(#84).
+- RNTL 14는 host 트리만 보여 FlatList data를 볼 수 없다. 목록 개수는 대역의 읽기 기록으로 판정한다(#84).
+- 앱 확인 창 판정은 시트의 같은 이름 버튼이 아니라 항목을 고른 뒤 새로 뜬 Alert를 먼저 본다(#84).
+- 트리거의 남은 수강권 판정은 PG16 두 연결로 (새 insert 먼저 + ended)와 (동시 ended 둘)을 모두 시험한다(#84).
+- 서버 함수 잠금 대조는 /tmp 스크립트의 query 어댑터에서 pg_advisory_xact_lock 문장만 건너뛰게 하고, DB 함수 대조는 임시 DB에서 create or replace로 바꾼다(#84).
+- PG16 임시 클러스터는 initdb -E UTF8 --locale=C.UTF-8(SQL_ASCII면 seed 닉네임 검사 실패), Realtime 발행 시험에는 wal_level=logical(#84).
+- 목록 줄 찾기(rowOf)는 "구분, 이름" 앞부분으로 좁게 써야 디자인 요소("보낸 사람: " 미리보기)를 막지 않는다(#84).
+- 84 fixture는 seed의 운영자(99)가 필요하다. PG16 확인 DB는 seed를 올린 뒤 fixture를 올린다(#84).
