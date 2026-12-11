@@ -451,6 +451,8 @@ function createDoubles() {
     openable: new Set<string>([TRAINER, TRAINER2]),
     /** 다음 reports insert를 23505로 실패시킨다(onWrite가 정한다) */
     reportDuplicate: false,
+    /** 다음 blocks insert를 23505로 실패시킨다(이미 같은 차단 행이 있을 때, onWrite가 정한다) */
+    blockDuplicate: false,
     /** messages 읽기 결과(행 id 목록), 읽은 차례대로 */
     messageReads: [] as string[][],
     subs: [] as RealtimeSub[],
@@ -608,6 +610,15 @@ function mockSupabaseModule() {
           if (op === "insert" && (table === "blocks" || table === "reports")) {
             for (const p of (Array.isArray(payload) ? payload : [payload]) as Row[]) {
               if (
+                table === "blocks" &&
+                (st.world.blocks ?? []).some(
+                  (r) => r.blocker_id === p.blocker_id && r.blocked_id === p.blocked_id,
+                )
+              ) {
+                st.blockDuplicate = true;
+                continue;
+              }
+              if (
                 table === "reports" &&
                 (st.world.reports ?? []).some(
                   (r) =>
@@ -633,6 +644,14 @@ function mockSupabaseModule() {
         applyUpdates: true,
         failWrite: (table) => {
           const st = mockDoubles();
+          if (table === "blocks" && st.blockDuplicate) {
+            st.blockDuplicate = false;
+            return {
+              message:
+                'duplicate key value violates unique constraint "blocks_blocker_id_blocked_id_key"',
+              code: "23505",
+            };
+          }
           if (table === "reports" && st.reportDuplicate) {
             st.reportDuplicate = false;
             return {
@@ -1662,6 +1681,37 @@ describe("#84 25 CHAT-07·DM-05 프로필 시트 신고·차단", () => {
     await backToRoom(app, M.r6);
     await app.lib.waitFor(() => expect(allText(app)).not.toContain(M.r3), { timeout: 3000 });
     expect(allText(app)).toContain(M.r5);
+  });
+
+  // 다른 기기에서 이미 차단해 blocks insert가 23505(unique)로 실패해도 차단된 것으로 보고 메시지를 가린다(실패 안내 없음)
+  it("DM-05 이미 같은 차단 행이 있어(23505) insert가 실패해도 차단된 것으로 보고 그 사람의 메시지가 사라진다", async () => {
+    const app = await login(ME);
+    await openRoom(app, NAME.TRAINER, M.r6);
+    expect(allText(app)).toContain(M.r3);
+    // 방을 연 뒤 다른 기기에서 차단했다
+    (d().world.blocks ??= []).push({
+      id: id(9840),
+      blocker_id: ME,
+      blocked_id: BL,
+      created_at: new Date().toISOString(),
+    });
+    await openProfile(app, BL);
+    await chooseAction(app, /^차단$/);
+    const alerts = alertCalls().length;
+    await confirmWith(app, /차단|확인/);
+    await app.lib.waitFor(() => expect(writesTo("blocks", "insert")).toHaveLength(1), {
+      timeout: 3000,
+    });
+    expect((d().world.blocks ?? []).filter((b) => b.blocked_id === BL)).toHaveLength(1);
+    await backToRoom(app, M.r6);
+    await app.lib.waitFor(() => expect(allText(app)).not.toContain(M.r3), { timeout: 3000 });
+    expect(allText(app)).toContain(M.r5);
+    // 실패 안내(Alert "…하지 못했어요")가 뜨지 않았다
+    expect(
+      alertCalls()
+        .slice(alerts)
+        .some((c) => /하지 못했어요/.test(String(c[0]))),
+    ).toBe(false);
   });
 
   it("CHAT-07 내 프로필 시트에는 1:1 대화·신고·차단 버튼이 없다", async () => {

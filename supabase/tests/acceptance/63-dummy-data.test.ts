@@ -829,4 +829,79 @@ describe("#63 D8 더미 데이터만 지우면 PM은 '가입 이어서 하기'�
       await db.close();
     }
   }, 120_000);
+
+  // #84: 수강권 트리거가 더미 트레이너의 단체 채팅방(id가 더미가 아님)과 PM 참여 행을 만든다. PM이 앱에서 1:1 대화를 열고
+  // 메시지를 보낸 뒤에도 지우기 SQL이 오류 없이 지우고, 더미·PM과 상관없는 사람끼리의 대화는 남긴다(D8 "더미가 넣은 행만").
+  it("#84 CHAT-01 DM-01 트리거가 만든 단체 채팅방·PM의 1:1 대화·메시지까지 지우고 더미와 상관없는 대화는 남긴다", async () => {
+    const sql = dummyFile().sql;
+    const cleanup = cleanupSql();
+    const db = await freshDb([PM]);
+    const OTHER = "00000000-0000-4000-8063-00000000d00a";
+    const OTHER_ROOM = "00000000-0000-4000-8063-00000000d0a1";
+    try {
+      await applySql(db, sql);
+      // 트리거가 만든 PM의 단체 채팅방(더미 트레이너, 끝나지 않은 수강권)
+      const group = await one<{ room_id: string; trainer_id: string } | undefined>(
+        db,
+        `select r.id as room_id, r.trainer_id from public.chat_rooms r
+           join public.chat_members m on m.room_id = r.id and m.user_id = $1 and m.left_at is null
+          where r.type = 'group' order by r.created_at limit 1`,
+        [PM.id],
+      );
+      expect(group).toBeDefined();
+      // PM이 단체 방에 보낸 메시지, PM ↔ 더미 트레이너 1:1 대화와 메시지(앱에서 연 것: id가 더미가 아님)
+      await db.query(
+        `insert into public.messages (room_id, sender_id, kind, body) values ($1, $2, 'text', '84 단체 방 인사')`,
+        [group?.room_id, PM.id],
+      );
+      const direct = await one<{ id: string }>(
+        db,
+        `insert into public.chat_rooms (type, trainer_id) values ('direct', null) returning id`,
+      );
+      await db.query(
+        `insert into public.chat_members (room_id, user_id, member_role) values ($1, $2, 'member'), ($1, $3, 'member')`,
+        [direct.id, PM.id, group?.trainer_id],
+      );
+      await db.query(
+        `insert into public.messages (room_id, sender_id, kind, body) values ($1, $2, 'text', '84 문의'), ($1, $3, 'text', '84 답')`,
+        [direct.id, PM.id, group?.trainer_id],
+      );
+      // 더미와 상관없는 두 사람의 1:1 대화
+      await db.exec(`
+        insert into auth.users (id, email) values ('${OTHER}', 'qa63-other84@example.test');
+        insert into public.users (id, role, nickname) values ('${OTHER}', 'student', '큐에이팔사다른사람');
+        insert into public.chat_rooms (id, type, trainer_id) values ('${OTHER_ROOM}', 'direct', null);
+        insert into public.chat_members (room_id, user_id, member_role)
+          values ('${OTHER_ROOM}', '${BYSTANDER.id}', 'member'), ('${OTHER_ROOM}', '${OTHER}', 'member');
+        insert into public.messages (room_id, sender_id, kind, body) values ('${OTHER_ROOM}', '${OTHER}', 'text', '84 남의 대화');
+      `);
+
+      expect(await errorOf(() => applySql(db, cleanup))).toBeNull();
+      expect(await count(db, `select 1 from public.users where id = $1`, [PM.id])).toBe(0);
+      expect(await dummyFootprint(db)).toEqual({ ...EMPTY_FOOTPRINT, users: 1 });
+      // 남은 채팅은 더미와 상관없는 대화 하나뿐이다
+      expect(await count(db, `select 1 from public.chat_rooms`)).toBe(1);
+      expect(await count(db, `select 1 from public.chat_rooms where id = $1`, [OTHER_ROOM])).toBe(
+        1,
+      );
+      expect(await count(db, `select 1 from public.chat_members`)).toBe(2);
+      expect(
+        await count(db, `select 1 from public.messages where room_id = $1`, [OTHER_ROOM]),
+      ).toBe(1);
+      expect(await count(db, `select 1 from public.messages`)).toBe(1);
+      // 다시 실행해도 오류가 없고, 다시 적용하면 트리거가 단체 채팅방을 다시 만든다
+      expect(await errorOf(() => applySql(db, cleanup))).toBeNull();
+      expect(await errorOf(() => applySql(db, sql))).toBeNull();
+      expect(
+        await count(
+          db,
+          `select 1 from public.chat_members m join public.chat_rooms r on r.id = m.room_id
+            where r.type = 'group' and m.user_id = $1 and m.left_at is null`,
+          [PM.id],
+        ),
+      ).toBeGreaterThan(0);
+    } finally {
+      await db.close();
+    }
+  }, 120_000);
 });
