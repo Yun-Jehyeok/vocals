@@ -70,3 +70,4 @@
 - 판정용 준비 행을 만들 때 기존 트리거가 막는 조합: 일회 회차에는 일회권만, 후기는 present/makeup 출석이 있어야, 제출 영상은 ready 연습 영상이어야, 피드백은 그 숙제의 트레이너만.
 - jest.resetModules 뒤 앱이 "expo"를 다시 읽으면 winter runtime이 globalThis.fetch를 expo/fetch로 다시 설치한다. fetch 대역은 startApp 뒤에 다시 건다(#79).
 - 56-static의 env 이름과 쓰기 허용 목록은 tech-stack 3.12 표와 이슈별 쓰기 범위에 맞춰 QA가 넓힌다. update는 칸 단위로 허용한다(#79).
+- users.profile_image_url 같은 DB check 제약이 새로 생기면 다른 이슈 픽스처의 가짜 주소(example.test 등)가 준비 단계에서 막힌다. main을 merge한 뒤 픽스처의 주소·형식 값을 새 제약과 대조한다(#79).
