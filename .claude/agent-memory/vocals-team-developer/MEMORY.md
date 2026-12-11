@@ -60,3 +60,7 @@
 - PR 본문을 gh api PATCH로 고치면 "🤖 Generated with" 줄은 저장되지 않는다. 다시 넣으려 하지 말고 보고에 적는다(#73).
 - packages/shared의 상대 import는 `.ts`까지 적는다. Supabase 서버 번들(Docker 없는 deploy)과 CLI 자산 수집은 확장자를 추측하지 않고 sloppy-imports도 듣지 않는다. `allowImportingTsExtensions`는 프로그램 단위라 shared를 컴파일하는 앱 tsconfig에도 둔다(#73).
 - postgres.js(서버 함수 index.ts)는 jsonb 파라미터를 다시 JSON.stringify한다. 이미 문자열로 만든 JSON은 `($n::text)::jsonb`로 받는다. PGlite 테스트로는 재현되지 않으니 /usr/lib/postgresql/16 임시 클러스터 + postgres.js로 한 번 돌려 본다(#73, 실기기 22023).
+- private의 security definer 함수는 public.users 대신 private.user_role/is_active_user를 쓴다(#45 테스트).
+- RNTL에서 getByRole로 찾으려면 View에 accessible을 준다. 복합 Switch에는 valueChange가 닿지 않으니 Pressable에 role "switch"와 accessibilityState.checked를 쓴다.
+- jest에서 resetModules 뒤 expo를 다시 읽으면 winter 런타임이 전역 fetch를 expo/fetch로 덮어써 테스트 fetch 대역이 무시된다.
+- expo-crypto randomUUID는 jest 대역에 없다. getRandomBytes를 쓴다.
