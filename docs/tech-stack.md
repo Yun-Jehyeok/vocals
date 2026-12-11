@@ -156,16 +156,18 @@ docs/
 
 앱(`apps/mobile`)이 Supabase와 소셜 로그인에 붙는 방법이다. 여기 값은 모두 공개 값이다.
 
-- **환경 변수**: 앱은 아래 두 값만 읽는다. Expo는 앱 폴더의 `.env`에서 `EXPO_PUBLIC_`로 시작하는 변수를 빌드할 때 코드에 넣으므로, 이 이름에는 공개 값만 둔다. 비밀 키(service role key, `sb_secret_…`)를 이 이름으로 두면 앱에 그대로 들어간다(3.11).
+- **환경 변수**: 앱은 아래 값만 읽는다. Expo는 앱 폴더의 `.env`에서 `EXPO_PUBLIC_`로 시작하는 변수를 빌드할 때 코드에 넣으므로, 이 이름에는 공개 값만 둔다. 비밀 키(service role key, `sb_secret_…`)를 이 이름으로 두면 앱에 그대로 들어간다(3.11).
 
   | 이름 | 값 |
   |---|---|
   | `EXPO_PUBLIC_SUPABASE_URL` | Supabase 프로젝트 URL (`https://<프로젝트 ref>.supabase.co`) |
   | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (`sb_publishable_…`) |
+  | `EXPO_PUBLIC_SUPPORT_EMAIL` | 앱 안 문의처 이메일. 값은 PM이 정한다(PM 결정 2026-12-09, #77, `docs/idea.md` 파일럿). 처음 쓰는 이슈가 `.env.example`에 키 이름을 더한다 |
 
 - **`.env` 다루기**: 키 이름은 `.env.example`에만 적고, 값이 든 `apps/mobile/.env`는 사람이 만든다(CLAUDE.md 보안). 값이 없으면 앱은 대체 값 없이 설정 오류 화면을 보여 준다.
 - **로그인과 `users` 행**: 로그인·세션은 Supabase Auth만 쓴다. `users` 행은 본인인증(C-03) 뒤에 만든다(`docs/erd.md` 2장).
-  - 파일럿 예외(PM 결정 2026-12-09, #77): 본인인증이 없으므로 `users` 행은 본인인증 대신 가입 단계에서 서버가 만든다. 이때 역할(직접 설치는 C-04에서 고름, 링크 진입은 학생)과 닉네임(C-05, `users.nickname` 필수)이 필요하다. `users`에는 클라이언트 insert 권한이 없다(`docs/erd.md` 2장). 클라이언트가 `admin` 역할을 만들 수 없게 서버가 학생·트레이너만 받는다. 정확한 시점과 서버 함수는 파일럿 가입 이슈에서 정한다.
+  - 파일럿 예외(PM 결정 2026-12-09, #77): 본인인증이 없으므로 `users` 행은 본인인증 대신 가입 단계에서 서버가 만든다. 이때 역할(직접 설치는 C-04에서 고름, 링크 진입은 학생)과 닉네임(C-05, `users.nickname` 필수)이 필요하다. `users`에는 클라이언트 insert 권한이 없다(`docs/erd.md` 2장). 클라이언트가 `admin` 역할을 만들 수 없게 서버가 학생·트레이너만 받는다.
+    - 서버 함수는 `complete-signup`(Edge Function)이다. 가입 마지막 단계(학생 C-05, 트레이너 T-01)에서 한 번 부르고, 한 트랜잭션으로 `users`·`user_account_records`(트레이너면 `trainer_profiles`·`trainer_business_profiles`까지)를 만든다. 중간에 그만두면 아무 행도 남지 않고 C-04부터 다시 한다. (팀장 결정 2026-12-10, #79, `docs/erd.md` 2장)
 - **소셜 로그인 방식**: Supabase `signInWithOAuth` + 기기 웹 브라우저 인증 세션 + PKCE. 로그인이 끝나면 앱 scheme 주소로 앱에 돌아와 코드를 세션으로 바꾼다.
 - **앱 scheme**: `vocals`. 돌아오는 주소는 `vocals://auth/callback`.
 - **Supabase Auth Redirect URLs**(대시보드 Authentication → URL Configuration)
