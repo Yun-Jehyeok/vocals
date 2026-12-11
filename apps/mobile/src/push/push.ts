@@ -40,20 +40,30 @@ async function permissionGranted(): Promise<boolean> {
   }
 }
 
+/**
+ * 안드로이드 알림 채널. 채널이 있어야 푸시가 보이고, 안드로이드 13부터는 채널이 있어야 권한 창이 뜬다.
+ * 실패해도 넘어간다.
+ */
+async function ensureAndroidChannel(): Promise<void> {
+  if (Platform.OS !== "android") return;
+  try {
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "알림",
+      importance: Notifications.AndroidImportance.HIGH,
+    });
+  } catch {
+    // 채널을 못 만들어도 앱은 그대로 쓴다
+  }
+}
+
 /** Expo 푸시 토큰. 받을 수 없으면 null(오류를 보이지 않는다) */
 async function readDeviceToken(): Promise<string | null> {
   if (deviceToken) return deviceToken;
   const projectId = readEasProjectId();
   const platform = pushPlatform();
   if (!projectId || !platform || !Device.isDevice) return null;
+  await ensureAndroidChannel();
   try {
-    if (platform === "android") {
-      // 안드로이드는 알림 채널이 있어야 푸시가 보인다
-      await Notifications.setNotificationChannelAsync("default", {
-        name: "알림",
-        importance: Notifications.AndroidImportance.HIGH,
-      });
-    }
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
     deviceToken = typeof data === "string" && data.length > 0 ? data : null;
   } catch {
@@ -93,6 +103,7 @@ export function askPermissionOnce(client: SupabaseClient, userId: string): void 
       if (await AsyncStorage.getItem(PERMISSION_ASKED_KEY)) return;
       if (await permissionGranted()) return;
       await AsyncStorage.setItem(PERMISSION_ASKED_KEY, "1");
+      await ensureAndroidChannel();
       const { status } = await Notifications.requestPermissionsAsync();
       if (status === "granted") await registerDeviceToken(client, userId);
     } catch {
