@@ -5,6 +5,7 @@ import {
   formatSeoulTime12,
   formatSeoulTime24,
   isSameSeoulDay,
+  seoulParts,
 } from "@vocals/shared";
 
 /** 240000 → "240,000" (원 미만은 버림, 2026-11-30 결정 6) */
@@ -117,4 +118,17 @@ export function dayLabel(at: string, now: Date): string {
 export function sessionWhen(at: string, now: Date): string {
   const day = dayLabel(at, now);
   return `${day === "어제" ? formatSeoulDate(at) : day} ${formatSeoulTime12(at)}`;
+}
+
+/**
+ * 알림 받은 시각(design.md NotificationRow, #85): “오늘 오후 7:42” · “어제 오후 9:30” · “12월 8일 (화) 오후 8:51”,
+ * 올해가 아니면 “2025년 3월 2일 (일) 오후 1:00”(Asia/Seoul)
+ */
+export function notificationWhen(at: string, now: Date): string {
+  const time = formatSeoulTime12(at);
+  if (isSameSeoulDay(at, now)) return `오늘 ${time}`;
+  if (isSameSeoulDay(at, new Date(now.getTime() - 24 * 60 * 60 * 1000))) return `어제 ${time}`;
+  const date = formatSeoulDate(at);
+  const year = seoulParts(at).year;
+  return year === seoulParts(now).year ? `${date} ${time}` : `${year}년 ${date} ${time}`;
 }

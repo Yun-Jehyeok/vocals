@@ -5,7 +5,7 @@
 // - 보내기·1:1 열기는 서버 함수(send-message·open-direct-chat). 나가기·가리기·내보내기·차단은 Alert 확인 뒤에만 쓴다.
 // - 메뉴·시트는 BottomSheet 하나(내용만 바뀐다). 확인은 Alert.alert(취소 + 동작 이름).
 import { isSameSeoulDay, normalizeMessageBody } from "@vocals/shared";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import {
@@ -71,6 +71,7 @@ import {
 } from "../../data/chat";
 import { markUserRequest } from "../../lib/loadingClock";
 import { useLoader, useSkeleton } from "../../lib/useLoader";
+import { markChatRoomOpen } from "../../push/pushData";
 import { colors, spacing, typography } from "../../theme";
 
 export interface ChatRoomScreenProps {
@@ -87,6 +88,9 @@ export function ChatRoomScreen(props: ChatRoomScreenProps) {
   const router = useRouter();
   const me = account.status === "ready" ? account.me : null;
   const meId = me?.id ?? null;
+  // 이 방이 보이는 동안 이 방의 채팅 푸시는 앱 안에서 보이지 않는다(#85 CHAT-08, DM-06)
+  const { roomId } = props;
+  useFocusEffect(useCallback(() => markChatRoomOpen(roomId), [roomId]));
   const loader = useLoader(
     async () => {
       if (!client || !meId) throw new Error("no client");

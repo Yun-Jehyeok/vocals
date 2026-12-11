@@ -24,6 +24,7 @@ import { markUserRequest } from "../../lib/loadingClock";
 import { showPreparing } from "../../lib/preparing";
 import { useLoader, useSkeleton } from "../../lib/useLoader";
 import { useGoToTrainerTab, useTrainerData } from "../../navigation/TrainerShell";
+import { useAskPushPermission } from "../../push/usePush";
 import { colors, radii, spacing, typography } from "../../theme";
 import {
   Badges,
@@ -51,6 +52,8 @@ export function TrainerHomeScreen() {
     `${Boolean(client)}:${trainerId}:${version}`,
   );
   const showSkeleton = useSkeleton(loader.state);
+  // 홈이 처음 그려진 뒤(로딩이 끝난 뒤) 알림 권한을 한 번 묻는다(#85 NOTI-01, design.md “알림 권한 창”)
+  useAskPushPermission(loader.state.status !== "loading");
   if (!trainer) return null;
 
   const contentStyle = [

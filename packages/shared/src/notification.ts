@@ -32,6 +32,34 @@ export function notificationText(type: string): string | null {
     : null;
 }
 
+/**
+ * C-06 줄에서 모르는 종류(옛 종류 등)에 쓰는 문구 (NOTI-02, docs/design.md NotificationRow, 팀장 결정 2026-12-11 #85).
+ * 푸시는 모르는 종류를 보내지 않는다.
+ */
+export const UNKNOWN_NOTIFICATION_TEXT = "새 알림이 왔어요";
+
+/**
+ * 종류별 푸시 본문 한 줄 (NOTI-02, CHAT-08, DM-06, docs/design.md 4장 “푸시 문구”, 팀장 결정 2026-12-11 #85).
+ * 제목은 `notificationText`, 본문은 이 안내 한 줄. 이름·닉네임·방 이름·메시지 글은 넣지 않는다.
+ */
+export const NOTIFICATION_PUSH_BODIES: Readonly<Record<NotificationType | ChatPushType, string>> =
+  Object.freeze({
+    homework_created: "눌러서 숙제를 확인해 보세요.",
+    feedback_added: "눌러서 피드백을 확인해 보세요.",
+    ticket_one_left: "눌러서 남은 레슨을 확인해 보세요.",
+    schedule_set: "눌러서 다가오는 레슨을 확인해 보세요.",
+    schedule_changed: "눌러서 바뀐 일정을 확인해 보세요.",
+    chat_message: "눌러서 채팅방에서 확인해 보세요.",
+  });
+
+/** 푸시 본문 (NOTI-02, CHAT-08). `notificationText`와 같은 종류에만 있고 그 밖의 값은 null */
+export function notificationPushBody(type: string): string | null {
+  if (typeof type !== "string") return null;
+  return Object.prototype.hasOwnProperty.call(NOTIFICATION_PUSH_BODIES, type)
+    ? NOTIFICATION_PUSH_BODIES[type as keyof typeof NOTIFICATION_PUSH_BODIES]
+    : null;
+}
+
 /** 알림 행을 눌렀을 때 갈 곳 (C-06). S-07이 생기기 전까지 앱은 S-07을 S-04로 보낸다 */
 export type NotificationDestination =
   | { screen: "S-14"; homework_id: string }

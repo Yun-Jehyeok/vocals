@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
 import { readSupabaseConfig } from "../config";
+import { unregisterBeforeSignOut } from "../push/push";
 import type { SignInResult } from "./kakao";
 import { signInWithKakao } from "./kakao";
 import { getSupabase } from "./supabase";
@@ -76,6 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async (): Promise<boolean> => {
     if (!client) return false;
+    // 로그아웃 직전에 이 기기의 푸시 토큰을 해제한다(#85 NOTI-01). 실패해도 로그아웃한다
+    await unregisterBeforeSignOut(client);
     try {
       // 이 기기의 세션만 끝낸다(다른 기기의 로그인은 그대로)
       const { error } = await client.auth.signOut({ scope: "local" });

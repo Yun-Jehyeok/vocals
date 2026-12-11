@@ -5,7 +5,7 @@
 // core.ts처럼 Deno 전역·npm:·jsr: 가져오기를 쓰지 않아 Node(vitest)에서도 불러진다.
 // 비밀값(EXPO_ACCESS_TOKEN)과 fetch는 인자로만 받는다. 진입점(index.ts)이 Deno.env와 전역 fetch를 넣는다.
 // 로그를 남기지 않는다: 토큰·사용자 id·알림 내용을 다루므로(CLAUDE.md 보안) 실패는 조용히 넘긴다.
-import { CHAT_PUSH_TYPE, notificationText } from "@vocals/shared";
+import { CHAT_PUSH_TYPE, notificationPushBody, notificationText } from "@vocals/shared";
 
 export interface PushSql {
   query<R>(sql: string, params?: unknown[]): Promise<{ rows: R[] }>;
@@ -63,10 +63,14 @@ interface Ticket {
   details?: { error?: unknown } | null;
 }
 
-/** 메시지마다 들어갈 글. 제목은 종류별 고정 문구, 본문은 비운다(이름·메시지 글을 넣지 않는다, prd 결정 필요 9) */
+/**
+ * 메시지마다 들어갈 글. 제목은 종류별 고정 문구, 본문은 종류별 안내 한 줄(docs/design.md “푸시 문구”).
+ * 이름·메시지 글을 넣지 않는다(prd 결정 필요 9)
+ */
 function content(type: string): { title: string; body: string } | null {
-  const text = notificationText(type);
-  return text === null ? null : { title: text, body: "" };
+  const title = notificationText(type);
+  const body = notificationPushBody(type);
+  return title === null || body === null ? null : { title, body };
 }
 
 /**

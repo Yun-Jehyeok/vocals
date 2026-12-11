@@ -3,9 +3,12 @@ import { NOTIFICATION_TYPES } from "./domain.ts";
 import {
   CHAT_PUSH_TYPE,
   MAX_PUSH_TOKEN_LENGTH,
+  NOTIFICATION_PUSH_BODIES,
   NOTIFICATION_TEXTS,
+  UNKNOWN_NOTIFICATION_TEXT,
   isExpoPushToken,
   notificationDestination,
+  notificationPushBody,
   notificationText,
 } from "./notification.ts";
 
@@ -31,6 +34,35 @@ describe("notificationText (NOTI-02, CHAT-08)", () => {
     expect(notificationText("toString")).toBeNull();
     expect(notificationText("constructor")).toBeNull();
     expect(notificationText("homework_submitted")).toBeNull();
+  });
+});
+
+describe("notificationPushBody (NOTI-02, CHAT-08, DM-06)", () => {
+  it("NOTI-02 푸시 본문은 고정 문구와 같은 종류(다섯 종류와 chat_message)에만 있다", () => {
+    expect(Object.keys(NOTIFICATION_PUSH_BODIES).sort()).toEqual(
+      Object.keys(NOTIFICATION_TEXTS).sort(),
+    );
+    for (const type of [...NOTIFICATION_TYPES, CHAT_PUSH_TYPE])
+      expect(notificationPushBody(type)).toMatch(/^눌러서 .+ 확인해 보세요\.$/);
+  });
+
+  it("NOTI-02 design.md 푸시 문구 표의 본문 그대로다", () => {
+    expect(notificationPushBody("homework_created")).toBe("눌러서 숙제를 확인해 보세요.");
+    expect(notificationPushBody("feedback_added")).toBe("눌러서 피드백을 확인해 보세요.");
+    expect(notificationPushBody("ticket_one_left")).toBe("눌러서 남은 레슨을 확인해 보세요.");
+    expect(notificationPushBody("schedule_set")).toBe("눌러서 다가오는 레슨을 확인해 보세요.");
+    expect(notificationPushBody("schedule_changed")).toBe("눌러서 바뀐 일정을 확인해 보세요.");
+    expect(notificationPushBody(CHAT_PUSH_TYPE)).toBe("눌러서 채팅방에서 확인해 보세요.");
+  });
+
+  it("NOTI-02 모르는 종류·프로토타입 이름은 null", () => {
+    expect(notificationPushBody("toString")).toBeNull();
+    expect(notificationPushBody("homework_submitted")).toBeNull();
+  });
+
+  it("NOTI-02 C-06 모르는 종류 문구는 '새 알림이 왔어요'이고 고정 문구와 겹치지 않는다", () => {
+    expect(UNKNOWN_NOTIFICATION_TEXT).toBe("새 알림이 왔어요");
+    expect(Object.values(NOTIFICATION_TEXTS)).not.toContain(UNKNOWN_NOTIFICATION_TEXT);
   });
 });
 

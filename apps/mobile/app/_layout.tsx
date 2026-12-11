@@ -13,6 +13,7 @@ import { AccountProvider, useAccount } from "../src/account/AccountProvider";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
 import { ToastProvider } from "../src/components/Toast";
 import { LinkJoinProvider } from "../src/link/LinkJoin";
+import { PushSetup } from "../src/push/usePush";
 import { SignupDraftProvider } from "../src/signup/SignupDraft";
 import { colors, fontFamilies } from "../src/theme";
 
@@ -46,6 +47,7 @@ export default function RootLayout() {
             <LinkJoinProvider>
               <ToastProvider>
                 <HideSplashWhenReady />
+                <PushSetup />
                 <StatusBar style="dark" />
                 <Stack
                   screenOptions={{
