@@ -1,22 +1,27 @@
 // AppBar(docs/design.md 3장): 높이 56 + safe area. 뒤로 가기(48) + 제목(title-2). 오른쪽 행동 없음.
+// 뒤로 가기가 없는 화면(C-04 "가입", T-02 "vocals", #79)은 onBack을 주지 않는다.
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, sizes, spacing, typography } from "../theme";
 import { Icon } from "./Icon";
 
-export function AppBar({ title, onBack }: { title: string; onBack: () => void }) {
+export function AppBar({ title, onBack }: { title: string; onBack?: () => void }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bar, { paddingTop: insets.top }]}>
       <View style={styles.row}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="뒤로 가기"
-          onPress={onBack}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-        >
-          <Icon name="chevron-left" color={colors.ink} />
-        </Pressable>
+        {onBack ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="뒤로 가기"
+            onPress={onBack}
+            style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+          >
+            <Icon name="chevron-left" color={colors.ink} />
+          </Pressable>
+        ) : (
+          <View style={styles.noBack} />
+        )}
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
           {title}
         </Text>
@@ -39,6 +44,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  noBack: { width: spacing.space4 },
   pressed: { opacity: 0.85 },
   title: { ...typography.title2, color: colors.ink, flex: 1 },
 });

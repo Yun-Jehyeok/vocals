@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatSeoulDate,
+  formatSeoulMonthDay,
   formatSeoulDot,
   formatSeoulTime12,
   formatSeoulTime24,
@@ -25,5 +26,11 @@ describe("Asia/Seoul 시각 표시 (SCH-09, HW-11, 2026-11-21 결정 #32)", () =
   it("HW-11 같은 KST 날짜 판정", () => {
     expect(isSameSeoulDay("2026-11-23T03:00:00Z", "2026-11-23T14:59:00Z")).toBe(true);
     expect(isSameSeoulDay("2026-11-23T03:00:00Z", "2026-11-23T15:00:00Z")).toBe(false);
+  });
+});
+
+describe("formatSeoulMonthDay (AUTH-05, #79 T-02)", () => {
+  it("AUTH-05 Asia/Seoul 날짜로 'M월 D일'", () => {
+    expect(formatSeoulMonthDay("2026-12-09T15:30:00Z")).toBe("12월 10일");
   });
 });

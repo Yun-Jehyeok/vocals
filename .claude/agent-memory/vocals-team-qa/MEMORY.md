@@ -68,3 +68,6 @@
 - acceptance-guard는 커밋하지 않은 변경엔 경고만 한다. 막힘 확인은 임시 브랜치에 트레일러 없이 커밋해 본다(#73).
 - #80 ops SQL처럼 FK를 동적으로 세는 정리 SQL은 사용자를 직접 가리키지 않는 표(tickets·refunds·review_replies·feedback_comments)가 부모 표 이름으로만 보인다. "표 이름별 개수" 판정은 부모 표 기준으로 쓴다.
 - 판정용 준비 행을 만들 때 기존 트리거가 막는 조합: 일회 회차에는 일회권만, 후기는 present/makeup 출석이 있어야, 제출 영상은 ready 연습 영상이어야, 피드백은 그 숙제의 트레이너만.
+- jest.resetModules 뒤 앱이 "expo"를 다시 읽으면 winter runtime이 globalThis.fetch를 expo/fetch로 다시 설치한다. fetch 대역은 startApp 뒤에 다시 건다(#79).
+- 56-static의 env 이름과 쓰기 허용 목록은 tech-stack 3.12 표와 이슈별 쓰기 범위에 맞춰 QA가 넓힌다. update는 칸 단위로 허용한다(#79).
+- users.profile_image_url 같은 DB check 제약이 새로 생기면 다른 이슈 픽스처의 가짜 주소(example.test 등)가 준비 단계에서 막힌다. main을 merge한 뒤 픽스처의 주소·형식 값을 새 제약과 대조한다(#79).

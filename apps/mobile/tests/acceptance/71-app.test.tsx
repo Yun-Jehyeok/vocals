@@ -995,18 +995,16 @@ describe("#71 C1 로그인 분기 — AUTH-02 (팀장 결정 3)", () => {
       expect(app.screen.queryByRole("tab", { name: "찾기" })).toBeNull();
     },
   );
-  it.each(["pending", "rejected"] as const)(
-    "AUTH-02 트레이너 %s → '준비 중' 자리 표시와 [로그아웃], 탭 없음",
-    async (approval) => {
-      const app = await login({ approval });
-      expect(
-        await app.screen.findByRole("button", { name: "로그아웃" }, { timeout: 3000 }),
-      ).toBeOnTheScreen();
-      expect(app.screen.getAllByText(/준비 중/).length).toBeGreaterThan(0);
-      expect(app.screen.queryAllByRole("tab")).toHaveLength(0);
-      expect(app.screen.queryByText(T06.today)).toBeNull();
-    },
-  );
+  // #79 B3·C4: 승인 전·거절 트레이너는 '준비 중' 자리 표시 대신 T-02(승인 대기 홈·거절 상태)로 간다(#79 QA가 고침)
+  it.each([
+    ["pending", /운영자 확인 중/],
+    ["rejected", /가입 신청이 승인되지 않았어요/],
+  ] as const)("AUTH-02 AUTH-05 트레이너 %s → T-02(탭 없음, T-06 아님)", async (approval, text) => {
+    const app = await login({ approval });
+    expect((await app.screen.findAllByText(text, {}, { timeout: 3000 })).length).toBeGreaterThan(0);
+    expect(app.screen.queryAllByRole("tab")).toHaveLength(0);
+    expect(app.screen.queryByText(T06.today)).toBeNull();
+  });
   it("AUTH-02 학생 분기(#63)는 그대로: 수강 관계 없는 학생 → S-05와 학생 탭", async () => {
     const app = await login({ role: "student" });
     expect(

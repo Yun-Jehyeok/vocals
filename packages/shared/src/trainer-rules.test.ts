@@ -83,9 +83,11 @@ describe("landingScreen 트레이너 (AUTH-02, 팀장 결정 3)", () => {
     expect(landingScreen({ ...base, trainerApproval: "approved" })).toBe("T-06");
     expect(landingScreen({ ...base, trainerApproval: "suspended" })).toBe("T-06");
   });
-  it("AUTH-02 pending·rejected·프로필 없음은 준비 중 자리 표시", () => {
-    expect(landingScreen({ ...base, trainerApproval: "pending" })).toBe("role-pending");
-    expect(landingScreen({ ...base, trainerApproval: "rejected" })).toBe("role-pending");
+  it("AUTH-05 pending은 T-02, rejected는 T-02 거절 상태(#79 B3)", () => {
+    expect(landingScreen({ ...base, trainerApproval: "pending" })).toBe("T-02");
+    expect(landingScreen({ ...base, trainerApproval: "rejected" })).toBe("T-02-rejected");
+  });
+  it("AUTH-02 프로필 없는 트레이너는 준비 중 자리 표시", () => {
     expect(landingScreen({ ...base, trainerApproval: null })).toBe("role-pending");
     expect(landingScreen(base)).toBe("role-pending");
   });

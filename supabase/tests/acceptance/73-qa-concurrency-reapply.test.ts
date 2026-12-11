@@ -108,8 +108,16 @@ function sqlFiles(dir = SUPABASE_DIR): string[] {
   return out;
 }
 /** 트레이너 모드 적용 파일(73-trainer-mode.test.ts와 같은 방법으로 찾는다) */
+/** #79 D3 pending·rejected 트레이너 모드 파일은 #71 파일이 아니다 */
+const D3_79 = new Set([
+  "trainer-pending-mode.sql",
+  "trainer-pending-mode-cleanup.sql",
+  "trainer-rejected-mode.sql",
+  "trainer-rejected-mode-cleanup.sql",
+]);
 function trainerApply(): string {
   const files = sqlFiles()
+    .filter((path) => !D3_79.has(path.split("/").pop() as string))
     .map((path) => ({ path, sql: readFileSync(path, "utf8") }))
     .filter((f) => {
       const head = f.sql.split("\n").slice(0, 20).join("\n");

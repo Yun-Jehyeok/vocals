@@ -189,8 +189,9 @@ export const CL = {
   /** auth.users만 있고 users 행 없음 — 멈춤 */
   AUTH_ONLY: uuid("37"),
 } as const;
-export const CL_S_IMAGE_PATH = "avatars/qa80-cl-s/profile.jpg";
-export const CL_S_IMAGE_URL = `https://example.test/storage/v1/object/public/${CL_S_IMAGE_PATH}`;
+/** #79 users_profile_image_url_check: profile-images 버킷 안 본인(users.id) 폴더의 공개 주소만 받는다 */
+export const CL_S_IMAGE_PATH = `profile-images/${CL.S}/profile.jpg`;
+export const CL_S_IMAGE_URL = `https://qa80test.supabase.co/storage/v1/object/public/${CL_S_IMAGE_PATH}`;
 
 /** 메시지: 학생B가 방2에 보낸 뒤 지워진 메시지(신고 대상 없음) */
 export const M_GONE = uuid("41");

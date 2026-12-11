@@ -4,6 +4,7 @@
 --
 -- PM 카카오 계정은 한 번에 한 역할이다(AUTH-02, 팀장 결정 2026-12-08).
 --   PM에게 이미 학생 users 행(#63 학생 모드)이 있으면 아무것도 넣지 않고 멈춘다 → 먼저 dummy-data-cleanup.sql.
+--   pending·rejected 트레이너 모드(#79)일 때도 멈춘다 → 먼저 trainer-pending-mode-cleanup.sql·trainer-rejected-mode-cleanup.sql.
 -- 넣는 것
 --   - PM을 트레이너(users role trainer, 고정 더미 이름의 approved·listed = false 프로필)로 만든다
 --   - 가짜 학생 7명(로그인 불가): 1:1 active 1명, 그룹 반 3명(1명은 다음 그룹 회차 사전 취소), waiting_schedule 1명,
@@ -81,6 +82,12 @@ begin
   select u.role::text into pm_role from public.users u where u.id = pm;
   if pm_role is not null and pm_role <> 'trainer' then
     raise exception '트레이너 모드를 넣지 않았다: PM 계정이 지금 학생 모드다. 먼저 supabase/test-project/dummy-data-cleanup.sql을 적용한 뒤 다시 적용한다';
+  end if;
+  -- #79 D3: pending·rejected 트레이너 모드도 다른 모드다. 이 모드의 프로필(dummy71-trainer)일 때만 다시 적용한다
+  if pm_role = 'trainer' and not exists (
+    select 1 from public.trainer_profiles tp where tp.user_id = pm and tp.link_slug = 'dummy71-trainer'
+  ) then
+    raise exception '트레이너 모드를 넣지 않았다: PM 계정이 지금 다른 트레이너 모드(pending·rejected)다. 먼저 그 모드의 cleanup 파일을 적용한 뒤 다시 적용한다';
   end if;
 
   -- -------------------------------------------------------------------------
