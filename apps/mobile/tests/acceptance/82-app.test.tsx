@@ -26,7 +26,12 @@
 //     "시작일"(발급·첫 일정) 또는 "적용일"(수정), 요일·시각 줄마다 "시각" 칸 하나 — 둘 중 하나:
 //       (가) TextInput(accessibilityLabel 또는 placeholder에 이름), 값은 "YYYY-MM-DD"·"HH:MM"(24시간), value(또는 defaultValue)로 읽는다
 //       (나) design 3장 PickerField(src/components/DueDatePicker.tsx 모양): role "button", accessibilityLabel이 "이름, 보이는 값".
-//            누르면 DateTimePicker(값 Date와 onChange를 받는 요소)가 열리고 [고르기]나 [확인]으로 정한다.
+//            누르면 iOS 기기 선택기(@react-native-community/datetimepicker 9.2.1, mock 없이 실제 것)가 열리고 [고르기]나 [확인]으로 정한다.
+//            테스트는 렌더 트리의 호스트 RNDateTimePicker(props.date 밀리초 숫자, props.mode, onChange)를 찾아
+//            실기기처럼 onChange({ nativeEvent: { timestamp, utcOffset: 540 } })를 보낸다. 라이브러리가 이것을
+//            onValueChange(e, Date) 또는 onChange({ type: "set", … }, Date)로 바꿔 화면에 넘긴다(둘 다 된다).
+//            mode는 날짜 칸이 "date"·"datetime", 시각 칸이 "time"·"datetime". 날짜는 그날 00:00(서울), 시각은 오늘 그 시각(서울)을 보낸다.
+//            Android의 DateTimePickerAndroid.open(명령형)은 테스트(jest-expo iOS)에서 보이지 않으니 iOS 경로가 있어야 한다.
 //            보이는 값은 날짜 "2026-11-23"·"2026년 11월 23일"·"2026.11.23"·"11월 23일", 시각 "09:30"·"오전 9:30" 중 하나.
 //     r번째 "시각" 칸이 r번째 줄이다. 수정 모드는 지금 값을 채워 보인다.
 //   - 요일: 줄마다 글자가 정확히 "일"·"월"·"화"·"수"·"목"·"금"·"토"인 요소(칩). r번째 "월"이 r번째 줄의 월이다.
@@ -1150,7 +1155,12 @@ function expectValue(app: App, re: RegExp, value: string, index = 0) {
   expect(valueForms(value).some((f) => label.includes(f))).toBe(true);
 }
 const isDate = (v: unknown) => Object.prototype.toString.call(v) === "[object Date]";
-/** 칸에 값을 넣는다. TextInput은 글자로, 고르는 칸은 눌러 연 선택기(DateTimePicker)에 값을 주고 [고르기]·[확인] */
+/** 열린 날짜·시각 선택기: 실제 라이브러리의 호스트 RNDateTimePicker(date 숫자) 또는 값이 Date인 요소 */
+const isHostPicker = (n: Node) =>
+  typeof n.props.date === "number" && typeof n.props.onChange === "function";
+const isDatePicker = (n: Node) =>
+  isHostPicker(n) || (isDate(n.props.value) && typeof n.props.onChange === "function");
+/** 칸에 값을 넣는다. TextInput은 글자로, 고르는 칸은 눌러 연 선택기에 값을 주고 [고르기]·[확인] */
 async function setValue(app: App, re: RegExp, text: string, index = 0) {
   const node = field(app, re, index);
   if (node.type === "TextInput") {
@@ -1159,18 +1169,28 @@ async function setValue(app: App, re: RegExp, text: string, index = 0) {
     return;
   }
   await press(app, node);
-  const picker = allNodes(app)
-    .filter((n) => isDate(n.props.value) && typeof n.props.onChange === "function")
-    .pop();
+  const picker = allNodes(app).filter(isDatePicker).pop();
   if (!picker) throw new Error(`${re} 칸을 눌러도 날짜·시각 선택기가 없다`);
-  const at = /^\d{4}-\d{2}-\d{2}$/.test(text)
+  const isDay = /^\d{4}-\d{2}-\d{2}$/.test(text);
+  const mode = String(picker.props.mode ?? "date");
+  const modes = isDay ? ["date", "datetime"] : ["time", "datetime"];
+  if (!modes.includes(mode))
+    throw new Error(`${re} 칸의 선택기 mode가 "${mode}"다(${modes.join("·")} 중 하나여야 한다)`);
+  const at = isDay
     ? new RealDate(`${text}T00:00:00+09:00`)
     : new RealDate(`${TODAY}T${text}:00+09:00`);
   await app.lib.act(async () => {
-    (picker.props.onChange as (e: unknown, d: Date) => void)(
-      { type: "set", nativeEvent: { timestamp: at.getTime(), utcOffset: 540 } },
-      at,
-    );
+    if (isHostPicker(picker)) {
+      // 실기기 iOS가 보내는 이벤트 모양 그대로(라이브러리 datetimepicker.ios.js의 _onChange가 받는다)
+      (picker.props.onChange as (e: unknown) => void)({
+        nativeEvent: { timestamp: at.getTime(), utcOffset: 540 },
+      });
+    } else {
+      (picker.props.onChange as (e: unknown, d: Date) => void)(
+        { type: "set", nativeEvent: { timestamp: at.getTime(), utcOffset: 540 } },
+        at,
+      );
+    }
   });
   await flush(app);
   const confirm = buttons(app, /^(고르기|확인)$/).filter((b) => !isDisabledButton(b));
