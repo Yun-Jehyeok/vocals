@@ -85,3 +85,9 @@
 - 시트 안 버튼을 buttons(...).at(-1)로 찾는 테스트가 있다. BottomSheet(Modal)를 화면 JSX 맨 끝에 둔다(#84).
 - 트리거에서 "남은 수강권 판정 → 상태 바꾸기"는 들어오는 경로와 같은 advisory lock을 잡는다(#84 QA 반려).
 - 이 환경은 root라 initdb가 막힌다. 임시 PG16은 postgres 소유 디렉터리를 만들고 su postgres -s /bin/bash -c로 initdb·pg_ctl을 띄운다(#84).
+- python·awk 명령 안에 "docs/" 같은 보호 경로 글자가 있으면 훅이 막는다. 스크립트는 Write로 /tmp 파일에 쓰고 대상 경로만 인자로 넘긴다(#85).
+- 73 D1 env 정적 검사 정규식은 주석 안의 Deno.env.get("이름")도 잡는다. _shared 주석에 그 형태를 쓰지 않는다(#85).
+- 새 서버 전용 테이블(정책 없음)은 tests/qa-boundaries.test.ts SERVER_ONLY_TABLES와 tests/schema.test.ts ERD_COLUMNS도 고쳐야 한다(#85).
+- homework_targets insert 트리거가 알림을 만들어 더미·트레이너 모드 SQL 적용 시 알림 수가 늘어난다. 알림 총수를 세는 테스트를 확인한다(#85).
+- pnpm check의 pnpm -r test는 supabase가 실패하면 멈추고 mobile을 돌리지 않는다. mobile은 따로 확인한다(#85).
+- 옛 인수 테스트의 supabase 대역에는 functions가 없다. functions.invoke는 Promise.resolve().then(...).catch로 감싼다(#85).

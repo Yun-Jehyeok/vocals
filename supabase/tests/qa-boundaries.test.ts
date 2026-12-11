@@ -46,17 +46,48 @@ async function withdrawAdmin(tx: Transaction) {
   await tx.query(`update public.users set status = 'withdrawn' where id = $1`, [SEED.admin]);
 }
 
+/**
+ * 서버(서버 함수)만 쓰고 읽는 테이블: RLS를 켜고 클라이언트 정책을 하나도 두지 않는다(erd 8장 notification_pushes, #85 NOTI-02).
+ * 정책이 없으면 클라이언트 역할은 아무 행도 읽고 쓰지 못한다.
+ */
+const SERVER_ONLY_TABLES = ["notification_pushes"] as const;
+
 describe("카탈로그 검사 (tech-stack 3.11, CLAUDE.md 보안)", () => {
-  it("public 스키마의 모든 테이블에 RLS 정책이 1개 이상 있다", async () => {
+  it("public 스키마의 모든 테이블에 RLS 정책이 1개 이상 있다(서버 전용 테이블 제외)", async () => {
     const { rows } = await db.query<{ table_name: string }>(
       `select c.relname as table_name
        from pg_class c
        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+         and c.relname <> all ($1::text[])
          and not exists (
            select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname
          )`,
+      [SERVER_ONLY_TABLES],
     );
     expect(rows).toEqual([]);
+  });
+
+  it("NOTI-02 서버 전용 테이블은 RLS가 켜져 있고 정책이 없고 클라이언트 역할 권한이 없다", async () => {
+    const { rows } = await db.query<{
+      table_name: string;
+      rls: boolean;
+      policies: number;
+      grants: number;
+    }>(
+      `select c.relname as table_name, c.relrowsecurity as rls,
+         (select count(*)::int from pg_policies p
+           where p.schemaname = 'public' and p.tablename = c.relname) as policies,
+         (select count(*)::int from information_schema.role_table_grants g
+           where g.table_schema = 'public' and g.table_name = c.relname
+             and g.grantee in ('anon', 'authenticated', 'PUBLIC')) as grants
+       from pg_class c
+       where c.relnamespace = 'public'::regnamespace and c.relname = any ($1::text[])
+       order by 1`,
+      [SERVER_ONLY_TABLES],
+    );
+    expect(rows).toEqual(
+      SERVER_ONLY_TABLES.map((table_name) => ({ table_name, rls: true, policies: 0, grants: 0 })),
+    );
   });
 
   it("SECURITY DEFINER 함수는 모두 search_path가 고정돼 있고 public 스키마에는 없다", async () => {

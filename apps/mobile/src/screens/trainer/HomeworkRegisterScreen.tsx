@@ -6,6 +6,7 @@
 // 영상·대상 연결이 실패하면 같은 화면에서 "학생 연결 다시 시도"(숙제를 새로 만들지 않음, 결정 7). 대상이 이어져야
 // 학생에게 숙제가 보이므로 영상을 먼저 잇는다. 올리는 중·준비 중에 나가려 하면 확인을 받는다(design T-15 예시 영상).
 import { formatSeoulDate, formatSeoulTime12 } from "@vocals/shared";
+import type { Href } from "expo-router";
 import { usePreventRemove, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -35,6 +36,7 @@ import {
 import { duration, initials, sessionWhen } from "../../lib/format";
 import { useLoader, useSkeleton } from "../../lib/useLoader";
 import { useGoToTrainerTab, useTrainerData } from "../../navigation/TrainerShell";
+import { requestPendingPushes } from "../../push/push";
 import { colors, radii, shadows, spacing, typography, withWeight } from "../../theme";
 import { durationIs, pickVideo } from "../../video/pick";
 import type { AttachSource } from "../../video/useVideoUploads";
@@ -201,7 +203,8 @@ function RegisterForm({
     disablePrevention();
     setSave({ kind: "idle" });
     changed();
-    back();
+    // 등록하면 그 회차의 T-12로 돌아간다. T-12에서 열었으면 뒤로 가기와 같고, 다른 곳에서 열었으면 T-15를 T-12로 바꾼다
+    router.dismissTo(`/session/${session.id}` as Href);
   };
 
   /** 영상(아직 안 이었으면) → 대상 잇기. 실패하면 학생 연결 실패 상태 */
@@ -217,6 +220,8 @@ function RegisterForm({
       setSave({ kind: "linkFailed", homeworkId, linking: false, videosLinked: linked });
       return;
     }
+    // 대상이 이어지면 DB가 homework_created 알림을 만든다. 그 푸시를 보내 달라고 한다(#85, 실패해도 등록은 성공)
+    requestPendingPushes(client);
     finish();
   };
 

@@ -23,3 +23,6 @@
 - 채팅 아바타 같은 반복 버튼 이름에 "프로필"을 넣지 않는다. #84 인수 테스트가 /프로필/ 버튼 수를 센다(#84).
 - 디자인 시스템은 컴포넌트 다음에 design-system.json을 마지막에 올리고, 그 버전을 canvas.json designSystems.version에 넣어 다시 올린다(#84).
 - 디자인 worktree에는 node_modules가 없어 pnpm check를 못 돌린다. docs/는 prettier 대상이 아니다(#84).
+- 캔버스·디자인 시스템 publish_files는 /tmp 아래 파일을 첨부하지 않는다. /home/user 아래로 복사해서 보낸다(#85).
+- S-04 아트보드는 고정 높이에 overflow:hidden이다. 위에 줄을 더하면 루트 height·$preview·canvas.json h를 함께 늘린다(#85).
+- Feather 아이콘에는 ticket이 없다. 앱 개발은 credit-card로 대신했다(#85). 새 아이콘을 정할 때 Feather에 있는지 확인한다.

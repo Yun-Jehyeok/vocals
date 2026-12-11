@@ -788,6 +788,67 @@ describe("#71 D6 한 트랜잭션·cleanup", () => {
       await db.close();
     }
   }, 120_000);
+
+  // #85: 더미 숙제의 대상 연결 뒤 트리거가 더미 학생에게 homework_created 알림을 만든다. PM 트레이너가 앱에서 기기 토큰을 등록하고
+  // 서버가 알림을 푸시로 보낸(notification_pushes) 뒤에도 cleanup이 오류 없이 지우고, 기존 사용자의 토큰·알림·표시는 남긴다.
+  it("#85 NOTI-01 NOTI-02 HW-01 트리거가 만든 숙제 알림·PM 기기 토큰·푸시 표시까지 지우고 기존 사용자 것은 남긴다", async () => {
+    const sql = trainerApply().sql;
+    const cleanup = trainerCleanup().sql;
+    const db = await freshDb([PM]);
+    try {
+      await applySql(db, sql);
+      const targets = await count(
+        db,
+        `select 1 from public.homework_targets t join public.homeworks h on h.id = t.homework_id where h.trainer_id = $1`,
+        [PM.id],
+      );
+      expect(targets).toBeGreaterThan(0);
+      expect(
+        await count(
+          db,
+          `select 1 from public.notifications n
+             join public.homework_targets t on t.homework_id = (n.payload->>'homework_id')::uuid and t.student_id = n.user_id
+             join public.homeworks h on h.id = t.homework_id
+            where n.type = 'homework_created' and h.trainer_id = $1`,
+          [PM.id],
+        ),
+      ).toBe(targets);
+      await db.query(
+        `insert into public.push_tokens (user_id, token, platform) values ($1, 'ExponentPushToken[qa71-pm]', 'ios')`,
+        [PM.id],
+      );
+      await db.query(
+        `insert into public.notification_pushes (notification_id) select id from public.notifications where user_id <> $1`,
+        [BYSTANDER.id],
+      );
+      await db.query(
+        `insert into public.push_tokens (user_id, token, platform) values ($1, 'ExponentPushToken[qa71-bystander]', 'android')`,
+        [BYSTANDER.id],
+      );
+      const kept = await one<{ id: string }>(
+        db,
+        `insert into public.notifications (user_id, type, payload) values ($1, 'schedule_set', '{}') returning id`,
+        [BYSTANDER.id],
+      );
+      await db.query(`insert into public.notification_pushes (notification_id) values ($1)`, [
+        kept?.id,
+      ]);
+
+      expect(await errorOf(() => applySql(db, cleanup))).toBeNull();
+      expect(await isEmpty(db)).toBe(true);
+      expect(
+        await count(db, `select 1 from public.notifications where user_id <> $1`, [BYSTANDER.id]),
+      ).toBe(0);
+      expect(await count(db, `select 1 from public.push_tokens`)).toBe(1);
+      expect(
+        await count(db, `select 1 from public.push_tokens where user_id = $1`, [BYSTANDER.id]),
+      ).toBe(1);
+      expect(await count(db, `select 1 from public.notification_pushes`)).toBe(1);
+      expect(await errorOf(() => applySql(db, cleanup))).toBeNull();
+    } finally {
+      await db.close();
+    }
+  }, 120_000);
 });
 
 // ===========================================================================

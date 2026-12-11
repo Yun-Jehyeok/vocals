@@ -9,8 +9,8 @@ import {
   isSameSeoulDay,
 } from "@vocals/shared";
 import type { Href } from "expo-router";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   Pressable,
   RefreshControl,
@@ -29,6 +29,7 @@ import { Card, EmptyLine, SectionError, SectionHeader } from "../components/Layo
 import { Skeleton, SkeletonBlock } from "../components/Skeleton";
 import { StateView } from "../components/StateView";
 import { StatusBadge, homeworkListBadge } from "../components/StatusBadge";
+import { hasUnreadNotifications } from "../data/notifications";
 import type { HomeData, HomeEnrollment, HomeTicket, MyHomework } from "../data/student";
 import { loadHome } from "../data/student";
 import { findLinkTrainer } from "../data/trainerLink";
@@ -38,6 +39,7 @@ import { markUserRequest } from "../lib/loadingClock";
 import { showPreparing } from "../lib/preparing";
 import { useLoader, useSkeleton } from "../lib/useLoader";
 import { useGoToTab, useStudentData } from "../navigation/StudentShell";
+import { useAskPushPermission } from "../push/usePush";
 import { colors, radii, sizes, spacing, typography, withWeight } from "../theme";
 
 /** 홈에 보이는 줄 수 */
@@ -78,18 +80,23 @@ function StudentHome({ studentId, nickname }: { studentId: string; nickname: str
     `${Boolean(client)}:${studentId}:${version}`,
   );
   const showSkeleton = useSkeleton(loader.state);
+  // 홈이 처음 그려진 뒤(로딩이 끝난 뒤) 알림 권한을 한 번 묻는다(#85 NOTI-01, design.md “알림 권한 창”)
+  useAskPushPermission(loader.state.status !== "loading");
 
   const refreshControl = (
     <RefreshControl refreshing={loader.refreshing} onRefresh={loader.refresh} />
   );
+  // 맨 위 종 버튼 줄(56)이 인사말 위 여백을 대신한다(design.md S-04 종 버튼 #85)
   const contentStyle = {
-    paddingTop: insets.top + spacing.space6,
+    paddingTop: insets.top,
     paddingBottom: spacing.space8,
   };
+  const bellRow = <BellRow studentId={studentId} />;
 
   if (loader.state.status === "loading") {
     return (
       <ScrollView style={styles.screen} contentContainerStyle={[styles.content, contentStyle]}>
+        {bellRow}
         {showSkeleton ? <HomeSkeleton /> : null}
       </ScrollView>
     );
@@ -108,6 +115,7 @@ function StudentHome({ studentId, nickname }: { studentId: string; nickname: str
         contentContainerStyle={[styles.content, contentStyle]}
         refreshControl={refreshControl}
       >
+        {bellRow}
         <Greeting nickname={nickname} />
         <StateView
           icon="alert-circle"
@@ -128,8 +136,52 @@ function StudentHome({ studentId, nickname }: { studentId: string; nickname: str
       contentContainerStyle={[styles.content, contentStyle]}
       refreshControl={refreshControl}
     >
+      {bellRow}
       <HomeContent nickname={nickname} home={home} now={now} onRetry={loader.reload} />
     </ScrollView>
+  );
+}
+
+/**
+ * S-04 맨 위 줄의 알림 종 버튼(design.md BellButton #85, NOTI-02). 누르면 C-06.
+ * 읽지 않은 알림이 있으면 점(숫자 없음)과 라벨 “알림, 읽지 않은 알림 있음”. 홈에 돌아올 때마다 다시 본다.
+ */
+function BellRow({ studentId }: { studentId: string }) {
+  const { client } = useAuth();
+  const { version } = useStudentData();
+  const router = useRouter();
+  // 마지막으로 본 결과와 그때의 데이터 버전. 알림을 읽으면(#83 S-16, #85 C-06·푸시) 버전이 바뀌어 다시 본다
+  const [checked, setChecked] = useState<{ version: number; unread: boolean } | null>(null);
+  const unread = checked?.unread ?? false;
+  useFocusEffect(
+    useCallback(() => {
+      if (!client) return undefined;
+      let active = true;
+      hasUnreadNotifications(client, studentId)
+        .then((value) => {
+          if (active) setChecked({ version, unread: value });
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, [client, studentId, version]),
+  );
+  return (
+    <View style={styles.bellRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={unread ? "알림, 읽지 않은 알림 있음" : "알림"}
+        onPress={() => {
+          markUserRequest();
+          router.push("/notifications" as Href);
+        }}
+        style={({ pressed }) => [styles.bell, pressed && styles.pressed]}
+      >
+        <Icon name="bell" color={colors.ink} />
+        {unread ? <View style={styles.bellDot} /> : null}
+      </Pressable>
+    </View>
   );
 }
 
@@ -581,6 +633,32 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.screenX, gap: spacing.space8 },
   flex: { flex: 1 },
   center: { alignItems: "center" },
+  // 바탕 없는 높이 56 줄, 오른쪽 여백 8(화면 여백 20 안쪽으로 12 당긴다). 아래 인사말과의 사이는 0
+  bellRow: {
+    height: sizes.appBar,
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    marginRight: spacing.space2 - spacing.screenX,
+    marginBottom: -spacing.space8,
+  },
+  bell: {
+    width: sizes.touchMin,
+    height: sizes.touchMin,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bellDot: {
+    position: "absolute",
+    top: 10,
+    left: 27,
+    width: 10,
+    height: 10,
+    borderRadius: radii.radiusFull,
+    backgroundColor: colors.primary,
+    borderWidth: 2,
+    borderColor: colors.surfaceSunken,
+  },
   greeting: { gap: spacing.space2 },
   display: { ...typography.display, color: colors.ink },
   lead: { ...typography.body, color: colors.inkMuted },

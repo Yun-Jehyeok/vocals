@@ -287,6 +287,8 @@ const ERD_COLUMNS: Record<string, string[]> = {
   ],
   push_tokens: ["id", "user_id", "token", "platform", "created_at"],
   notifications: ["id", "user_id", "type", "payload", "read_at", "created_at"],
+  // #85: 푸시 처리 표시(erd 8장). 다른 컬럼(notification_id)이 PK인 1:1 테이블이라 id가 없다
+  notification_pushes: ["notification_id", "created_at"],
   // 이슈 #45: erd 7장 사용자 이용 제한 (created_at = 제한 시각)
   user_restrictions: [
     "id",

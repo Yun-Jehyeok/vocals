@@ -47,6 +47,7 @@ import { loadTrainerSubmission, orderedComments, sendFeedbackComment } from "../
 import { initials } from "../../lib/format";
 import { useLoader, useSkeleton } from "../../lib/useLoader";
 import { useGoToTrainerTab, useTrainerData } from "../../navigation/TrainerShell";
+import { requestPendingPushes } from "../../push/push";
 import { colors, radii, spacing, typography } from "../../theme";
 import { trainerStyles as ts } from "./common";
 
@@ -217,6 +218,8 @@ function Feedback({
         body,
         at_sec: time.kind === "attached" ? time.seconds : null,
       });
+      // 코멘트가 저장되면 DB가 feedback_added 알림을 만든다. 그 푸시를 보내 달라고 한다(#85, 실패해도 보내기는 성공)
+      requestPendingPushes(client);
       if (!mounted.current) return;
       setSent((rows) => [...rows, row]);
       setDraft("");

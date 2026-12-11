@@ -60,7 +60,8 @@ export function useGoToTab(): (key: StudentTabKey) => void {
 }
 
 /** 학생 화면 스택. 탭 선택은 스택 위에 두어 상세를 열고 닫아도 남는다 */
-export function StudentShell() {
+/** children: 스택 밖에서 이 틀의 문맥을 쓰는 것(누른 푸시 받기, #85) */
+export function StudentShell({ children }: { children?: ReactNode }) {
   const [tab, setTab] = useState<StudentTabKey>("home");
   const selectTab = useCallback((key: StudentTabKey) => {
     markUserRequest();
@@ -77,6 +78,7 @@ export function StudentShell() {
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}
       />
+      {children}
     </StudentTabsContext.Provider>
   );
 }

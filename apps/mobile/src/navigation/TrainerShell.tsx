@@ -59,7 +59,8 @@ export function useGoToTrainerTab(): (key: TrainerTabKey) => void {
   );
 }
 
-export function TrainerShell() {
+/** children: 스택 밖에서 이 틀의 문맥을 쓰는 것(누른 푸시 받기, #85) */
+export function TrainerShell({ children }: { children?: ReactNode }) {
   const [tab, setTab] = useState<TrainerTabKey>("home");
   const [dataVersion, setDataVersion] = useState(0);
   const selectTab = useCallback((key: TrainerTabKey) => {
@@ -76,6 +77,7 @@ export function TrainerShell() {
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}
       />
+      {children}
     </TrainerShellContext.Provider>
   );
 }

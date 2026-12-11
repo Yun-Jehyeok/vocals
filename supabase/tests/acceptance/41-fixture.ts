@@ -22,7 +22,7 @@
 // 차단: 학생G → 학생H (BL.G_H)
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { SA as ATT, LS, TK, U } from "./32-fixture.ts";
-import { createBundle4Db, suspendT1, withdrawSA, withdrawT1 } from "./35-fixture.ts";
+import { HW, SUB, createBundle4Db, suspendT1, withdrawSA, withdrawT1 } from "./35-fixture.ts";
 import type { Setup } from "./35-fixture.ts";
 
 export { LS, TK, U, suspendT1, withdrawSA, withdrawT1 };
@@ -199,9 +199,11 @@ insert into public.push_tokens (id, user_id, token, platform) values
   ('${PT.T1_IOS}', '${U.T1}', 'b6-fake-token-t1-ios', 'ios'),
   ('${PT.SA_ANDROID}', '${U.SA}', 'b6-fake-token-sa-android', 'android');
 
+-- payload는 erd 8장 "정한 type과 payload"를 따른다: homework_created { homework_id }(#85), feedback_added { submission_id }(#83).
+-- T1의 homework_submitted는 erd에 없는 종류다(소유자 RLS 판정용 줄). 앱은 모르는 종류로 보고(#85 완료 조건 22) 푸시는 보내지 않는다.
 insert into public.notifications (id, user_id, type, payload, read_at) values
-  ('${N.SA_UNREAD}', '${U.SA}', 'homework_created', '{"screen": "S-14"}', null),
-  ('${N.SA_READ}', '${U.SA}', 'feedback_added', '{"screen": "S-16"}', '2026-11-20 10:00:00+09'),
+  ('${N.SA_UNREAD}', '${U.SA}', 'homework_created', '{"homework_id": "${HW.HW1}"}', null),
+  ('${N.SA_READ}', '${U.SA}', 'feedback_added', '{"submission_id": "${SUB.A1}"}', '2026-11-20 10:00:00+09'),
   ('${N.T1_UNREAD}', '${U.T1}', 'homework_submitted', '{"screen": "T-17"}', null);
 `;
 

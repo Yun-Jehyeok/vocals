@@ -17,7 +17,8 @@
 // - first·change는 정지된 트레이너, 파일럿이 해제된 트레이너도 한다. 탈퇴한 트레이너(users.status withdrawn)는 not_trainer.
 // - 대상이 없거나 남의 것이거나 조건에 맞지 않는 상태는 모두 같은 결과(not_found)로 끝낸다(erd 4장, SCH-03).
 // - 클라이언트가 보낸 금액·수수료율·상태·상품·유효기간·횟수(발급 외) 같은 값은 쓰지 않는다(PLT-03).
-// - 학생 알림 행: issue·first → schedule_set, change → schedule_changed, payload { ticket_id }(erd 8장). 푸시는 보내지 않는다.
+// - 학생 알림 행: issue·first → schedule_set, change → schedule_changed, payload { ticket_id }(erd 8장).
+//   트랜잭션이 끝난 뒤 공통 보내기 동작으로 푸시를 보낸다(#85). deps.env·deps.fetch가 없으면 건너뛰고, 실패해도 결과는 그대로다.
 // - 여러 값(요일 줄·회차 시각·회차 id)은 배열 파라미터 대신 JSON 글자 하나로 넘긴다(드라이버마다 배열 직렬화가 달라서).
 // - 로그를 남기지 않는다(요청 본문·사용자 id를 다루지 않게, CLAUDE.md 보안).
 import {
@@ -29,6 +30,8 @@ import {
   validateFixedScheduleInput,
 } from "@vocals/shared";
 import type { FixedScheduleMode, FixedScheduleSlot, NotificationPayloads } from "@vocals/shared";
+import { pushPendingAfterWork } from "../_shared/push.ts";
+import type { PushDeps } from "../_shared/push.ts";
 
 export interface ScheduleSql {
   query<R>(sql: string, params?: unknown[]): Promise<{ rows: R[] }>;
@@ -195,7 +198,7 @@ async function createSchedule(
   return scheduleId;
 }
 
-/** 학생 알림 행 (PAY-05, SCH-04, erd 8장). 푸시는 알림 이슈에서 보낸다 */
+/** 학생 알림 행 (PAY-05, SCH-04, erd 8장). 푸시는 트랜잭션이 끝난 뒤 보낸다(#85) */
 async function notifyStudent(
   tx: ScheduleSql,
   studentId: string,
@@ -426,7 +429,7 @@ async function change(
 
 /** 고정 일정 입력·수정과 파일럿 수강권 발급 (이슈 #82 완료 조건 1~15) */
 export async function setFixedSchedule(
-  deps: { db: ScheduleDb },
+  deps: { db: ScheduleDb } & PushDeps,
   input: SetFixedScheduleInput,
 ): Promise<SetFixedScheduleResult> {
   const callerId = input.callerId;
@@ -436,16 +439,19 @@ export async function setFixedSchedule(
   const req = parseBody(input.body, now);
   if (!req) return { ok: false, error: "invalid_request" };
 
+  let ticketId: string;
   try {
-    const ticketId = await deps.db.transaction(async (tx) => {
+    ticketId = await deps.db.transaction(async (tx) => {
       await requireTrainer(tx, callerId);
       if (req.mode === "issue") return issue(tx, callerId, req, now);
       if (req.mode === "first") return first(tx, callerId, req, now);
       return change(tx, callerId, req, now);
     });
-    return { ok: true, ticket_id: ticketId };
   } catch (error) {
     if (error instanceof Rejected) return { ok: false, error: error.code };
     throw error;
   }
+  // 푸시 (NOTI-02, #85): 트랜잭션이 끝난 뒤. 실패해도 일정 결과는 성공 그대로
+  await pushPendingAfterWork(deps.db, deps);
+  return { ok: true, ticket_id: ticketId };
 }

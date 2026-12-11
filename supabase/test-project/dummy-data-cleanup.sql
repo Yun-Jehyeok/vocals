@@ -30,9 +30,25 @@ begin
   delete from public.chat_members where room_id = any (rooms);
   delete from public.chat_rooms where id = any (rooms);
 
-  -- 더미 제출을 가리키는 알림도 지운다: 피드백 insert 뒤 트리거(#83)가 만든 알림은 id가 더미가 아니다
+  -- 더미 제출·숙제를 가리키는 알림과 PM의 알림도 지운다: 피드백 insert 뒤 트리거(#83)·숙제 대상 insert 뒤 트리거(#85)가
+  -- 만든 알림은 id가 더미가 아니다. PM users 행을 지우므로 PM이 받은 알림도 모두 지운다.
+  -- 푸시 처리 표시(notification_pushes, #85)는 알림보다 먼저 지운다(알림을 지우면 함께 지워지지만 순서를 적어 둔다).
+  delete from public.notification_pushes p
+  using public.notifications n
+  where n.id = p.notification_id
+    and (n.id::text like prefix
+      or n.payload ->> 'submission_id' like prefix
+      or n.payload ->> 'homework_id' like prefix
+      or n.user_id::text like prefix
+      or n.user_id = any (students));
   delete from public.notifications
-  where id::text like prefix or payload ->> 'submission_id' like prefix;
+  where id::text like prefix
+    or payload ->> 'submission_id' like prefix
+    or payload ->> 'homework_id' like prefix
+    or user_id::text like prefix
+    or user_id = any (students);
+  -- 앱에서 등록한 기기 토큰(#85): 더미 사용자·PM의 줄
+  delete from public.push_tokens where user_id::text like prefix or user_id = any (students);
   delete from public.feedback_comments where id::text like prefix;
   delete from public.submissions where id::text like prefix;
   delete from public.homework_videos where id::text like prefix;

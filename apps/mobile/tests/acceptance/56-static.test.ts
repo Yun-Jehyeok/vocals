@@ -45,6 +45,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 /** tech-stack 3.12 환경 변수 표의 이름(정렬). 표에 이름이 더해지면 QA가 고친다 */
 const PUBLIC_ENV_NAMES = [
+  "EXPO_PUBLIC_EAS_PROJECT_ID",
   "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   "EXPO_PUBLIC_SUPABASE_URL",
   "EXPO_PUBLIC_SUPPORT_EMAIL",
@@ -98,8 +99,9 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     expect(hits).toEqual([]);
   });
 
-  // tech-stack 3.12 표의 세 이름만 읽는다. EXPO_PUBLIC_SUPPORT_EMAIL은 #79(T-02 거절 상태, 팀장 결정 5)부터.
-  it("tech-stack 3.12 앱이 읽는 EXPO_PUBLIC_ 환경 변수는 3.12 표의 SUPABASE_URL·SUPABASE_PUBLISHABLE_KEY·SUPPORT_EMAIL뿐이다(ANON_KEY 등 다른 키 없음)", () => {
+  // tech-stack 3.12 표의 이름만 읽는다. EXPO_PUBLIC_SUPPORT_EMAIL은 #79(T-02 거절 상태, 팀장 결정 5)부터,
+  // EXPO_PUBLIC_EAS_PROJECT_ID는 #85(푸시 토큰 받기, 팀장 결정 2026-12-11 #85 (5), tech-stack 3.6)부터.
+  it("tech-stack 3.12 앱이 읽는 EXPO_PUBLIC_ 환경 변수는 3.12 표의 SUPABASE_URL·SUPABASE_PUBLISHABLE_KEY·SUPPORT_EMAIL·EAS_PROJECT_ID뿐이다(ANON_KEY 등 다른 키 없음, #85 NOTI-01)", () => {
     const names = new Set<string>();
     for (const file of appSourceFiles()) {
       for (const m of stripComments(read(file)).matchAll(/EXPO_PUBLIC_[A-Z0-9_]+/g))
@@ -126,6 +128,9 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
   // 서버(open-direct-chat·send-message·tickets 트리거)가 한다 — 앱은 chat_rooms·chat_members·messages를 insert하지 않는다.
   // 앱 쓰기는 클라이언트 grant가 있는 것만: chat_members update(muted 알림 끄기·켜기, left_at·left_reason 나가기·내보내기),
   // messages update(hidden_by 가리기), blocks insert(차단), reports insert(신고).
+  // #85부터 알림(팀장 결정 2026-12-11 #85 (3)(4)(7), erd 8장): 기기 토큰 등록·해제와 푸시 보내기는 서버 함수
+  // (register-push-token·unregister-push-token·send-pending-pushes)가 한다 — 앱은 push_tokens·notification_pushes·notifications를
+  // insert·delete하지 않는다. C-06 줄 누르기·푸시 누르기의 읽음 표시는 #83과 같은 notifications update(read_at만)다. 새 쓰기 종류는 없다.
   // 그 밖의 쓰기(upsert, 다른 테이블 쓰기)와 rpc·schema는 계속 막는다.
   const ALLOWED_WRITES = new Set([
     "insert homeworks",
@@ -178,7 +183,7 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     }
     return keys;
   }
-  it("이슈 범위(#56→#63→#71→#79→#76→#83→#84): 앱 코드는 #71 숙제 등록 insert, #79 T-03 저장(trainer_profiles·trainer_genres·users 사진), #76 제출·예시 영상 연결·보관함 숨기기, #83 피드백 코멘트 insert·알림 읽음(read_at), #84 채팅 알림 끄기·나가기·내보내기(chat_members)·가리기(messages hidden_by)·차단·신고 insert 말고 DB에 쓰지 않는다(rpc·schema 없음)", () => {
+  it("이슈 범위(#56→#63→#71→#79→#76→#83→#84→#85): 앱 코드는 #71 숙제 등록 insert, #79 T-03 저장(trainer_profiles·trainer_genres·users 사진), #76 제출·예시 영상 연결·보관함 숨기기, #83 피드백 코멘트 insert·알림 읽음(read_at), #84 채팅 알림 끄기·나가기·내보내기(chat_members)·가리기(messages hidden_by)·차단·신고 insert, #85 알림 읽음(read_at, NOTI-02) 말고 DB에 쓰지 않는다(rpc·schema 없음, 토큰·푸시 표시는 서버 함수)", () => {
     const hits: string[] = [];
     const allowed: string[] = [];
     for (const file of appSourceFiles()) {
