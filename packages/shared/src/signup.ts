@@ -68,6 +68,48 @@ export const TRAINER_PROFILE_LIMITS = {
   lessonPlaceMax: 200,
 } as const;
 
+export type TrainerProfileField = "display_name" | "career" | "bio" | "lesson_place";
+
+export interface TrainerProfileText {
+  display_name: string;
+  career: string;
+  bio: string;
+  lesson_place: string;
+}
+
+/**
+ * T-03 글자 칸 검사·정규화 (TRN-01, 2026-12-10 팀장 결정 6, docs/design.md T-03).
+ * 앞뒤 공백을 지운 값으로 센다(코드 포인트). 이름은 1~20자 필수, 경력·소개글 1,000자, 레슨 장소 200자까지.
+ * 비운 경력·소개글·레슨 장소는 null로 저장한다. 오류가 있으면 칸마다 오류 종류를 돌려준다.
+ */
+export function normalizeTrainerProfileText(input: TrainerProfileText):
+  | {
+      ok: true;
+      value: {
+        display_name: string;
+        career: string | null;
+        bio: string | null;
+        lesson_place: string | null;
+      };
+    }
+  | { ok: false; errors: Partial<Record<TrainerProfileField, "required" | "too_long">> } {
+  const errors: Partial<Record<TrainerProfileField, "required" | "too_long">> = {};
+  const name = input.display_name.trim();
+  if (name === "") errors.display_name = "required";
+  else if (codePointLength(name) > TRAINER_PROFILE_LIMITS.displayNameMax)
+    errors.display_name = "too_long";
+  const optional = (field: Exclude<TrainerProfileField, "display_name">, max: number) => {
+    const value = input[field].trim();
+    if (codePointLength(value) > max) errors[field] = "too_long";
+    return value === "" ? null : value;
+  };
+  const career = optional("career", TRAINER_PROFILE_LIMITS.careerMax);
+  const bio = optional("bio", TRAINER_PROFILE_LIMITS.bioMax);
+  const lessonPlace = optional("lesson_place", TRAINER_PROFILE_LIMITS.lessonPlaceMax);
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { display_name: name, career, bio, lesson_place: lessonPlace } };
+}
+
 /** 프로필 사진 버킷 (AUTH-06, 2026-12-10 팀장 결정 4). 공개 읽기 */
 export const PROFILE_IMAGE_BUCKET = "profile-images";
 /** 허용 형식과 크기(5MB). 앱은 긴 변 1024px JPEG로 줄여 올린다 */
@@ -101,4 +143,13 @@ export function isOwnProfileImageUrl(url: string, userId: string): boolean {
   const folder = `${PROFILE_IMAGE_PREFIX}${userId}/`;
   if (!path.startsWith(folder)) return false;
   return PROFILE_IMAGE_FILE.test(path.slice(folder.length));
+}
+
+/**
+ * 내 사진 주소에서 버킷 안 저장 위치(<userId>/<파일 이름>)를 꺼낸다
+ * (TRN-01, 팀장 결정 4: 사진을 바꾸면 이전 파일을 지운다). 내 폴더의 주소가 아니면 null(남의 파일·바깥 주소는 지우지 않는다).
+ */
+export function profileImagePathFromUrl(url: string | null, userId: string): string | null {
+  if (url === null || !isOwnProfileImageUrl(url, userId)) return null;
+  return url.slice(url.indexOf(PROFILE_IMAGE_PREFIX) + PROFILE_IMAGE_PREFIX.length);
 }

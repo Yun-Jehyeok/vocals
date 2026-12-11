@@ -11,16 +11,23 @@ export function FilterChip({
   selected,
   onPress,
   opensSheet = false,
+  showCheck = false,
+  disabled = false,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   opensSheet?: boolean;
+  /** 켜지면 앞에 check 16(T-03 장르 칩, #79) */
+  showCheck?: boolean;
+  /** 저장 중에는 그대로 보이되 누를 수 없다(#79 상태 전환) */
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       hitSlop={4}
       onPress={onPress}
       style={({ pressed }) => [
@@ -29,6 +36,7 @@ export function FilterChip({
         pressed && styles.pressed,
       ]}
     >
+      {showCheck && selected ? <Icon name="check" size={16} color={colors.primary} /> : null}
       <Text style={[styles.chipLabel, selected && styles.chipLabelOn]}>{label}</Text>
       {opensSheet ? (
         <Icon name="chevron-down" size={16} color={selected ? colors.primary : colors.inkMuted} />
