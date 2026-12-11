@@ -421,7 +421,9 @@ describe("#82 완료 조건 1·3·5 파일럿 트레이너가 발급하면 수�
     },
   );
 
-  it("PLT-03 수강권·고정 일정·요일·회차·참여 행·알림 말고는 바뀌지 않는다(수강 관계·결제·상품·채팅 그대로)", async () => {
+  // #84부터 발급(첫 끝나지 않은 수강권)이 tickets 트리거로 단체 채팅방·참여 행을 만든다(팀장 결정 2026-12-11 #84 (1),
+  // 84-group-chat-trigger.test.ts 완료 조건 1). 그래서 chat_rooms·chat_members는 여기서 보지 않는다. 메시지는 그대로다.
+  it("PLT-03 수강권·고정 일정·요일·회차·참여 행·알림(·#84 단체 채팅방) 말고는 바뀌지 않는다(수강 관계·결제·상품·메시지 그대로)", async () => {
     await inWorld(async (ctx) => {
       const untouched = [
         "users",
@@ -433,8 +435,6 @@ describe("#82 완료 조건 1·3·5 파일럿 트레이너가 발급하면 수�
         "refund_requests",
         "refunds",
         "homeworks",
-        "chat_rooms",
-        "chat_members",
         "messages",
       ];
       const before = await snapshot(ctx.tx, untouched);

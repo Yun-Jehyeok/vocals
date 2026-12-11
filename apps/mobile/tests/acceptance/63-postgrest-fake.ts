@@ -14,6 +14,7 @@
 //   (#71) hooks.applyWrites가 true면 insert는 표에 행을 더하고(id·created_at은 대역이 만든다, 클라이언트가 id를 넣지 못하는
 //   DB 권한과 같게 payload의 id는 쓰지 않는다), .select()를 붙이면 넣은 행을 돌려준다. hooks.failWrite가 문자열을 돌려주면
 //   그 쓰기는 권한 오류(42501)로 실패한다. hooks.before는 쓰기 앞에서도 기다린다(저장 중 상태 붙잡기).
+//   (#84) failWrite가 { message, code }를 돌려주면 그 코드(예: 23505 unique 위반)로 실패한다.
 //   (#76) hooks.applyUpdates가 true면 update는 필터(자기 컬럼)에 맞는 행에 payload를 덮어쓴다.
 // 표의 행은 실제 DB의 컬럼을 모두 가진다. 없는 컬럼을 고르거나 거르면 PostgREST처럼 42703 오류다.
 // RLS는 흉내 내지 않는다: 테스트가 "그 학생에게 RLS가 보여 주는 행"만 표에 넣는다.
@@ -77,6 +78,20 @@ export const FKS: Fk[] = [
   // #73 학생 상세(T-08)
   ["user_private_profiles", "user_id", "users", "id"],
   ["fixed_schedule_slots", "fixed_schedule_id", "fixed_schedules", "id"],
+  // #84 채팅(마이그레이션 20261122120000_chat_reviews_reports_notifications.sql·20261122150000_user_restrictions.sql)
+  ["chat_rooms", "trainer_id", "trainer_profiles", "user_id"],
+  ["chat_members", "room_id", "chat_rooms", "id"],
+  ["chat_members", "user_id", "users", "id"],
+  ["messages", "room_id", "chat_rooms", "id"],
+  ["messages", "sender_id", "users", "id"],
+  ["messages", "hidden_by", "users", "id"],
+  ["blocks", "blocker_id", "users", "id"],
+  ["blocks", "blocked_id", "users", "id"],
+  ["reports", "reporter_id", "users", "id"],
+  ["reports", "handled_by", "users", "id"],
+  ["user_restrictions", "user_id", "users", "id"],
+  ["user_restrictions", "restricted_by", "users", "id"],
+  ["user_restrictions", "lifted_by", "users", "id"],
 ].map(([table, column, ref, refColumn]) => ({
   table: table as string,
   column: column as string,
@@ -95,6 +110,7 @@ const SINGLE_UNIQUE = new Set([
   "submissions.video_id",
   "tickets.payment_id",
   "trainer_profile_videos.video_id",
+  "chat_rooms.trainer_id",
 ]);
 
 /** 다대다 연결 표가 되는 복합 unique (FK 두 컬럼) */
@@ -104,6 +120,7 @@ const COMPOSITE_UNIQUE: Record<string, string[][]> = {
   homework_targets: [["homework_id", "student_id"]],
   homework_videos: [["homework_id", "video_id"]],
   session_attendees: [["session_id", "student_id"]],
+  chat_members: [["room_id", "user_id"]],
 };
 
 export interface PgError {
@@ -608,7 +625,11 @@ export interface FakeHooks {
   /** (#71) insert를 표에 반영한다 */
   applyWrites?: boolean;
   /** (#71) 실패시킬 쓰기: 오류 메시지를 돌려주면 실패 */
-  failWrite?: (table: string, op: string, payload: unknown) => string | null | undefined;
+  failWrite?: (
+    table: string,
+    op: string,
+    payload: unknown,
+  ) => string | { message: string; code: string } | null | undefined;
   /** (#76) update를 표에 반영한다: 필터(자기 컬럼)에 맞는 행에 payload를 덮어쓴다 */
   applyUpdates?: boolean;
 }
@@ -791,9 +812,11 @@ class Builder {
       if (this.hooks.applyWrites) await this.hooks.before?.(this.table);
       const failure = this.hooks.failWrite?.(this.table, this.write.op, this.write.payload);
       if (failure) {
+        const { message, code } =
+          typeof failure === "string" ? { message: failure, code: "42501" } : failure;
         return {
           data: null,
-          error: { message: failure, code: "42501", details: null, hint: null },
+          error: { message, code, details: null, hint: null },
           count: null,
           status: 403,
           statusText: "Forbidden",

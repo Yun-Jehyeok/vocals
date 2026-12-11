@@ -138,7 +138,14 @@ export const NEW = {
 /** 없는 행 id (어느 테이블에도 없다) */
 export const MISSING = "00000000-0000-4000-8041-0000000000ff";
 
+// #84부터 tickets 트리거가 끝나지 않은 수강권이 생길 때 그 트레이너의 단체 채팅방과 참여 행을 만든다(팀장 결정 2026-12-11 #84 (1)).
+// 이 묶음은 #32 수강권 위에 방·참여 시각·나간 줄을 직접 정해 판정하므로, 트리거가 만든 T1·T2 단체 채팅방(메시지 없음)을 먼저 지운다.
+// #84 전에는 지울 행이 없어 아무 일도 하지 않는다.
 export const FIXTURE_SQL = `
+delete from public.chat_members
+where room_id in (select r.id from public.chat_rooms r where r.trainer_id in ('${U.T1}', '${U.T2}'));
+delete from public.chat_rooms where trainer_id in ('${U.T1}', '${U.T2}');
+
 insert into public.chat_rooms (id, type, trainer_id) values
   ('${ROOM.R1}', 'group', '${U.T1}'),
   ('${ROOM.R2}', 'group', '${U.T2}'),

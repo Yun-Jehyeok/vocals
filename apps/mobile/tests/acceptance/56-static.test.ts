@@ -122,6 +122,10 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
   // #83부터 피드백(팀장 결정 2026-12-11 #83 (1)(2), erd 5장·8장): T-18 코멘트 feedback_comments insert(트레이너 작성),
   // S-16 열기 notifications update(read_at만, 학생에게 read_at 컬럼 권한만 있음). feedback_added 알림 행은 DB 트리거가 만든다 —
   // 앱은 notifications를 insert하지 않고, feedback_comments를 고치거나 지우지 않는다(완료 조건 6).
+  // #84부터 채팅(팀장 결정 2026-12-11 #84 (4)(6)(9), erd 7장·8장, 마이그레이션 chat_* grant): 방·참여 행 만들기와 메시지 보내기는
+  // 서버(open-direct-chat·send-message·tickets 트리거)가 한다 — 앱은 chat_rooms·chat_members·messages를 insert하지 않는다.
+  // 앱 쓰기는 클라이언트 grant가 있는 것만: chat_members update(muted 알림 끄기·켜기, left_at·left_reason 나가기·내보내기),
+  // messages update(hidden_by 가리기), blocks insert(차단), reports insert(신고).
   // 그 밖의 쓰기(upsert, 다른 테이블 쓰기)와 rpc·schema는 계속 막는다.
   const ALLOWED_WRITES = new Set([
     "insert homeworks",
@@ -135,6 +139,10 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     "update videos",
     "insert feedback_comments",
     "update notifications",
+    "update chat_members",
+    "update messages",
+    "insert blocks",
+    "insert reports",
   ]);
   /** update로 바꿀 수 있는 컬럼(#79 A6·팀장 결정 6). 승인 상태·파일럿·링크·정산·역할·상태 컬럼은 앱이 쓰지 않는다 */
   const UPDATE_COLUMNS: Record<string, string[]> = {
@@ -142,6 +150,8 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     users: ["profile_image_url"],
     videos: ["hidden_in_library"],
     notifications: ["read_at"],
+    chat_members: ["muted", "left_at", "left_reason"],
+    messages: ["hidden_by"],
   };
   /** .update( 바로 뒤 객체 글자의 맨 위 키 이름들 */
   function updateKeys(text: string, at: number): string[] | null {
@@ -168,7 +178,7 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     }
     return keys;
   }
-  it("이슈 범위(#56→#63→#71→#79→#76→#83): 앱 코드는 #71 숙제 등록 insert, #79 T-03 저장(trainer_profiles·trainer_genres·users 사진), #76 제출·예시 영상 연결·보관함 숨기기, #83 피드백 코멘트 insert·알림 읽음(read_at) 말고 DB에 쓰지 않는다(rpc·schema 없음)", () => {
+  it("이슈 범위(#56→#63→#71→#79→#76→#83→#84): 앱 코드는 #71 숙제 등록 insert, #79 T-03 저장(trainer_profiles·trainer_genres·users 사진), #76 제출·예시 영상 연결·보관함 숨기기, #83 피드백 코멘트 insert·알림 읽음(read_at), #84 채팅 알림 끄기·나가기·내보내기(chat_members)·가리기(messages hidden_by)·차단·신고 insert 말고 DB에 쓰지 않는다(rpc·schema 없음)", () => {
     const hits: string[] = [];
     const allowed: string[] = [];
     for (const file of appSourceFiles()) {
