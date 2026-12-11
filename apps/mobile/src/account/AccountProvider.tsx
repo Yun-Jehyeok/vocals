@@ -47,6 +47,11 @@ interface AccountContextValue {
   account: AccountState;
   /** 다시 읽는다(오류 뒤 [다시 시도]) */
   reload: () => void;
+  /**
+   * 화면을 바꾸지 않고 다시 읽는다(#81 합류 뒤 수강 관계 수). 읽는 동안 이전 값을 그대로 두므로
+   * 학생 화면이 '불러오는 중'으로 내려가지 않는다. 실패하면 오류 상태가 된다.
+   */
+  refresh: () => void;
 }
 
 const AccountContext = createContext<AccountContextValue | null>(null);
@@ -61,14 +66,33 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     null,
   );
   const [request, setRequest] = useState(0);
+  // 지금 요청이 조용한 다시 읽기(refresh)인지. 다시 읽는 동안 이전 결과를 버리지 않는다
+  const [quiet, setQuiet] = useState(false);
+  const quietRef = useRef(false);
   const latest = useRef(0);
+  // 로그아웃하면 조용한 다시 읽기 중이었어도 이전 결과를 버린다(렌더 중 상태 맞추기)
+  const [seenUserId, setSeenUserId] = useState(userId);
+  if (seenUserId !== userId) {
+    setSeenUserId(userId);
+    if (!userId) {
+      setQuiet(false);
+      setResult(null);
+    }
+  }
 
   useEffect(() => {
-    if (!client || !userId) return;
+    if (!client || !userId) {
+      quietRef.current = false;
+      return;
+    }
     const current = ++latest.current;
     let active = true;
     const finish = (value: Resolved) => {
-      if (active && current === latest.current) setResult({ userId, request, value });
+      if (active && current === latest.current) {
+        quietRef.current = false;
+        setQuiet(false);
+        setResult({ userId, request, value });
+      }
     };
     void (async () => {
       try {
@@ -122,22 +146,34 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     })();
     return () => {
       active = false;
-      // 로그아웃·다시 시도·다른 사용자: 이전 결과를 버린다(같은 사용자로 다시 로그인해도 새로 읽는다)
-      setResult(null);
+      // 로그아웃·다시 시도·다른 사용자: 이전 결과를 버린다(같은 사용자로 다시 로그인해도 새로 읽는다).
+      // 조용한 다시 읽기(refresh)만 이전 결과를 남긴다(다른 사용자의 결과는 account가 쓰지 않는다).
+      if (!quietRef.current) {
+        quietRef.current = false;
+        setResult(null);
+      }
     };
   }, [client, userId, request]);
 
-  const reload = useCallback(() => setRequest((n) => n + 1), []);
+  const reload = useCallback(() => {
+    quietRef.current = false;
+    setQuiet(false);
+    setRequest((n) => n + 1);
+  }, []);
+  const refresh = useCallback(() => {
+    quietRef.current = true;
+    setQuiet(true);
+    setRequest((n) => n + 1);
+  }, []);
 
   const account = useMemo<AccountState>(() => {
     if (!userId) return { status: "idle" };
-    if (!result || result.userId !== userId || result.request !== request) {
-      return { status: "loading" };
-    }
+    if (!result || result.userId !== userId) return { status: "loading" };
+    if (result.request !== request) return quiet ? result.value : { status: "loading" };
     return result.value;
-  }, [userId, result, request]);
+  }, [userId, result, request, quiet]);
 
-  const value = useMemo(() => ({ account, reload }), [account, reload]);
+  const value = useMemo(() => ({ account, reload, refresh }), [account, reload, refresh]);
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }
 

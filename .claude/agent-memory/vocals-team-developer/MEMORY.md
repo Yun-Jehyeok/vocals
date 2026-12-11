@@ -64,3 +64,5 @@
 - RNTL에서 getByRole로 찾으려면 View에 accessible을 준다. 복합 Switch에는 valueChange가 닿지 않으니 Pressable에 role "switch"와 accessibilityState.checked를 쓴다.
 - jest에서 resetModules 뒤 expo를 다시 읽으면 winter 런타임이 전역 fetch를 expo/fetch로 덮어써 테스트 fetch 대역이 무시된다.
 - expo-crypto randomUUID는 jest 대역에 없다. getRandomBytes를 쓴다.
+- 서버 함수의 "이미 있으면 결과로 돌려줌"은 unique 제약 + on conflict do nothing returning으로 처리한다. 23505를 잡을 필요가 없다(#81).
+- eslint set-state-in-effect는 효과 안에서 부른 useCallback의 동기 setState까지 잡는다. 이전 상태 비교는 렌더 중 상태 맞추기로, 비동기 작업은 마이크로태스크로 미뤄 시작한다(#81).

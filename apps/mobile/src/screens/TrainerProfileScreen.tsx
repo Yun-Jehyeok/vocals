@@ -6,11 +6,12 @@ import { formatSeoulDot, perSessionPrice } from "@vocals/shared";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ReactNode } from "react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ScrollViewInstance } from "react-native";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppBar } from "../components/AppBar";
 import { Button } from "../components/Button";
+import { InlineAlert } from "../components/Form";
 import { SegmentedControl } from "../components/Chips";
 import { Icon } from "../components/Icon";
 import { Avatar, VideoCard } from "../components/Media";
@@ -72,9 +73,26 @@ export function TrainerProfileScreen({ trainerId }: { trainerId: string }) {
   );
 }
 
-function Profile({ profile }: { profile: TrainerProfileData }) {
+/** 파일럿 링크 진입(#81): 레슨 상품 섹션 대신 하단 [문의하기] [시작하기](design S-01 "[시작하기] 누른 뒤") */
+export interface PilotStart {
+  phase: "idle" | "joining" | "failed";
+  onStart: () => void;
+}
+
+export function Profile({
+  profile,
+  pilot,
+}: {
+  profile: TrainerProfileData;
+  pilot?: PilotStart | undefined;
+}) {
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
+  const failed = pilot?.phase === "failed";
+  // 실패 안내가 나타나면 맨 위로(InlineAlert 규칙)
+  useEffect(() => {
+    if (failed) scroll.current?.scrollTo({ y: 0, animated: true });
+  }, [failed]);
   const productsY = useRef(0);
   const hasPrivate = profile.products.some((p) => p.lesson_type === "private");
   const [lessonTab, setLessonTab] = useState<LessonTab>(hasPrivate ? "private" : "group");
@@ -82,6 +100,9 @@ function Profile({ profile }: { profile: TrainerProfileData }) {
   return (
     <View style={styles.fill}>
       <ScrollView ref={scroll} contentContainerStyle={styles.content}>
+        {failed ? (
+          <InlineAlert text="수강을 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요." />
+        ) : null}
         <View style={styles.header}>
           <Avatar
             imageUrl={profile.profile_image_url}
@@ -156,21 +177,23 @@ function Profile({ profile }: { profile: TrainerProfileData }) {
           </Section>
         ) : null}
 
-        <View
-          onLayout={(e) => {
-            productsY.current = e.nativeEvent.layout.y;
-          }}
-        >
-          <Section title="레슨 상품">
-            {profile.products.length === 0 ? (
-              <Text style={styles.empty}>
-                아직 등록된 레슨 상품이 없어요. 궁금한 점은 문의해 주세요.
-              </Text>
-            ) : (
-              <Products products={profile.products} tab={lessonTab} onTab={setLessonTab} />
-            )}
-          </Section>
-        </View>
+        {pilot ? null : (
+          <View
+            onLayout={(e) => {
+              productsY.current = e.nativeEvent.layout.y;
+            }}
+          >
+            <Section title="레슨 상품">
+              {profile.products.length === 0 ? (
+                <Text style={styles.empty}>
+                  아직 등록된 레슨 상품이 없어요. 궁금한 점은 문의해 주세요.
+                </Text>
+              ) : (
+                <Products products={profile.products} tab={lessonTab} onTab={setLessonTab} />
+              )}
+            </Section>
+          </View>
+        )}
 
         <Section
           title="후기"
@@ -193,9 +216,26 @@ function Profile({ profile }: { profile: TrainerProfileData }) {
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.space3 }]}>
         <View style={styles.fill}>
-          <Button label="문의하기" variant="secondary" onPress={() => showPreparing("문의하기")} />
+          <Button
+            label="문의하기"
+            variant="secondary"
+            disabled={pilot?.phase === "joining"}
+            onPress={() => showPreparing("문의하기")}
+          />
         </View>
-        {profile.products.length > 0 ? (
+        {pilot ? (
+          <View style={styles.fill}>
+            {pilot.phase === "failed" ? (
+              <Button label="다시 시도" icon="refresh-cw" onPress={pilot.onStart} />
+            ) : (
+              <Button
+                label={pilot.phase === "joining" ? "시작하는 중…" : "시작하기"}
+                busy={pilot.phase === "joining"}
+                onPress={pilot.onStart}
+              />
+            )}
+          </View>
+        ) : profile.products.length > 0 ? (
           <View style={styles.fill}>
             <Button
               label="상품 고르기"
@@ -331,7 +371,7 @@ function ReviewCard({ review }: { review: ReviewData }) {
   );
 }
 
-function ProfileSkeleton() {
+export function ProfileSkeleton() {
   return (
     <Skeleton style={styles.content}>
       <View style={styles.header}>

@@ -6,3 +6,4 @@ export * from "./homework.ts";
 export * from "./landing.ts";
 export * from "./signup.ts";
 export * from "./time.ts";
+export * from "./trainer-link.ts";
