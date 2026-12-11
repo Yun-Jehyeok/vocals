@@ -10,8 +10,13 @@
 //   글은 @vocals/shared normalizeMessageBody(앞뒤 공백 제거 1~1000자), 금칙어는 containsForbiddenWord
 //   (deps.forbiddenWords를 주지 않으면 FORBIDDEN_WORDS, 파일럿은 빈 목록이라 거르지 않는다).
 // - 저장은 messages 한 줄(kind = text, image_url·hidden_by 없음). DB 트리거(messages_before_write·이용 제한)가 한 번 더 막는다.
-// - notifications 행을 만들지 않는다(결정 (6), 푸시는 #85). 로그를 남기지 않는다(글·사용자 id를 다루지 않게, CLAUDE.md 보안).
+// - notifications 행을 만들지 않는다(결정 (6)). 로그를 남기지 않는다(글·사용자 id를 다루지 않게, CLAUDE.md 보안).
+// - 저장한 뒤 채팅 푸시를 보낸다(#85, CHAT-08, DM-06, _shared/push.ts pushChatMessage): 보낸 사람을 뺀 현재 참여자 중
+//   muted가 아니고 보낸 사람을 차단하지 않았고 active인 사람의 기기로. deps.env·deps.fetch가 없으면 건너뛰고,
+//   푸시가 실패해도 메시지 보내기는 성공이다.
 import { containsForbiddenWord, normalizeMessageBody } from "@vocals/shared";
+import { pushChatMessage } from "../_shared/push.ts";
+import type { PushDeps } from "../_shared/push.ts";
 
 export interface ChatSql {
   query<R>(sql: string, params?: unknown[]): Promise<{ rows: R[] }>;
@@ -51,7 +56,7 @@ export interface SendMessageInput {
   body: unknown;
 }
 
-export interface SendMessageDeps {
+export interface SendMessageDeps extends PushDeps {
   db: ChatDb;
   /** 금칙어 목록. 주지 않으면 @vocals/shared FORBIDDEN_WORDS. 진입점은 주지 않는다 */
   forbiddenWords?: readonly string[];
@@ -157,11 +162,14 @@ export async function sendMessage(
   const raw = body.body;
   const me = callerId.toLowerCase();
 
+  let message: SentMessage;
   try {
-    const message = await deps.db.transaction((tx) => send(tx, deps, me, roomId, raw));
-    return { ok: true, message };
+    message = await deps.db.transaction((tx) => send(tx, deps, me, roomId, raw));
   } catch (error) {
     if (error instanceof Rejected) return { ok: false, error: error.code };
     throw error;
   }
+  // 채팅 푸시 (CHAT-08, DM-06, #85): 저장한 뒤. 실패해도 메시지 보내기는 성공
+  await pushChatMessage(deps.db, deps, { roomId: message.room_id, senderId: me });
+  return { ok: true, message };
 }

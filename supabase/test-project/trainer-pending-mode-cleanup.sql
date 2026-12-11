@@ -16,6 +16,8 @@ begin
   delete from public.trainer_genres where trainer_id = any (trainers);
   delete from public.trainer_business_profiles where trainer_id = any (trainers);
   delete from public.trainer_profiles where user_id = any (trainers);
+  -- 앱에서 등록한 기기 토큰(#85). users 행을 지우려면 먼저 지운다
+  delete from public.push_tokens where user_id = any (trainers);
   delete from public.user_account_records where user_id = any (trainers);
   delete from public.users where id = any (trainers);
 end

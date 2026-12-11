@@ -4,6 +4,7 @@
 // - DB: Supabase가 주는 SUPABASE_DB_URL로 서버 권한 연결을 만든다(RLS를 거치지 않는다). 비밀 값은 레포에 두지 않는다.
 // - 판정과 쓰기는 core.ts의 setFixedSchedule이 한다. 여기서는 HTTP와 연결, 지금 시각(new Date())만 다룬다(#73·#79·#81과 같은 구조).
 // - 로그에는 오류 종류(이름·SQLSTATE)만 남긴다. 요청 내용·사용자 정보는 남기지 않는다(CLAUDE.md 보안).
+// - 원래 작업이 끝난 뒤 core가 푸시를 보낸다(#85). EXPO_ACCESS_TOKEN이 없거나 푸시가 실패해도 응답은 원래 결과 그대로다.
 //
 // 앱(T-09)은 supabase.functions.invoke("set-fixed-schedule", { body })로 부른다. body는 core.ts SetFixedScheduleInput.body.
 // 응답: 200 { ok: true, ticket_id } / 4xx { ok: false, error: <core.ts 오류 코드> } / 500 { ok: false, error: "internal" }
@@ -11,10 +12,16 @@
 import postgres from "npm:postgres@3.4.7";
 import { setFixedSchedule } from "./core.ts";
 import type { ScheduleDb, ScheduleSql, SetFixedScheduleErrorCode } from "./core.ts";
+import type { PushFetch } from "../_shared/push.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SUPABASE_DB_URL = Deno.env.get("SUPABASE_DB_URL") ?? "";
+
+// 푸시(#85, docs/tech-stack.md 3.6): 비밀값은 요청마다 읽는다(대시보드 Secrets에 넣으면 다시 배포하지 않아도 된다).
+// 없으면 core가 푸시를 건너뛴다. fetch는 전역 fetch 그대로다.
+const pushEnv = () => ({ EXPO_ACCESS_TOKEN: Deno.env.get("EXPO_ACCESS_TOKEN") });
+const pushFetch: PushFetch = (url, init) => fetch(url, init);
 
 // 연결 풀(트랜잭션 풀러에서도 돌게 prepared statement를 쓰지 않는다)
 const sql = postgres(SUPABASE_DB_URL, { prepare: false, max: 3 });
@@ -76,7 +83,10 @@ Deno.serve(async (req) => {
     } catch {
       payload = null;
     }
-    const result = await setFixedSchedule({ db }, { callerId, body: payload, now: new Date() });
+    const result = await setFixedSchedule(
+      { db, env: pushEnv(), fetch: pushFetch },
+      { callerId, body: payload, now: new Date() },
+    );
     if (result.ok) return json(200, result);
     return json(STATUS[result.error], result);
   } catch (error) {

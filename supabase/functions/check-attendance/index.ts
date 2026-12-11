@@ -4,16 +4,23 @@
 // - DB: Supabase가 주는 SUPABASE_DB_URL로 서버 권한 연결을 만든다(RLS를 거치지 않는다). 비밀 값은 레포에 두지 않는다.
 // - 판정과 쓰기는 core.ts의 checkAttendance가 한다. 여기서는 HTTP와 연결만 다룬다.
 // - 로그에는 오류 종류(이름·SQLSTATE)만 남긴다. 요청 본문·사용자 정보는 남기지 않는다(CLAUDE.md 보안).
+// - 원래 작업이 끝난 뒤 core가 푸시를 보낸다(#85). EXPO_ACCESS_TOKEN이 없거나 푸시가 실패해도 응답은 원래 결과 그대로다.
 //
 // 앱은 supabase.functions.invoke("check-attendance", { body: { session_id, records } })로 부른다.
 // 응답: 200 { ok: true } / 4xx { ok: false, error: <core.ts 오류 코드> } / 500 { ok: false, error: "internal" }
 import postgres from "npm:postgres@3.4.7";
 import { checkAttendance } from "./core.ts";
 import type { AttendanceDb, AttendanceSql, CheckAttendanceErrorCode } from "./core.ts";
+import type { PushFetch } from "../_shared/push.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SUPABASE_DB_URL = Deno.env.get("SUPABASE_DB_URL") ?? "";
+
+// 푸시(#85, docs/tech-stack.md 3.6): 비밀값은 요청마다 읽는다(대시보드 Secrets에 넣으면 다시 배포하지 않아도 된다).
+// 없으면 core가 푸시를 건너뛴다. fetch는 전역 fetch 그대로다.
+const pushEnv = () => ({ EXPO_ACCESS_TOKEN: Deno.env.get("EXPO_ACCESS_TOKEN") });
+const pushFetch: PushFetch = (url, init) => fetch(url, init);
 
 // 연결 풀(트랜잭션 풀러에서도 돌게 prepared statement를 쓰지 않는다)
 const sql = postgres(SUPABASE_DB_URL, { prepare: false, max: 3 });
@@ -76,7 +83,10 @@ Deno.serve(async (req) => {
     } catch {
       body = null;
     }
-    const result = await checkAttendance({ db }, { callerId, body, now: new Date() });
+    const result = await checkAttendance(
+      { db, env: pushEnv(), fetch: pushFetch },
+      { callerId, body, now: new Date() },
+    );
     if (result.ok) return json(200, result);
     return json(STATUS[result.error], result);
   } catch (error) {

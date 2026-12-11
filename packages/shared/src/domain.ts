@@ -116,9 +116,12 @@ export type PushTokenPlatform = (typeof PUSH_TOKEN_PLATFORMS)[number];
 /**
  * 알림 종류 (NOTI-02, erd 8장 "값 목록은 packages/shared에 둔다"). DB 컬럼 notifications.type은 text다.
  * feedback_added(2026-11-30 결정 5), ticket_one_left(PAY-07, 2026-12-09 결정, #73),
- * schedule_set·schedule_changed(PAY-05, SCH-04, 2026-12-11 결정 #82). payload는 NotificationPayloads를 따른다.
+ * schedule_set·schedule_changed(PAY-05, SCH-04, 2026-12-11 결정 #82),
+ * homework_created(HW-01, HW-03, 2026-12-11 결정 #85 (1)). 파일럿은 이 다섯 개뿐이다. payload는 NotificationPayloads를 따른다.
+ * 채팅 푸시 종류(CHAT_PUSH_TYPE, notification.ts)는 알림 행 종류가 아니다.
  */
 export const NOTIFICATION_TYPES = [
+  "homework_created",
   "feedback_added",
   "ticket_one_left",
   "schedule_set",
@@ -128,6 +131,8 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 /** 알림 종류별 payload 모양 (erd 8장) */
 export interface NotificationPayloads {
+  /** 숙제 등록(학생). homework_targets insert 뒤 DB 트리거가 대상 학생마다 만든다 (HW-01, HW-03, #85) */
+  homework_created: { homework_id: string };
   feedback_added: { submission_id: string };
   /** 수강권 1회 남음(학생). 출결 체크 서버 함수가 만든다 (PAY-07) */
   ticket_one_left: { ticket_id: string };

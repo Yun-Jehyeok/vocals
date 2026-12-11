@@ -31,8 +31,15 @@ begin
   delete from public.chat_members where room_id = any (rooms);
   delete from public.chat_rooms where id = any (rooms);
 
-  -- 앱에서 출결을 기록하면 생기는 1회 남음 알림(#73)
-  delete from public.notifications where user_id::text like prefix;
+  -- 앱에서 출결을 기록하면 생기는 1회 남음 알림(#73), 숙제 대상 insert 뒤 트리거(#85)가 더미 학생에게 만든 숙제 알림,
+  -- PM(트레이너)이 받은 알림. 푸시 처리 표시(notification_pushes, #85)를 먼저 지운다.
+  delete from public.notification_pushes p
+  using public.notifications n
+  where n.id = p.notification_id
+    and (n.user_id::text like prefix or n.user_id = any (trainers));
+  delete from public.notifications where user_id::text like prefix or user_id = any (trainers);
+  -- 앱에서 등록한 기기 토큰(#85): 더미 사용자·PM의 줄
+  delete from public.push_tokens where user_id::text like prefix or user_id = any (trainers);
   delete from public.feedback_comments where submission_id::text like prefix;
   delete from public.submissions where id::text like prefix;
   delete from public.videos where id::text like prefix;

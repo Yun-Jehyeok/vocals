@@ -6,6 +6,8 @@
 // 쓰기(참여 행·수강권·알림·영상 purge_after)는 db.transaction 하나 안에서 한다. 판정 실패는 트랜잭션 안에서 던져
 // 전부 되돌리고 { ok: false, error }로 돌려준다. 같은 행·수강권을 동시에 부르면 행 잠금(for update)으로 차례로 처리한다.
 // 로그를 남기지 않는다(개인정보를 다루지 않게, CLAUDE.md 보안).
+// 트랜잭션이 끝난 뒤 공통 보내기 동작으로 그 알림(ticket_one_left)을 푸시로 보낸다(#85, erd 8장). deps.env·deps.fetch가
+// 없으면 건너뛰고, 푸시가 실패해도 결과는 그대로다.
 import {
   ATTENDANCE_STATUSES,
   canRecordAttendance,
@@ -23,6 +25,8 @@ import type {
   NotificationPayloads,
   TicketStatus,
 } from "@vocals/shared";
+import { pushPendingAfterWork } from "../_shared/push.ts";
+import type { PushDeps } from "../_shared/push.ts";
 
 export interface AttendanceSql {
   query<R>(sql: string, params?: unknown[]): Promise<{ rows: R[] }>;
@@ -237,7 +241,7 @@ async function record(
     ticket.remaining_sessions = after.remaining_sessions;
     ticket.status = after.status;
 
-    // 1회 남음 알림 행 (PAY-07, erd 8장). 푸시는 알림 이슈에서 보낸다
+    // 1회 남음 알림 행 (PAY-07, erd 8장). 푸시는 트랜잭션이 끝난 뒤 보낸다(#85)
     if (after.one_left) {
       const payload: NotificationPayloads["ticket_one_left"] = { ticket_id: ticket.id };
       await tx.query(
@@ -275,7 +279,7 @@ async function record(
  * 한 회차의 미체크 참여 행들을 처음 기록한다 (ATT-01~03). 하나라도 실패하면 아무것도 바꾸지 않는다.
  */
 export async function checkAttendance(
-  deps: { db: AttendanceDb },
+  deps: { db: AttendanceDb } & PushDeps,
   input: CheckAttendanceInput,
 ): Promise<CheckAttendanceResult> {
   const { callerId, body, now } = input;
@@ -288,9 +292,11 @@ export async function checkAttendance(
     await deps.db.transaction((tx) =>
       record(tx, parsed.sessionId, parsed.records, callerId.toLowerCase(), now),
     );
-    return { ok: true };
   } catch (error) {
     if (error instanceof Rejected) return { ok: false, error: error.code };
     throw error;
   }
+  // 푸시 (NOTI-02, #85): 트랜잭션이 끝난 뒤. 실패해도 출결 결과는 성공 그대로
+  await pushPendingAfterWork(deps.db, deps);
+  return { ok: true };
 }
