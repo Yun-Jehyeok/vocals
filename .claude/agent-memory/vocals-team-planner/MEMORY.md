@@ -7,3 +7,5 @@
 - 숙제 등록은 `homeworks` insert와 `homework_targets` insert 두 번의 클라이언트 쓰기다. 숙제는 지울 수 없으니 대상 연결 실패는 다시 시도로 복구한다. (#71)
 - 이 환경에서 node_modules 없이 `pnpm format`을 돌리면 전역 prettier가 docs 밖 파일까지 고친다. 먼저 `pnpm install --frozen-lockfile` 뒤 `pnpm exec prettier --check docs/`로 확인한다(#73).
 - 새 worktree에서 `pnpm check:harness`를 처음 돌리면 node_modules가 없어 erd-drift가 실패한다. 먼저 `pnpm install --frozen-lockfile`(#73).
+- 새 worktree에서는 `pnpm check:harness` 전에 `pnpm install --frozen-lockfile`을 한다. 안 하면 check-erd-drift가 @electric-sql/pglite를 못 찾는다(#81).
+- 이 환경의 `gh issue view`(GraphQL)는 403. 이슈 읽기·댓글은 `gh api repos/Yun-Jehyeok/vocals/issues/<n>`(REST)로 한다(#81).
