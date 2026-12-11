@@ -213,7 +213,18 @@ export type MuxDouble = {
   uploadUrls: string[];
 };
 
-export function muxDouble(options: { failUploads?: boolean } = {}): MuxDouble {
+/**
+ * options는 부를 때마다 읽는다(테스트 중에 바꿀 수 있다).
+ * failUploads: 업로드 만들기 500. failUploadsWith: 업로드 만들기 응답을 바꾼다(네트워크 오류는 throw).
+ * failDeletes: 자산 삭제 500.
+ */
+export function muxDouble(
+  options: {
+    failUploads?: boolean;
+    failUploadsWith?: "throw" | "no_url" | "http_url";
+    failDeletes?: boolean;
+  } = {},
+): MuxDouble {
   const calls: MuxCall[] = [];
   const uploadUrls: string[] = [];
   let seq = 0;
@@ -249,6 +260,13 @@ export function muxDouble(options: { failUploads?: boolean } = {}): MuxDouble {
     if (parsed.host !== "api.mux.com") return json(404, { error: { messages: ["not mux"] } });
     if (method === "POST" && parsed.pathname === "/video/v1/uploads") {
       if (options.failUploads) return json(500, { error: { type: "internal" } });
+      if (options.failUploadsWith === "throw") throw new TypeError("network error (QA 대역)");
+      if (options.failUploadsWith === "no_url")
+        return json(201, { data: { id: "qa76up-nourl", status: "waiting" } });
+      if (options.failUploadsWith === "http_url")
+        return json(201, {
+          data: { id: "qa76up-http", url: "http://storage.googleapis.com/x", status: "waiting" },
+        });
       seq += 1;
       const uploadUrl = `https://storage.googleapis.com/qa76-mux-uploads/upload-${seq}?upload_id=qa76up${seq}`;
       uploadUrls.push(uploadUrl);
@@ -264,8 +282,10 @@ export function muxDouble(options: { failUploads?: boolean } = {}): MuxDouble {
         },
       });
     }
-    if (method === "DELETE" && /^\/video\/v1\/assets\/[^/]+$/.test(parsed.pathname))
+    if (method === "DELETE" && /^\/video\/v1\/assets\/[^/]+$/.test(parsed.pathname)) {
+      if (options.failDeletes) return json(500, { error: { type: "internal" } });
       return new Response(null, { status: 204 });
+    }
     const playback = parsed.pathname.match(/^\/video\/v1\/playback-ids\/([^/]+)$/);
     if (method === "GET" && playback) {
       return json(200, {

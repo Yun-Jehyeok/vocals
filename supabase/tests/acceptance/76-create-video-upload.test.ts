@@ -411,3 +411,37 @@ describe("#76 5 NFR-04 Mux 비밀값이 없으면 create-video-upload는 not_con
     });
   });
 });
+
+// ===========================================================================
+// QA 판정 단계 추가 (#76): Mux가 업로드 주소를 주지 못하면 행이 남지 않는다
+// 근거: erd 5장 "업로드·재생" — videos 행은 업로드 주소를 주기 전에 uploading으로 만든다(주소를 못 주면 웹훅이 올 일이 없어
+//   uploading으로 영영 남는다), tech-stack 3.3 "Mux 연결 방식". 오류 코드 이름은 문서에 없어 보지 않는다(ok: false만).
+// ===========================================================================
+
+describe("#76 1 3 NFR-03 Mux 업로드 만들기가 실패하면 오류를 돌려주고 videos 행을 남기지 않는다", () => {
+  it.each<[string, Parameters<typeof muxDouble>[0]]>([
+    ["Mux 500", { failUploads: true }],
+    ["Mux에 닿지 못함(네트워크 오류)", { failUploadsWith: "throw" }],
+    ["응답에 업로드 주소 없음", { failUploadsWith: "no_url" }],
+    ["업로드 주소가 https가 아님", { failUploadsWith: "http_url" }],
+  ])(
+    "NFR-03 %s: 예시(T1)·연습(학생A·HW1) 모두 ok가 아니고 표가 그대로다",
+    async (_label, options) => {
+      await world(
+        async (ctx) => {
+          for (const [caller, body] of [
+            [U.T1, EXAMPLE],
+            [U.SA, practice(HW.HW1)],
+          ] as const) {
+            const before = await snapshot(ctx.tx);
+            const result = await ctx.call(caller, body);
+            expect(result.ok).toBe(false);
+            expect(await snapshot(ctx.tx)).toEqual(before);
+          }
+          expect(uploadCalls(ctx.mux)).toHaveLength(2);
+        },
+        { mux: muxDouble(options) },
+      );
+    },
+  );
+});

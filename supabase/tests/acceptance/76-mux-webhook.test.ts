@@ -450,3 +450,61 @@ describe("#76 10 HW-09 ready·failed 행은 다시 바뀌지 않고, 모르는 p
     });
   });
 });
+
+// ===========================================================================
+// QA 판정 단계 추가 (#76)
+// - 7: failed와 자산 삭제는 함께 일어난다(erd 5장 "길이가 벗어나면 failed로 두고 Mux 자산을 지운다").
+//   삭제가 실패하면 성공으로 답하지 않는다(Mux가 다시 보내게). 다시 온 이벤트에서 삭제가 되면 failed다.
+// - 6·NFR-04: storage_key는 signed 재생 ID다(erd 5장, tech-stack 3.3 "public 재생 ID를 만들지 않음").
+//   signed 재생 ID가 없는 자산은 ready가 되지 않고 public 재생 ID가 storage_key에 들어가지 않는다.
+// ===========================================================================
+
+describe("#76 7 HW-08 길이가 벗어난 자산의 삭제가 실패하면 성공으로 답하지 않고, 다시 온 이벤트에서 지우고 failed가 된다", () => {
+  it("HW-08 삭제 500 → ok 아님, 행은 uploading 그대로 → 같은 이벤트 재전송(삭제 성공) → failed, 삭제 요청 2번", async () => {
+    const failing = { failDeletes: true };
+    await world(async (ctx) => {
+      const mux = muxDouble(failing);
+      // 대역을 바꿔 끼운 world: ctx.send는 ctx.mux를 쓰므로 같은 대역을 직접 부른다
+      const muxWebhook = await loadMuxWebhook();
+      const videoDb = savepointDb(ctx.tx);
+      const event = assetReady(VID.EX, 312.75);
+      const rawBody = JSON.stringify(event);
+      const send = async () => {
+        const r = await muxWebhook(
+          { db: videoDb, env: ENV, fetch: mux.fetch },
+          { rawBody, signature: signWebhook(rawBody, NOW, ENV.MUX_WEBHOOK_SECRET), now: NOW },
+        );
+        await asService(ctx.tx);
+        return r;
+      };
+      const first = await send();
+      expect(first.ok).toBe(false);
+      expect((await ctx.video(VID.EX))?.upload_status).toBe("uploading");
+      expect(deletes(mux)).toHaveLength(1);
+
+      failing.failDeletes = false;
+      expect(await send()).toMatchObject({ ok: true });
+      expect((await ctx.video(VID.EX))?.upload_status).toBe("failed");
+      expect(deletes(mux)).toHaveLength(2);
+      expect(deletes(mux)[1]?.path).toBe(
+        `/video/v1/assets/${encodeURIComponent(assetIdOf(playbackIdFor(VID.EX)))}`,
+      );
+    });
+  });
+});
+
+describe("#76 6 NFR-04 signed 재생 ID가 없는 '자산 준비'는 ready가 되지 않고 public 재생 ID를 저장하지 않는다", () => {
+  it.each<[string, unknown]>([
+    ["public 재생 ID만", [{ id: "qa76public1", policy: "public" }]],
+    ["재생 ID 없음", []],
+  ])("NFR-04 %s → ready 아님, storage_key 비어 있음", async (_label, playbackIds) => {
+    await world(async (ctx) => {
+      expect(await ctx.send(assetReady(VID.EX, 41.6, { playback_ids: playbackIds }))).toMatchObject(
+        { ok: true },
+      );
+      const row = await ctx.video(VID.EX);
+      expect(row?.upload_status).not.toBe("ready");
+      expect(row?.storage_key).toBeNull();
+    });
+  });
+});

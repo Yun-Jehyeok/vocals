@@ -946,6 +946,9 @@ const SHARED_LIBRARIES = [
   "expo-linking",
   "expo-constants",
   "expo-modules-core",
+  // expo 기본 모듈을 다시 읽으면 winter 런타임이 전역 fetch를 expo/fetch로 바꿔 끼워 업로드 대역(전역 fetch)이 가려진다.
+  // 앱은 전역 fetch를 그대로 쓰므로(실기기에서는 그 자리가 expo/fetch) 한 번 읽은 expo를 나눠 써서 대역을 유지한다.
+  "expo",
 ];
 const MOCKED_BY_PRESET = new Set(["expo-modules-core"]);
 const sharedLibs = new Map<string, unknown>();
