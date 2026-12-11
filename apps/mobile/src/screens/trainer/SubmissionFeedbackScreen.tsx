@@ -147,6 +147,8 @@ function Feedback({
   const reduceMotion = useReduceMotion();
   const player = useRef<PlayerHandle | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
+  // 스크롤 안 세로 위치: 내용 묶음(플레이어·시점 표시 줄 아래) + 그 안의 피드백 섹션
+  const contentY = useRef(0);
   const sectionY = useRef(0);
   const rowY = useRef(new Map<string, number>());
   const mounted = useRef(true);
@@ -163,7 +165,6 @@ function Feedback({
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
-  const [scrollTo, setScrollTo] = useState<string | null>(null);
 
   const comments = useMemo(
     () => orderedComments([...submission.comments, ...sent]),
@@ -193,17 +194,17 @@ function Feedback({
     scroll.current?.scrollTo({ y: 0, animated: !reduceMotion });
   };
 
-  // 보낸 줄로 스크롤(그 줄의 자리를 안 뒤)
-  useEffect(() => {
-    if (!scrollTo) return;
-    const y = rowY.current.get(scrollTo);
-    if (y === undefined) return;
+  // 보낸 줄로 스크롤: 그 줄의 자리를 안 뒤(onLayout) 옮긴다
+  const scrollToRef = useRef<string | null>(null);
+  const onRowLayout = (id: string, y: number) => {
+    rowY.current.set(id, y);
+    if (scrollToRef.current !== id) return;
+    scrollToRef.current = null;
     scroll.current?.scrollTo({
-      y: Math.max(0, sectionY.current + y - 24),
+      y: Math.max(0, contentY.current + sectionY.current + y - spacing.space6),
       animated: !reduceMotion,
     });
-    setScrollTo(null);
-  });
+  };
 
   const send = async () => {
     if (!client || body === null || sending) return;
@@ -220,7 +221,7 @@ function Feedback({
       setSent((rows) => [...rows, row]);
       setDraft("");
       setHighlightId(row.id);
-      setScrollTo(row.id);
+      scrollToRef.current = row.id;
       AccessibilityInfo.announceForAccessibility(SEND_DONE);
       // T-06 "새 숙제 제출"·T-17 피드백 여부를 다시 읽는다
       changed();
@@ -279,7 +280,12 @@ function Feedback({
       <ScrollView ref={scroll} style={ts.fill} keyboardShouldPersistTaps="handled">
         <VideoPlayer videoId={submission.video_id} handleRef={player} events={events} />
         <TimeMarkerBar durationSec={duration} comments={comments} draftSec={draftSec} />
-        <View style={styles.content}>
+        <View
+          style={styles.content}
+          onLayout={(e) => {
+            contentY.current = e.nativeEvent.layout.y;
+          }}
+        >
           <View style={styles.head}>
             <View style={styles.studentLine}>
               <Avatar
@@ -320,7 +326,7 @@ function Feedback({
               now={now}
               onSeek={seek}
               highlightId={highlightId}
-              onRowLayout={(id, y) => rowY.current.set(id, y)}
+              onRowLayout={onRowLayout}
               empty={{
                 title: "아직 단 코멘트가 없어요",
                 description:

@@ -234,6 +234,7 @@ export type ComposerTime =
   | { kind: "removed" };
 
 const COUNTER_FROM = 900;
+const withCommas = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const SEND_ERROR = "코멘트를 보내지 못했어요. 쓴 글은 그대로 있어요. 다시 보내 주세요.";
 
 /**
@@ -338,7 +339,7 @@ export function FeedbackComposer({
             {over ? "1,000자까지 보낼 수 있어요." : ""}
           </Text>
           <Text style={[styles.caption, styles.counter, over && styles.dangerText]}>
-            {`${length.toLocaleString("en-US")} / 1,000`}
+            {`${withCommas(length)} / ${withCommas(MAX_FEEDBACK_BODY_LENGTH)}`}
           </Text>
         </View>
       ) : null}

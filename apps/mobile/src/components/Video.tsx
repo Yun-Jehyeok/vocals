@@ -256,7 +256,7 @@ export function VideoPlayer({
   const [state, setState] = useState<{ key: string; value: PlayState } | null>(null);
   const key = `${videoId}:${attempt}`;
   const playerRef = useRef<ExpoPlayer | null>(null);
-  const pendingSeek = useRef<number | null>(null);
+  const pendingSeekRef = useRef<number | null>(null);
   const eventsRef = useRef(events);
   useEffect(() => {
     eventsRef.current = events;
@@ -268,13 +268,13 @@ export function VideoPlayer({
       seekTo: (seconds) => {
         const player = playerRef.current;
         if (!player) {
-          pendingSeek.current = seconds;
+          pendingSeekRef.current = seconds;
           return;
         }
         try {
           player.currentTime = seconds;
         } catch {
-          pendingSeek.current = seconds;
+          pendingSeekRef.current = seconds;
         }
       },
     };
@@ -302,7 +302,7 @@ export function VideoPlayer({
         <PlayerSurface
           url={value.url}
           playerRef={playerRef}
-          pendingSeek={pendingSeek}
+          pendingSeekRef={pendingSeekRef}
           eventsRef={eventsRef}
         />
       ) : value.kind === "loading" ? (
@@ -330,19 +330,19 @@ export function VideoPlayer({
 function PlayerSurface({
   url,
   playerRef,
-  pendingSeek,
+  pendingSeekRef,
   eventsRef,
 }: {
   url: string;
   playerRef: MutableRefObject<ExpoPlayer | null>;
-  pendingSeek: MutableRefObject<number | null>;
+  pendingSeekRef: MutableRefObject<number | null>;
   eventsRef: MutableRefObject<PlaybackEvents | undefined>;
 }) {
   const player = useVideoPlayer(url, (p) => {
     // 멈춘 동안 위치가 바뀌면 알 수 있게(timeUpdate는 이 간격으로 온다)
     p.timeUpdateEventInterval = 0.5;
-    const start = pendingSeek.current;
-    pendingSeek.current = null;
+    const start = pendingSeekRef.current;
+    pendingSeekRef.current = null;
     if (start !== null) p.currentTime = start;
     p.play();
   });
