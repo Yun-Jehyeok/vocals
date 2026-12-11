@@ -457,7 +457,10 @@ erDiagram
   - `homework_targets`: 학생은 그 회차에 참여 행이 있는 학생이고, (숙제, 학생)은 하나다.
   - `homework_videos`: 영상은 숙제 트레이너가 올린 `example`·`ready` 영상이고, (숙제, 영상)은 하나다. (`ready` 조건은 팀장 결정 2026-12-11, #76. 기존 행은 그대로 둔다)
   - `submissions`: 영상은 제출한 학생이 올린 `practice`·`ready` 영상이고, 그 `ticket_id`는 그 학생의 숙제 회차 참여 행의 수강권이다. 학생은 숙제 대상이다. 영상 하나는 제출 하나에만 쓰인다. `question`은 비었거나, 앞뒤 공백이 없고 비어 있지 않은 500자 이하 글이다(HW-13, 팀장 결정 2026-12-11, #76).
-  - `feedback_comments`: `author_id`는 숙제 트레이너다. `body`는 비어 있지 않고, `at_sec`은 비었거나 0 이상 영상 `duration_sec` 이하다.
+  - `feedback_comments`: `author_id`는 숙제 트레이너다. `body`는 비어 있지 않고, `at_sec`은 비었거나 0 이상 영상 `duration_sec` 이하다. `body`는 앞뒤 공백이 없고 1000자 이하다(HW-10, 팀장 결정 2026-12-11, #83. 기존 행은 그대로 둔다).
+- 피드백 (HW-10, 팀장 결정 2026-12-11, #83)
+  - 시점 코멘트의 `at_sec`은 트레이너가 멈춘 재생 위치의 초를 내림한 값이다.
+  - `feedback_comments` insert 뒤 DB 트리거가 그 제출의 학생에게 `feedback_added` 알림 행을 만든다(8장). 피드백 쓰기는 클라이언트 직접 그대로다.
 
 ## 6. 정산
 
@@ -656,6 +659,7 @@ erDiagram
 - 기기 토큰은 서버가 쓴다. 한 기기에서 다른 계정으로 로그인하면 이전 사용자의 줄을 정리해야 해서 클라이언트가 직접 쓰지 않는다. `token`은 고유하다. 본인만 자기 토큰을 본다. (NOTI-01)
 - 정한 `type`과 `payload` (나머지는 알림 서버 함수 이슈에서)
   - `feedback_added`: `{ "submission_id": uuid }` — 피드백 도착(학생). (팀장 결정 2026-11-30, #63)
+    - `feedback_comments` insert 뒤 DB 트리거가 만든다. 받는 사람은 그 제출의 학생이다. 그 학생에게 같은 `submission_id`의 읽지 않은(`read_at` 없음) `feedback_added`가 이미 있으면 만들지 않는다(코멘트 여러 개에 알림 하나). 누르면 S-16으로 간다. 학생이 S-16을 열면 그 제출의 읽지 않은 `feedback_added`의 `read_at`을 앱이 채운다. 푸시 보내기는 알림 이슈(#85)에서 한다. (팀장 결정 2026-12-11, #83)
   - `ticket_one_left`: `{ "ticket_id": uuid }` — 수강권 1회 남음(학생, PAY-07). 차감으로 `remaining_sessions`가 1이 될 때 출결 체크 서버 함수가 만든다. 누르면 S-07 수강권 상세로 간다. (팀장 결정 2026-12-09, #73)
   - `schedule_set`: `{ "ticket_id": uuid }` — 트레이너가 첫 고정 일정을 입력함(파일럿 발급 포함, 학생, PAY-05, PLT-03). `schedule_changed`: `{ "ticket_id": uuid }` — 고정 일정이 바뀜(학생, SCH-04). 둘 다 `set-fixed-schedule`이 만들고, 누르면 S-07로 간다. (팀장 결정 2026-12-11, #82)
 - 알림은 서버가 만든다. 받은 사람만 보고, 받은 사람은 `read_at`만 채운다(비어 있을 때 한 번). 알림은 지우지 않는다(화면 C-06). (NOTI-02)
