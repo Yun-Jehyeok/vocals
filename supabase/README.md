@@ -3,6 +3,7 @@
 - `migrations/` — DB 스키마 (`docs/erd.md` 기준). 실제 Supabase에 그대로 적용할 수 있는 SQL이다.
 - `seed.sql` — 로컬 개발·테스트용 더미 데이터. 원격(테스트·운영) DB에는 넣지 않는다.
 - `test-project/` — 테스트 프로젝트(`vocals-test`) 전용 더미 데이터와 지우는 SQL(이슈 #63). PM이 직접 적용한다(아래 "테스트 프로젝트 더미 데이터"). 로컬 `pnpm db:reset`·CI는 쓰지 않는다.
+- `ops/` — 파일럿 운영 SQL(트레이너 승인·파일럿 지정·신고 처리·심사원 계정 정리, 이슈 #80). 운영 프로젝트 ref가 정해진 뒤 PM이 직접 적용한다. 절차는 `ops/README.md`. 로컬 `pnpm db:reset`·CI는 쓰지 않는다.
 - `config.toml` — Supabase CLI 설정. 테스트 프로젝트에 마이그레이션을 올릴 때만 쓴다(아래 "테스트 프로젝트에 올리기").
 - `tests/` — 권한(RLS)·스키마 테스트와 로컬 DB용 Supabase shim
 - `tests/acceptance/` — 이슈별 인수 테스트. QA만 쓴다(아래 "인수 테스트")

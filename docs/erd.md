@@ -133,6 +133,9 @@ erDiagram
 - 탈퇴하면 `users.status = withdrawn`, `user_account_records`의 `withdrawn_at = 탈퇴일`, `purge_after = 탈퇴일 + 약 6개월`로 두고, 그날이 지나면 계정 정보와 영상을 지운다. 영상은 용도(`profile`·`example`·`practice`)와 관계없이 지운다(5장). (PM 결정 2026-11-21) 결제·정산 기록은 법정 기간 동안 남긴다. (AUTH-08)
 - 승인 전(`pending`)에는 `link_slug`로 프로필을 열 수 없다. 목록에는 `approved`이면서 `listed = true`인 트레이너만 나온다. (AUTH-05, MKT-01, MKT-07)
 - `link_slug`는 서버가 만들고 아무도 바꿀 수 없다. (TRN-02)
+  - `trainer_profiles` 행을 만들 때 DB 기본값으로 생긴다. 파일럿 승인 SQL(#80)은 `link_slug`를 만들지도 바꾸지도 않고, `display_name`·`region_id`가 비어 있으면 승인하지 않고 멈춘다. (팀장 결정 2026-12-10, #80)
+- 파일럿 운영자 계정(팀장 결정 2026-12-10, #80): 운영자 화면이 생기기 전까지 처리자 컬럼(`reports.handled_by`, `user_restrictions.restricted_by`·`lifted_by`, `messages.hidden_by`)에 넣을 운영자로, 로그인 수단 없는 `users` 행 1개(`role = admin`)를 SQL로 만든다. `auth.users`에는 id와 로그인할 수 없는 이메일만 넣고 `auth.identities`는 만들지 않는다. 운영 DB 적용은 PM 승인 뒤에 한다. (ADM-04)
+- 파일럿 심사원 계정 정리(팀장 결정 2026-12-10, #80): 사용자 id를 지정해 그 사람의 `public` 행만 지우고 `auth.users`·`auth.identities`는 남긴다. 다른 사용자와 이어진 행이 하나라도 있으면 지우지 않고 멈춘다. 탈퇴(AUTH-08)가 아니라 PM 소유 데모 계정의 테스트 데이터 정리다. 운영 DB 적용은 PM 승인 뒤에 한다.
 - 정지(`suspended`)된 트레이너도 자기 `trainer_profiles`, `trainer_genres` 등 프로필 내용을 고칠 수 있다. 공개 범위만 좁아진다. (ADM-02)
 - 탈퇴한 사용자(`users.status = withdrawn`)는 자기 정보를 고칠 수 없다: `users`의 닉네임·프로필 사진, 트레이너 프로필·장르·사업자 정보 모두. (AUTH-07)
 - 정지(`suspended`)된 트레이너의 프로필은 본인, 운영자, 그 트레이너와 수강 관계(`enrollments`)가 있는 학생만 본다. 프로필 화면(S-01)에 함께 나오는 장르(`trainer_genres`)와 판매 중인 상품(`lesson_products`)도 같은 기준이다. (ADM-02)
