@@ -9,10 +9,27 @@ do $cleanup71$
 declare
   prefix constant text := '00000000-0000-4071-b%';
   trainers uuid[];
+  rooms uuid[];
 begin
   select coalesce(array_agg(tp.user_id), '{}') into trainers
   from public.trainer_profiles tp
   where tp.link_slug = 'dummy71-trainer';
+
+  -- 채팅(#84): 수강권 트리거가 만든 단체 채팅방(id가 더미가 아니다)과, 앱에서 더미 사용자·PM이 연 1:1 대화.
+  -- 그 방의 메시지·참여 행을 먼저 지운다(PM users 행을 지우려면 PM의 참여 행·메시지가 없어야 한다).
+  select coalesce(array_agg(r.id), '{}') into rooms
+  from public.chat_rooms r
+  where r.trainer_id::text like prefix
+    or r.trainer_id = any (trainers)
+    or exists (
+      select 1
+      from public.chat_members m
+      where m.room_id = r.id
+        and (m.user_id::text like prefix or m.user_id = any (trainers))
+    );
+  delete from public.messages where room_id = any (rooms);
+  delete from public.chat_members where room_id = any (rooms);
+  delete from public.chat_rooms where id = any (rooms);
 
   -- 앱에서 출결을 기록하면 생기는 1회 남음 알림(#73)
   delete from public.notifications where user_id::text like prefix;

@@ -10,3 +10,4 @@ export * from "./trainer-link.ts";
 export * from "./fixed-schedule.ts";
 export * from "./video.ts";
 export * from "./feedback.ts";
+export * from "./chat.ts";
