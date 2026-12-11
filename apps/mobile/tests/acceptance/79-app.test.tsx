@@ -1077,6 +1077,23 @@ describe("#79 C2 C-05 프로필 설정 — AUTH-06 (screens C-05, 팀장 결정 
     expect(signupBodies()[0]?.role).toBe("student");
     await app.lib.waitFor(() => expect(pathname(app)).toBe(returnTo), { timeout: 3000 });
   });
+  // QA 추가(판정): returnTo는 "부른 화면"(앱 안 경로, screens C-05·#81)만 받는다. 앱 밖 주소는 따르지 않고 학생 첫 화면(B3)으로 간다
+  it.each(["https://evil.example/x", "//evil.example/x", "vocals://trainer/x", "javascript:void"])(
+    "AUTH-02 링크 진입 C-05: returnTo가 앱 안 경로가 아니면(%s) 따르지 않고 S-05로 간다",
+    async (returnTo) => {
+      const app = await loginToC04();
+      await openRoute(
+        app,
+        `${staticRoute([/signup/, /profile/])}?entry=link&returnTo=${encodeURIComponent(returnTo)}`,
+      );
+      await type(app, NICK, "링크고래");
+      await pressButton(app, FINISH);
+      await app.lib.waitFor(() => expect(signupBodies()).toHaveLength(1), { timeout: 3000 });
+      expect(await app.screen.findByText(S05_LEAD, {}, { timeout: 3000 })).toBeOnTheScreen();
+      expect(pathname(app)).not.toContain("evil");
+      expect(pathname(app)).not.toContain(returnTo);
+    },
+  );
 });
 
 // ===========================================================================
@@ -1430,6 +1447,38 @@ describe("#79 C5 T-03 프로필 편집 — TRN-01, TRN-08, MKT-07 (screens T-03,
     // users update는 사진 칸만(닉네임·역할·상태를 쓰지 않는다)
     for (const p of payloads("users", "update"))
       expect(Object.keys(p).filter((k) => k !== "profile_image_url")).toEqual([]);
+  });
+  // QA 추가(판정): 이전 파일은 새 주소가 저장된 뒤에만 지운다(팀장 결정 4 "사진을 바꾸면"). 저장이 실패하면 지금 쓰는 사진이 남아야 한다
+  it("TRN-01 사진을 바꾼 뒤 users 저장이 실패하면 이전 파일을 지우지 않고, 안내가 보인다(팀장 결정 4)", async () => {
+    const oldPath = `${ME}/old-photo.jpg`;
+    const app = await loginToT02({ approval: "pending", photo: publicUrlOf(oldPath) });
+    await toT03(app);
+    await pressButton(app, PHOTO);
+    await app.lib.waitFor(() => expect(d().uploads).toHaveLength(1), { timeout: 3000 });
+    d().failWrite = (t, op) => (t === "users" && op === "update" ? "QA 대역: 저장 실패" : null);
+    await pressButton(app, SAVE);
+    await app.lib.waitFor(() => expect(alerts(app).length).toBeGreaterThan(0), { timeout: 3000 });
+    await flush(app);
+    expect(
+      d().removes.flatMap((r) => (r.bucket === "profile-images" ? r.paths : [])),
+    ).not.toContain(oldPath);
+  });
+  it("TRN-01 저장하기 전에 사진을 두 번 고르면 처음 올린 파일만 지우고, 지금 쓰는 사진은 저장 전까지 지우지 않는다(팀장 결정 4)", async () => {
+    const oldPath = `${ME}/old-photo.jpg`;
+    const app = await loginToT02({ approval: "pending", photo: publicUrlOf(oldPath) });
+    await toT03(app);
+    await pressButton(app, PHOTO);
+    await app.lib.waitFor(() => expect(d().uploads).toHaveLength(1), { timeout: 3000 });
+    await pressButton(app, PHOTO);
+    await app.lib.waitFor(() => expect(d().uploads).toHaveLength(2), { timeout: 3000 });
+    const [first, second] = d().uploads as unknown as [{ path: string }, { path: string }];
+    const removed = () =>
+      d().removes.flatMap((r) => (r.bucket === "profile-images" ? r.paths : []));
+    await app.lib.waitFor(() => expect(removed()).toContain(first.path), { timeout: 3000 });
+    expect(removed()).not.toContain(oldPath);
+    expect(removed()).not.toContain(second.path);
+    // 지우는 파일은 모두 내 폴더 안이다(저장소 정책: 본인 폴더만)
+    for (const path of removed()) expect(path.startsWith(`${ME}/`)).toBe(true);
   });
 });
 

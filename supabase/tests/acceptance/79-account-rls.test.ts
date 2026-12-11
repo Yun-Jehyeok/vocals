@@ -479,6 +479,72 @@ describe("#79 A6 탈퇴한 트레이너는 T-03 항목을 고치지 못한다 �
   });
 });
 
+// QA 추가(판정): T-03 저장 쓰기(trainer_profiles update·trainer_genres insert/delete·users.profile_image_url)는 본인 것만.
+// 기존 trainer-genres/trainer-profiles 테스트는 approved 대상이다. #79로 생긴 pending·rejected 대상을 더한다.
+describe("#79 A6 다른 사람의 T-03 항목은 고치지 못한다(pending·rejected 대상) — TRN-01, TRN-08, MKT-07", () => {
+  const targets = [
+    ["pending", SEED.trainerPending],
+    ["rejected", SEED.trainerRejected],
+  ] as const;
+  const others = [
+    ["다른 트레이너(approved)", asUser(SEED.trainerApproved)],
+    ["학생", asUser(SEED.student1)],
+    ["가입 중(users 행 없음)", asUser(U79.NEW)],
+    ["anon", anon],
+  ] as const;
+  const cases = targets.flatMap(([state, target]) =>
+    others.map(([who, actor]) => [state, target, who, actor] as const),
+  );
+  it.each(cases)(
+    "%s 트레이너의 trainer_profiles 내용을 %s가 고치면 차단",
+    async (_s, target, _w, actor) => {
+      expect(
+        await attempt(getDb(), actor, "update", {
+          sql: `update public.trainer_profiles set display_name = 'QA79 침입' where user_id = $1`,
+          params: [target],
+        }),
+      ).toBe("deny");
+    },
+  );
+  it.each(cases)("%s 트레이너에게 %s가 장르를 붙이면 차단", async (_s, target, _w, actor) => {
+    expect(
+      await attempt(getDb(), actor, "insert", {
+        sql: `insert into public.trainer_genres (trainer_id, genre_id)
+              select $1, g.id from public.genres g
+               where not exists (select 1 from public.trainer_genres t where t.trainer_id = $1 and t.genre_id = g.id)
+               limit 1`,
+        params: [target],
+      }),
+    ).toBe("deny");
+  });
+  it.each(cases)("%s 트레이너의 장르를 %s가 지우면 차단", async (_s, target, _w, actor) => {
+    expect(
+      await attempt(getDb(), actor, "delete", {
+        sql: `delete from public.trainer_genres where trainer_id = $1`,
+        params: [target],
+        setup: async (tx) => {
+          await tx.query(
+            `insert into public.trainer_genres (trainer_id, genre_id)
+             select $1, min(id) from public.genres on conflict do nothing`,
+            [target],
+          );
+        },
+      }),
+    ).toBe("deny");
+  });
+  it.each(cases)(
+    "%s 트레이너의 users.profile_image_url을 %s가 고치면 차단",
+    async (_s, target, _w, actor) => {
+      expect(
+        await attempt(getDb(), actor, "update", {
+          sql: `update public.users set profile_image_url = null where id = $1`,
+          params: [target],
+        }),
+      ).toBe("deny");
+    },
+  );
+});
+
 describe("#79 A6 사업자 정보는 pending일 때만 본인이 고친다(기존 정책 회귀) — AUTH-04", () => {
   const updateBusiness = (id: string): OpCase => ({
     sql: `update public.trainer_business_profiles
@@ -648,6 +714,52 @@ describe("#79 A7 버킷 밖·다른 버킷에는 이번 정책으로 쓰지 못�
     };
     expect(await attempt(getDb(), asUser(SEED.student1), "insert", top)).toBe("deny");
   });
+});
+
+// QA 추가(판정): 경계값 — 폴더 깊이, 옮기기·덮어쓰기(update), 다른 사람 폴더 목록 보기(팀장 결정 4 "본인 폴더만")
+describe("#79 A7 경계: 하위 폴더·옮기기·남의 폴더 목록 — AUTH-06, AUTH-07 (팀장 결정 4)", () => {
+  it("AUTH-06 본인 폴더 아래 하위 폴더(<내 id>/sub/x.jpg)에 올리면 차단(경로는 <user_id>/<파일> 한 단계)", async () => {
+    const nested: OpCase = {
+      sql: `insert into storage.objects (bucket_id, name, owner_id, metadata)
+            values ('${BUCKET}', $1, $2, '{"mimetype":"image/jpeg","size":120000}')`,
+      params: [`${SEED.student1}/sub/x.jpg`, SEED.student1],
+    };
+    expect(await attempt(getDb(), asUser(SEED.student1), "insert", nested)).toBe("deny");
+  });
+  it.each<[string, string, string]>([
+    ["남의 파일을 내 폴더로 옮기기", SEED.trainerPending, SEED.student1],
+    ["내 파일을 남의 폴더로 옮기기", SEED.student1, SEED.trainerPending],
+    [
+      "내 파일을 내 폴더 안에서 이름 바꾸기(덮어쓰기·옮기기 정책 없음)",
+      SEED.student1,
+      SEED.student1,
+    ],
+  ])("AUTH-06 학생이 %s(update) → 차단", async (_name, fromOwner, toOwner) => {
+    const move: OpCase = {
+      sql: `update storage.objects set name = $2
+             where bucket_id = '${BUCKET}' and name = $1`,
+      params: [OBJ(fromOwner, "old.jpg"), OBJ(toOwner, "moved.jpg")],
+      setup: existing(fromOwner),
+    };
+    expect(await attempt(getDb(), asUser(SEED.student1), "update", move)).toBe("deny");
+  });
+  it.each<[string, Actor, string, "allow" | "deny"]>([
+    ["학생이 자기 폴더", asUser(SEED.student1), SEED.student1, "allow"],
+    ["학생이 트레이너 폴더", asUser(SEED.student1), SEED.trainerPending, "deny"],
+    ["가입 중 사용자가 학생 폴더", asUser(U79.NEW), SEED.student1, "deny"],
+    ["anon이 학생 폴더", anon, SEED.student1, "deny"],
+    ["탈퇴 학생이 자기 폴더", asUser(U79.WD_STUDENT), U79.WD_STUDENT, "deny"],
+  ])(
+    "AUTH-06 storage.objects 행 보기(목록·지우기 전 확인): %s → %s (공개 주소 읽기는 Storage API가 따로 준다)",
+    async (_name, actor, owner, expected) => {
+      const list: OpCase = {
+        sql: `select name from storage.objects where bucket_id = '${BUCKET}' and name = $1`,
+        params: [OBJ(owner, "old.jpg")],
+        setup: existing(owner),
+      };
+      expect(await attempt(getDb(), actor, "select", list)).toBe(expected);
+    },
+  );
 });
 
 // ===========================================================================
