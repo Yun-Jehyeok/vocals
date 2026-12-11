@@ -1871,12 +1871,20 @@ describe("#63 S-05 첫 홈 — MKT-01", () => {
     expect(tabSelected(app, "찾기")).toBe(true);
   });
 
-  it("C17 [링크 열기]는 '준비 중' 안내만", async () => {
+  // #81 QA가 고침: [링크 열기]는 #81에서 동작한다(팀장 결정 2026-12-11 (2), #81 완료 조건 21·22).
+  // 형식이 맞지 않는 글은 '링크 오류'이고 화면이 바뀌지 않는다. 자세한 판정은 #81 인수 테스트(81-app.test.tsx).
+  it("C17 MKT-01 [링크 열기]: 형식이 맞지 않는 글이면 '준비 중' 안내 없이 S-05에 남고 데이터를 쓰지 않는다(#81로 바뀜)", async () => {
     const app = await login({ noEnrollment: true });
     await app.screen.findByText(S05.lead);
     const input = app.screen.getByPlaceholderText(S05.linkPlaceholder);
     await app.lib.fireEvent.changeText(input, "https://vocals.example/t/slug-001");
-    await expectPreparing(app, app.screen.getByText(S05.openLink), S05.lead);
+    const before = preparingCount(app);
+    const writes = d().writes.length;
+    await press(app, app.screen.getByText(S05.openLink));
+    await flush(app);
+    expect(preparingCount(app)).toBe(before);
+    expect(app.screen.queryAllByText(S05.lead).length).toBeGreaterThan(0);
+    expect(d().writes.slice(writes)).toEqual([]);
   });
 });
 
