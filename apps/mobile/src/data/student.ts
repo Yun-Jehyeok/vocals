@@ -129,7 +129,7 @@ export interface TrainerProfileData {
   reviews: ReviewData[];
 }
 
-/** 프로필을 볼 수 없으면(없음·RLS로 안 보임·approved가 아님) null (ADM-02) */
+/** 프로필을 볼 수 없으면(없음·RLS로 안 보임·approved가 아님·탈퇴) null (ADM-02) */
 export async function loadTrainerProfile(
   client: SupabaseClient,
   trainerId: string,
@@ -138,7 +138,7 @@ export async function loadTrainerProfile(
     client
       .from("trainer_profiles")
       .select(
-        "user_id, display_name, bio, career, lesson_place, approval_status, regions(sido, sigungu), users(profile_image_url), trainer_genres(genre_id, genres(name))",
+        "user_id, display_name, bio, career, lesson_place, approval_status, regions(sido, sigungu), users(profile_image_url, status), trainer_genres(genre_id, genres(name))",
       )
       .eq("user_id", trainerId)
       .maybeSingle(),
@@ -168,7 +168,7 @@ export async function loadTrainerProfile(
     lesson_place: string | null;
     approval_status: string;
     regions: Region | null;
-    users: { profile_image_url: string | null } | null;
+    users: { profile_image_url: string | null; status: string } | null;
     trainer_genres: { genre_id: number; genres: { name: string } | null }[];
   } | null;
   const productRows = must(products) as ProductData[];
@@ -183,7 +183,8 @@ export async function loadTrainerProfile(
     users: { nickname: string; profile_image_url: string | null } | null;
     review_replies: { body: string } | null;
   }[];
-  if (!row || row.approval_status !== "approved") return null;
+  // 탈퇴한 트레이너도 볼 수 없다(#81 완료 조건 14, ADM-02)
+  if (!row || row.approval_status !== "approved" || row.users?.status !== "active") return null;
 
   return {
     user_id: row.user_id,
@@ -316,6 +317,7 @@ export interface UpcomingLesson {
 
 export interface HomeTicket {
   id: string;
+  enrollment_id: string;
   status: TicketStatus;
   remaining_sessions: number;
   lesson_type: string;
@@ -324,6 +326,14 @@ export interface HomeTicket {
   created_at: string;
   trainer_id: string;
   trainer_name: string;
+}
+
+/** 수강 관계(#81: 수강권이 없는 수강 관계는 S-04 '일정 대기' 카드, 팀장 결정 2026-12-11 (6)) */
+export interface HomeEnrollment {
+  id: string;
+  trainer_id: string;
+  trainer_name: string;
+  created_at: string;
 }
 
 export interface NewFeedback {
@@ -338,6 +348,7 @@ export interface NewFeedback {
 
 export interface HomeData {
   tickets: Section<HomeTicket[]>;
+  enrollments: Section<HomeEnrollment[]>;
   upcoming: Section<UpcomingLesson[]>;
   homeworks: Section<MyHomeworks>;
   feedback: Section<NewFeedback[]>;
@@ -357,13 +368,33 @@ export async function loadHome(
   now: Date,
 ): Promise<HomeData> {
   const homeworks = section(() => loadMyHomeworks(client, studentId, now));
-  const [tickets, upcoming, feedback, homeworkData] = await Promise.all([
+  const enrollments = section(async () => {
+    const rows = must(
+      await client
+        .from("enrollments")
+        .select("id, trainer_id, created_at, trainer_profiles(display_name)")
+        .eq("student_id", studentId)
+        .order("created_at"),
+    ) as {
+      id: string;
+      trainer_id: string;
+      created_at: string;
+      trainer_profiles: { display_name: string | null } | null;
+    }[];
+    return rows.map((r) => ({
+      id: r.id,
+      trainer_id: r.trainer_id,
+      created_at: r.created_at,
+      trainer_name: r.trainer_profiles?.display_name ?? "",
+    }));
+  });
+  const [tickets, upcoming, feedback, homeworkData, enrollmentData] = await Promise.all([
     section(async () => {
       const rows = must(
         await client
           .from("tickets")
           .select(
-            "id, status, remaining_sessions, lesson_type, ticket_type, total_sessions, created_at, enrollments!inner(student_id, trainer_id, trainer_profiles(display_name))",
+            "id, enrollment_id, status, remaining_sessions, lesson_type, ticket_type, total_sessions, created_at, enrollments!inner(student_id, trainer_id, trainer_profiles(display_name))",
           )
           .eq("enrollments.student_id", studentId),
       ) as (Omit<HomeTicket, "trainer_id" | "trainer_name"> & {
@@ -454,6 +485,7 @@ export async function loadHome(
       return { rows, latest };
     }),
     homeworks,
+    enrollments,
   ]);
 
   // 새 피드백 줄: 몇 번째 제출인지는 그 숙제의 내 제출을 시각 순으로 센다
@@ -489,7 +521,13 @@ export async function loadHome(
     }
   }
 
-  return { tickets, upcoming, homeworks: homeworkData, feedback: feedbackSection };
+  return {
+    tickets,
+    enrollments: enrollmentData,
+    upcoming,
+    homeworks: homeworkData,
+    feedback: feedbackSection,
+  };
 }
 
 // ---------------------------------------------------------------------------

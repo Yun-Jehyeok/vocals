@@ -2,6 +2,8 @@
 // 누르면 primary는 primary-pressed, 나머지는 투명도 0.85(5장 누름 피드백).
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import { colors, radii, sizes, spacing, typography } from "../theme";
+import type { IconName } from "./Icon";
+import { Icon } from "./Icon";
 
 export type ButtonVariant = "primary" | "secondary" | "text";
 
@@ -15,6 +17,8 @@ interface ButtonProps {
   busy?: boolean;
   /** 보이는 글자와 다른 읽기 이름(예: 저장 중 "등록하는 중"이어도 버튼 이름은 "등록") */
   accessibilityLabel?: string;
+  /** 글자 앞 아이콘 20(#81 [링크 복사] copy, [공유하기] share, [다시 시도] refresh). 읽기 이름은 글자 그대로 */
+  icon?: IconName;
 }
 
 export function Button({
@@ -25,12 +29,14 @@ export function Button({
   disabled: disabledProp = false,
   busy = false,
   accessibilityLabel,
+  icon,
 }: ButtonProps) {
   const disabled = disabledProp || busy;
+  const labelColor = disabled ? colors.inkDisabled : labelColors[variant];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabel ?? (icon ? label : undefined)}
       accessibilityState={{ disabled, busy }}
       disabled={disabled}
       onPress={onPress}
@@ -41,10 +47,12 @@ export function Button({
         pressed && !disabled && (variant === "primary" ? styles.primaryPressed : styles.pressed),
       ]}
     >
-      {busy ? <ActivityIndicator color={colors.inkDisabled} /> : null}
-      <Text style={[styles.label, { color: disabled ? colors.inkDisabled : labelColors[variant] }]}>
-        {label}
-      </Text>
+      {busy ? (
+        <ActivityIndicator color={colors.inkDisabled} />
+      ) : icon ? (
+        <Icon name={icon} size={20} color={labelColor} />
+      ) : null}
+      <Text style={[styles.label, { color: labelColor }]}>{label}</Text>
     </Pressable>
   );
 }

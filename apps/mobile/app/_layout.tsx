@@ -11,6 +11,8 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AccountProvider, useAccount } from "../src/account/AccountProvider";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
+import { ToastProvider } from "../src/components/Toast";
+import { LinkJoinProvider } from "../src/link/LinkJoin";
 import { SignupDraftProvider } from "../src/signup/SignupDraft";
 import { colors, fontFamilies } from "../src/theme";
 
@@ -41,14 +43,18 @@ export default function RootLayout() {
       <AuthProvider>
         <AccountProvider>
           <SignupDraftProvider>
-            <HideSplashWhenReady />
-            <StatusBar style="dark" />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.surface },
-              }}
-            />
+            <LinkJoinProvider>
+              <ToastProvider>
+                <HideSplashWhenReady />
+                <StatusBar style="dark" />
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
+              </ToastProvider>
+            </LinkJoinProvider>
           </SignupDraftProvider>
         </AccountProvider>
       </AuthProvider>

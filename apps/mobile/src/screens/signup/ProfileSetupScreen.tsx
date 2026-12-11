@@ -3,6 +3,7 @@
 // 학생·링크 진입은 [완료]에서 가입 함수를 한 번 부르고, 트레이너는 저장 없이 [다음]으로 T-01에 간다.
 // 링크 진입(#81): C-04 없이 학생 고정, 마치면 returnTo로 간다.
 import { normalizeNickname } from "@vocals/shared";
+import type { Href } from "expo-router";
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -10,6 +11,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { AppBar } from "../../components/AppBar";
 import { Button } from "../../components/Button";
 import { AvatarPicker, BottomActions, InlineAlert, TextField } from "../../components/Form";
+import { useLinkJoin } from "../../link/LinkJoin";
 import { pickAndUploadProfilePhoto, removeProfilePhoto } from "../../signup/api";
 import { safeReturnTo, useSignupDraft } from "../../signup/SignupDraft";
 import { colors, spacing, typography } from "../../theme";
@@ -23,6 +25,7 @@ export function ProfileSetupScreen({ entry, returnTo }: { entry?: string; return
   const { client, state } = useAuth();
   const userId = state.status === "signedIn" ? state.userId : null;
   const { draft, update } = useSignupDraft();
+  const { setPending } = useLinkJoin();
   const role = linkEntry ? "student" : draft.role;
   const { finish, saving, failed, done, clearFailed } = useFinishSignup(
     linkEntry ? safeReturnTo(returnTo) : null,
@@ -39,7 +42,17 @@ export function ProfileSetupScreen({ entry, returnTo }: { entry?: string; return
   const nickname = normalizeNickname(draft.nickname);
   const busy = saving || uploading;
 
-  const back = () => (router.canGoBack() ? router.back() : router.dismissTo("/"));
+  const linkReturn = linkEntry ? safeReturnTo(returnTo) : null;
+  const back = () => {
+    // 링크 진입(#81): 부른 화면(S-01)으로. 이어서 합류할 링크는 버린다(다시 [시작하기]를 누르면 다시 온다)
+    if (linkReturn) {
+      setPending(null);
+      router.replace(linkReturn as Href);
+      return;
+    }
+    if (router.canGoBack()) router.back();
+    else router.dismissTo("/");
+  };
 
   const onChangeNickname = (value: string) => {
     update({ nickname: value });

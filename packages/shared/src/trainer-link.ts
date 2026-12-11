@@ -1,3 +1,5 @@
+import type { TrainerApprovalStatus, UserStatus } from "./domain.ts";
+
 /**
  * 트레이너 링크 형식 (TRN-02, MKT-01, 팀장 결정 2026-12-11 (2), 이슈 #81).
  * T-05가 만들어 보여 주고 복사·공유하는 링크와 S-05가 붙여 넣은 글에서 찾는 링크가 같은 형식이다.
@@ -22,4 +24,26 @@ export function findTrainerLinkSlug(text: string): string | null {
   if (typeof text !== "string") return null;
   const match = TRAINER_LINK_IN_TEXT.exec(text);
   return match?.[1] ?? null;
+}
+
+/**
+ * 링크로 연 S-01의 모양 (TRN-02, PLT-02, PLT-07, ADM-02, 팀장 결정 2026-12-11 (2)(3), 이슈 #81 완료 조건 13·14·22).
+ * - unavailable: 없음·승인 전·거절·정지·탈퇴. 모두 같은 '볼 수 없음'(S-05에서는 같은 '링크 오류')이다
+ * - pilot: approved이고 is_pilot → 레슨 상품 대신 [문의하기] [시작하기]
+ * - profile: approved이고 파일럿이 아님 → 일반 S-01(상품 목록)
+ */
+export type LinkEntryKind = "unavailable" | "pilot" | "profile";
+
+export function linkEntryKind(
+  trainer: {
+    approval_status: TrainerApprovalStatus;
+    is_pilot: boolean;
+    /** 트레이너의 users.status */
+    user_status: UserStatus | null;
+  } | null,
+): LinkEntryKind {
+  if (!trainer) return "unavailable";
+  if (trainer.approval_status !== "approved" || trainer.user_status !== "active")
+    return "unavailable";
+  return trainer.is_pilot ? "pilot" : "profile";
 }

@@ -2,7 +2,13 @@
 // S-04: 인사말 → 재결제 배너(PAY-07) → 다가오는 레슨(SCH-09) → 해야 할 숙제(HW-11) → 새로 온 피드백(NOTI-02).
 // 빈 화면 두 가지(design S-04, #63): 세 섹션이 모두 비었을 때 끝나지 않은 수강권이 있으면 '일정 대기',
 // 수강권이 모두 ended면 '수강권 모두 끝남'. 범위 밖 화면으로 가는 줄·버튼은 "준비 중" 안내만(이슈 #63).
-import { formatSeoulDate, formatSeoulTime12, isSameSeoulDay } from "@vocals/shared";
+import {
+  findTrainerLinkSlug,
+  formatSeoulDate,
+  formatSeoulTime12,
+  isSameSeoulDay,
+} from "@vocals/shared";
+import type { Href } from "expo-router";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -23,8 +29,10 @@ import { Card, EmptyLine, SectionError, SectionHeader } from "../components/Layo
 import { Skeleton, SkeletonBlock } from "../components/Skeleton";
 import { StateView } from "../components/StateView";
 import { StatusBadge, homeworkListBadge } from "../components/StatusBadge";
-import type { HomeData, HomeTicket, MyHomework } from "../data/student";
+import type { HomeData, HomeEnrollment, HomeTicket, MyHomework } from "../data/student";
 import { loadHome } from "../data/student";
+import { findLinkTrainer } from "../data/trainerLink";
+import { linkEntryPath } from "../link/LinkJoin";
 import { dueLabel, lessonTypeLabel, relativeTime, ticketName } from "../lib/format";
 import { markUserRequest } from "../lib/loadingClock";
 import { showPreparing } from "../lib/preparing";
@@ -126,13 +134,24 @@ function StudentHome({ studentId, nickname }: { studentId: string; nickname: str
 
 type EmptyMode = "waiting" | "ended" | null;
 
+/** 수강권이 하나도 없는 수강 관계(파일럿 링크 합류 직후, #81). 수강 관계를 못 읽으면 없는 것으로 본다 */
+function ticketlessEnrollments(home: HomeData): HomeEnrollment[] {
+  if (!home.enrollments.ok || !home.tickets.ok) return [];
+  const withTicket = new Set(home.tickets.data.map((t) => t.enrollment_id));
+  return home.enrollments.data.filter((e) => !withTicket.has(e.id));
+}
+
 function emptyMode(home: HomeData): EmptyMode {
   const { tickets, upcoming, homeworks, feedback } = home;
   if (!tickets.ok || !upcoming.ok || !homeworks.ok || !feedback.ok) return null;
   const allEmpty =
     upcoming.data.length === 0 && homeworks.data.pending.length === 0 && feedback.data.length === 0;
-  if (!allEmpty || tickets.data.length === 0) return null;
-  return tickets.data.some((t) => t.status !== "ended") ? "waiting" : "ended";
+  const ticketless = ticketlessEnrollments(home);
+  if (!allEmpty || (tickets.data.length === 0 && ticketless.length === 0)) return null;
+  // 일정 대기: 끝나지 않은 수강권이 있거나 수강권 없는 수강 관계가 있을 때(design S-04, #81)
+  return tickets.data.some((t) => t.status !== "ended") || ticketless.length > 0
+    ? "waiting"
+    : "ended";
 }
 
 function HomeContent({
@@ -197,9 +216,16 @@ function HomeContent({
           }
         />
         {mode === "waiting" && home.tickets.ok ? (
-          home.tickets.data
-            .filter((t) => t.status !== "ended")
-            .map((t) => <WaitingTicketCard key={t.id} ticket={t} />)
+          <>
+            {home.tickets.data
+              .filter((t) => t.status !== "ended")
+              .map((t) => (
+                <WaitingTicketCard key={t.id} ticket={t} />
+              ))}
+            {ticketlessEnrollments(home).map((e) => (
+              <WaitingEnrollmentCard key={e.id} enrollment={e} />
+            ))}
+          </>
         ) : mode === "ended" && home.tickets.ok ? (
           <EndedTickets tickets={home.tickets.data} onFindOther={() => goToTab("find")} />
         ) : !home.upcoming.ok ? (
@@ -369,6 +395,22 @@ function WaitingTicketCard({ ticket }: { ticket: HomeTicket }) {
   );
 }
 
+/** 수강권 없는 수강 관계의 '일정 대기' 카드: 제목 줄은 트레이너 이름 하나(design 5장 "#81 S-04 일정 대기 카드") */
+function WaitingEnrollmentCard({ enrollment }: { enrollment: HomeEnrollment }) {
+  return (
+    <Card>
+      <View style={styles.rowTitleLine}>
+        <Text style={styles.rowTitle}>{enrollment.trainer_name}</Text>
+        <StatusBadge label="일정 대기" tone="warning" />
+      </View>
+      <View style={styles.placeLine}>
+        <Icon name="clock" size={16} color={colors.inkMuted} />
+        <Text style={styles.meta}>트레이너가 일정을 입력하면 알려 드려요</Text>
+      </View>
+    </Card>
+  );
+}
+
 /** 트레이너마다 가장 최근에 끝난 수강권 카드 하나(design S-04 수강권 모두 끝남, #63) */
 function EndedTickets({
   tickets,
@@ -432,10 +474,46 @@ function HomeSkeleton() {
 // S-05
 // ---------------------------------------------------------------------------
 
+/** S-05 링크 오류(design S05-link-error). 형식이 맞지 않는 글과 볼 수 없는 트레이너를 구분하지 않는다(TRN-02) */
+const LINK_ERROR = "열 수 없는 링크예요. 트레이너에게 받은 링크를 그대로 붙여 넣어 주세요.";
+/** 확인하다 연결이 끊긴 경우(아트보드 없음. 링크 오류와 같은 자리) */
+const LINK_CHECK_FAILED = "링크를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.";
+
 function FirstHome({ nickname }: { nickname: string }) {
   const insets = useSafeAreaInsets();
   const goToTab = useGoToTab();
+  const router = useRouter();
+  const { client } = useAuth();
   const [link, setLink] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // [링크 열기](MKT-01, TRN-02, #81 완료 조건 21·22): 글 안의 처음 링크 → 트레이너를 볼 수 있으면 S-01 링크 진입, 아니면 링크 오류
+  const onOpen = async () => {
+    if (checking) return;
+    const slug = findTrainerLinkSlug(link);
+    if (!slug) {
+      setError(LINK_ERROR);
+      return;
+    }
+    if (!client) return;
+    setError(null);
+    setChecking(true);
+    try {
+      const trainer = await findLinkTrainer(client, slug);
+      if (trainer.kind === "unavailable") {
+        setError(LINK_ERROR);
+        return;
+      }
+      markUserRequest();
+      router.push(linkEntryPath(slug) as Href);
+    } catch {
+      setError(LINK_CHECK_FAILED);
+    } finally {
+      setChecking(false);
+    }
+  };
+
   return (
     <ScrollView
       style={styles.screen}
@@ -460,16 +538,38 @@ function FirstHome({ nickname }: { nickname: string }) {
           <TextInput
             accessibilityLabelledBy="trainer-link-label"
             value={link}
-            onChangeText={setLink}
+            onChangeText={(value) => {
+              setLink(value);
+              setError(null);
+            }}
+            editable={!checking}
             placeholder="링크를 붙여 넣어 주세요"
             placeholderTextColor={colors.inkMuted}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
-            style={[styles.input, link ? styles.inputFilled : null]}
+            style={[
+              styles.input,
+              link ? styles.inputFilled : null,
+              error ? styles.inputError : null,
+            ]}
           />
+          {error ? (
+            <View style={styles.errorLine}>
+              <Icon name="alert-circle" size={16} color={colors.dangerInk} />
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {error}
+              </Text>
+            </View>
+          ) : null}
         </View>
-        <Button label="링크 열기" variant="secondary" onPress={() => showPreparing("링크 열기")} />
+        <Button
+          label={checking ? "확인하는 중…" : "링크 열기"}
+          accessibilityLabel="링크 열기"
+          variant="secondary"
+          busy={checking}
+          onPress={() => void onOpen()}
+        />
       </Card>
     </ScrollView>
   );
@@ -531,6 +631,9 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   inputFilled: { borderWidth: 2, borderColor: colors.primary },
+  inputError: { borderWidth: 2, borderColor: colors.danger },
+  errorLine: { flexDirection: "row", alignItems: "flex-start", gap: spacing.space1 },
+  errorText: { ...typography.caption, color: colors.dangerInk, flex: 1 },
   skeleton: { gap: spacing.space8 },
   skeletonTitle: { ...typography.title2, color: colors.ink },
 });
