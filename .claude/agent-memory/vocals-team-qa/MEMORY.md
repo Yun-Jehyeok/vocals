@@ -66,3 +66,5 @@
 - 서버 함수 동시성은 PGlite로 판정할 수 없다(연결 하나). /usr/lib/postgresql/16/bin 임시 클러스터에 shim·마이그레이션·seed를 적용하고 두 psql 세션(한쪽 pg_sleep)으로 잠금 대기·잠근 뒤 값을 본다(#73).
 - 출결·차감 서버 함수는 참여 행뿐 아니라 수강권 status(ended인데 남은 횟수 > 0: 만료·환불)도 시험한다(#73).
 - acceptance-guard는 커밋하지 않은 변경엔 경고만 한다. 막힘 확인은 임시 브랜치에 트레일러 없이 커밋해 본다(#73).
+- #80 ops SQL처럼 FK를 동적으로 세는 정리 SQL은 사용자를 직접 가리키지 않는 표(tickets·refunds·review_replies·feedback_comments)가 부모 표 이름으로만 보인다. "표 이름별 개수" 판정은 부모 표 기준으로 쓴다.
+- 판정용 준비 행을 만들 때 기존 트리거가 막는 조합: 일회 회차에는 일회권만, 후기는 present/makeup 출석이 있어야, 제출 영상은 ready 연습 영상이어야, 피드백은 그 숙제의 트레이너만.
