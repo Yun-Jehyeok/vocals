@@ -126,6 +126,27 @@
 - Expo Notifications가 Android(FCM)와 iOS(APNs)를 하나의 토큰과 API로 묶어 준다. 서버(Supabase Edge Functions)에서 Expo 푸시 서비스로 보낸다. (NOTI-01, NOTI-02)
 - 알림을 누르면 해당 화면으로 가도록 `notifications.payload`에 이동할 화면 정보를 넣는다.
 
+#### Expo 푸시 연결 방식 (팀장 결정 2026-12-11, #85)
+
+데이터 쪽 규칙(보낼 알림을 고르는 법, 받는 사람, 토큰 정리)은 `docs/erd.md` 8장 "푸시 보내기"·"기기 토큰 등록·해제"가 기준이다.
+
+- 앱: `expo-notifications`(Expo SDK 58에 맞는 버전, `npx expo install`로 넣는다). 기기 토큰은 Expo 푸시 토큰(`getExpoPushTokenAsync`)이고 EAS 프로젝트 ID가 필요하다. 프로젝트 ID는 앱 설정 값 `EXPO_PUBLIC_EAS_PROJECT_ID`(공개 값)로 받고, 비어 있거나 토큰을 받을 수 없으면(Expo Go, 시뮬레이터) 등록하지 않고 조용히 넘어간다. Android 알림 채널은 기본 하나다. 앱 아이콘 숫자(배지)는 쓰지 않는다.
+- 서버 함수와 비밀값. 비밀값은 서버 함수만 읽고 앱에는 두지 않는다.
+
+  | 함수 | 하는 일 | 쓰는 비밀값 |
+  |---|---|---|
+  | `register-push-token` | 로그인한 사용자의 기기 토큰을 등록한다(같은 토큰이 다른 계정에 있으면 부른 사람으로 옮김) | 없음 |
+  | `unregister-push-token` | 로그아웃 직전, 부른 사람의 그 토큰 줄을 지운다 | 없음 |
+  | `send-pending-pushes` | 보내지 않은 최근 10분의 알림 행을 푸시로 보낸다. 숙제 등록·피드백을 쓴 앱이 부른다. 돌려주는 값에 다른 사람의 알림 정보를 담지 않는다 | `EXPO_ACCESS_TOKEN` |
+  | `check-attendance`, `set-fixed-schedule` | 알림 행을 만든 뒤 같은 보내기 동작을 부른다 | `EXPO_ACCESS_TOKEN` |
+  | `send-message` | 메시지를 저장한 뒤 채팅 푸시를 보낸다 | `EXPO_ACCESS_TOKEN` |
+
+- 보내기는 Expo 푸시 API(`https://exp.host/--/api/v2/push/send`)에 접근 토큰을 붙여 한 번에 100개까지 묶어 보낸다. EAS 프로젝트에서 "향상된 푸시 보안"(접근 토큰 필수)을 켠다.
+- `EXPO_ACCESS_TOKEN`이 없으면 `send-pending-pushes`는 `not_configured`를 돌려주고 아무것도 바꾸지 않는다. 다른 함수는 원래 작업만 하고 푸시를 건너뛴다. 앱·서버에 대역(mock)을 두지 않고 테스트 안에서만 Expo 호출을 대역으로 바꾼다(Mux와 같은 방식).
+- 원격 푸시는 Expo Go로 확인할 수 없다. 실제 기기 확인은 개발용 빌드(EAS Build)와 아래 PM 준비가 끝난 뒤 한다. 그 전에는 서버 함수 테스트(대역)와 앱의 C-06·이동 테스트로 확인한다.
+- PM 준비: EAS 계정·프로젝트(프로젝트 ID, 접근 토큰), 앱 번들 ID 확정(2026-11-23 결정: 개발용 빌드 이슈에서), Apple 개발자 계정과 APNs 키(EAS에 올림), Firebase 프로젝트와 FCM 자격 증명(`google-services.json`, FCM V1 서비스 계정 키를 EAS에 올림). `EXPO_ACCESS_TOKEN`은 Supabase 함수 비밀값으로 PM이 넣는다.
+- 예약 작업(pg_cron)·DB에서 함수 부르기(pg_net)는 쓰지 않는다. 앱이 `send-pending-pushes`를 부르지 못하면 그 푸시는 보내지지 않고 목록(C-06)에만 남는다(`docs/prd.md` 결정 필요 8).
+
 ### 3.7 딥링크: Airbridge DeepLink Plan
 
 - 앱이 없는 학생이 트레이너 링크를 누르면 설치 후 그 트레이너 프로필로 바로 가야 한다(NFR-05). 이걸 "디퍼드 딥링크"라고 한다.
@@ -183,6 +204,7 @@ docs/
   | `EXPO_PUBLIC_SUPABASE_URL` | Supabase 프로젝트 URL (`https://<프로젝트 ref>.supabase.co`) |
   | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (`sb_publishable_…`) |
   | `EXPO_PUBLIC_SUPPORT_EMAIL` | 앱 안 문의처 이메일. 값은 PM이 정한다(PM 결정 2026-12-09, #77, `docs/idea.md` 파일럿). 처음 쓰는 이슈가 `.env.example`에 키 이름을 더한다 |
+  | `EXPO_PUBLIC_EAS_PROJECT_ID` | EAS 프로젝트 ID(푸시 토큰 받기, 3.6). 값은 PM이 EAS 프로젝트를 만든 뒤 넣는다. 비어 있으면 앱은 기기 토큰을 등록하지 않는다. #85가 `.env.example`에 키 이름을 더한다 |
 
 - **`.env` 다루기**: 키 이름은 `.env.example`에만 적고, 값이 든 `apps/mobile/.env`는 사람이 만든다(CLAUDE.md 보안). 값이 없으면 앱은 대체 값 없이 설정 오류 화면을 보여 준다.
 - **로그인과 `users` 행**: 로그인·세션은 Supabase Auth만 쓴다. `users` 행은 본인인증(C-03) 뒤에 만든다(`docs/erd.md` 2장).
