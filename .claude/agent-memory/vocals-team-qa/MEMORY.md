@@ -76,3 +76,5 @@
 - Expo Go 주소(exps://…/--/…)는 jest에서 extractExpoPathFromURL로 안 풀린다. parsePathFromExpoGoLink를 쓴다(#81).
 - 앱 인수 테스트에서 한 it 안에서 loginStudent()를 여러 번 부를 때는 반복마다 stopApp()을 부르고 doubles를 새로 만든다(#81).
 - PGlite는 연결이 하나라 동시성 판정이 안 된다. /usr/lib/postgresql/16/bin으로 /tmp에 임시 클러스터를 띄워 확인한다(#81).
+- 테스트가 아닌 파일은 /tmp 복사본에서도 훅이 쓰기를 막는다. 참조 구현으로 테스트를 검증할 수 없으니 앱 테스트는 서버 함수 대역으로 흐름을 맞춘다(#82).
+- 날짜·시각 칸은 design 3장 PickerField가 있으니 앱 테스트 계약은 TextInput과 PickerField를 둘 다 받게 쓴다(#82).

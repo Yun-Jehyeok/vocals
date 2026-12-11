@@ -66,3 +66,4 @@
 - expo-crypto randomUUID는 jest 대역에 없다. getRandomBytes를 쓴다.
 - 서버 함수의 "이미 있으면 결과로 돌려줌"은 unique 제약 + on conflict do nothing returning으로 처리한다. 23505를 잡을 필요가 없다(#81).
 - eslint set-state-in-effect는 효과 안에서 부른 useCallback의 동기 setState까지 잡는다. 이전 상태 비교는 렌더 중 상태 맞추기로, 비동기 작업은 마이크로태스크로 미뤄 시작한다(#81).
+- vocals-team 훅은 python heredoc 안의 함수 배포 명령 글자도 원격 명령으로 보고 막는다. supabase/README의 배포 명령 줄은 Edit 도구로 고친다(#82).
