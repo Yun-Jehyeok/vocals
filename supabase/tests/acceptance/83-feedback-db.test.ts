@@ -198,6 +198,42 @@ describe("#83 3 HW-10 앞뒤 공백·빈 글·1000자를 넘는 body는 DB가 �
   }
 });
 
+// 앱은 normalizeFeedbackBody(String.prototype.trim)로 다듬어 보낸다. DB가 다른 공백 묶음을 쓰면
+// 앱이 보낸 글이 거절되거나(DB가 더 넓을 때) 공백 붙은 글이 들어간다(DB가 더 좁을 때). 그래서 문자마다 JS trim과 같은지 본다.
+describe("#83 3 HW-10 DB의 '앞뒤 공백'은 JS trim과 같은 문자 묶음이다(NBSP·전각 공백·BOM 등)", () => {
+  // U+0085(NEL)은 뺐다: 정규식 \s가 로캘에 따라 다르다(PGlite는 공백으로, PG16 C.UTF-8은 글자로 본다). JS trim은 글자로 본다.
+  const codePoints = [
+    0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0xa0, 0x1680, 0x180e, 0x2000, 0x2005, 0x200a, 0x200b,
+    0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff,
+  ];
+  const cases = codePoints.flatMap((cp) => {
+    const ch = String.fromCodePoint(cp);
+    const trimmed = `${ch}좋아요` !== `${ch}좋아요`.trim();
+    const expected: "allow" | "reject" = trimmed ? "reject" : "allow";
+    const hex = `U+${cp.toString(16).toUpperCase().padStart(4, "0")}`;
+    return [
+      { name: `${hex} 앞`, body: `${ch}좋아요`, expected },
+      { name: `${hex} 뒤`, body: `좋아요${ch}`, expected },
+      { name: `${hex} 가운데`, body: `좋${ch}아요`, expected: "allow" as const },
+    ];
+  });
+  it.each(cases)("HW-10 T1: $name → $expected", async ({ body, expected }) => {
+    expect(await attemptWrite(db, asUser(U.T1), insertComment(U.T1, SUB.G, body, null))).toBe(
+      expected,
+    );
+  });
+
+  it("HW-10 앞뒤에 NBSP·전각 공백·BOM을 붙인 글도 normalizeFeedbackBody로 다듬은 값은 DB가 받는다", async () => {
+    const { normalizeFeedbackBody } = await import("@vocals/shared");
+    const raw = " 　﻿ 호흡을 길게 좋아요  　";
+    const body = normalizeFeedbackBody(raw);
+    expect(body).toBe("호흡을 길게 좋아요");
+    expect(await attemptWrite(db, asUser(U.T1), insertComment(U.T1, SUB.G, body ?? "", null))).toBe(
+      "allow",
+    );
+  });
+});
+
 // ===========================================================================
 // 5·6. 누가 달 수 있나, 고치거나 지울 수 없다
 // ===========================================================================
@@ -477,7 +513,7 @@ describe("#83 9 NOTI-02 읽지 않은 알림이 있으면 더 달아도 늘지 �
     expect(r.readRow?.read_at).not.toBeNull();
     expect(r.second).toHaveLength(2);
     expect(r.second.filter((n) => n.read_at === null)).toHaveLength(1);
-    expect(r.second.find((n) => n.id === r.first[0]?.id)?.read_at).toBe(r.readRow?.read_at);
+    expect(r.second.find((n) => n.id === r.first[0]?.id)?.read_at).toEqual(r.readRow?.read_at);
     expect(r.second.every((n) => n.user_id === U.SG)).toBe(true);
     expect(r.third).toHaveLength(2);
   });
@@ -546,6 +582,100 @@ describe("#83 10 NOTI-02 HW-10 학생은 자기 feedback_added 알림의 read_at
         setup: withNoti,
       }),
     ).toBe("deny");
+  });
+});
+
+// ===========================================================================
+// 10·13(DB). 앱이 보내는 모양 그대로 실제 RLS를 지나는지
+//   T-18 [보내기]: feedback_comments insert 뒤 .select(…).single() → INSERT … RETURNING(새 행이 SELECT 정책도 지나야 한다)
+//   S-16 열기: 내 읽지 않은 feedback_added select → update { read_at } .in(id, ids).eq(user_id, 나)
+// ===========================================================================
+
+describe("#83 10·13 HW-10 NOTI-02 앱이 쓰는 쿼리 모양(insert…returning, read_at update)이 실제 RLS로 된다", () => {
+  it("HW-10 T1이 SUB.G에 insert…returning(id, body, at_sec, created_at) → 보낸 줄 한 행을 돌려받는다", async () => {
+    const rows = await inTx(db, async (tx) => {
+      await asActor(tx, U.T1);
+      const r = await tx.query<{ id: string; body: string; at_sec: number | null }>(
+        `with s as (
+           insert into public.feedback_comments (submission_id, author_id, body, at_sec)
+           values ($1, $2, $3, $4) returning id, body, at_sec, created_at
+         ) select * from s`,
+        [SUB.G, U.T1, "83 돌려받기", 12],
+      );
+      return r.rows;
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ body: "83 돌려받기", at_sec: 12 });
+  });
+
+  it("HW-10 ADM-02 정지된 T1도 insert…returning으로 한 행을 돌려받는다", async () => {
+    const rows = await inTx(db, async (tx) => {
+      await asService(tx);
+      await suspendT1(tx);
+      await asActor(tx, U.T1);
+      const r = await tx.query(
+        `with s as (
+           insert into public.feedback_comments (submission_id, author_id, body, at_sec)
+           values ($1, $2, $3, null) returning id, body, at_sec, created_at
+         ) select * from s`,
+        [SUB.G, U.T1, "83 정지 돌려받기"],
+      );
+      return r.rows;
+    });
+    expect(rows).toHaveLength(1);
+  });
+
+  it("NOTI-02 학생G가 S-16 열기 순서대로: 내 읽지 않은 알림을 읽고 update(.in(ids).eq(user_id, 나)) → 그 한 줄만 읽음", async () => {
+    const r = await inTx(db, async (tx) => {
+      await comment(tx, U.T1, SUB.G, "83 S-16 읽음");
+      await asService(tx);
+      const othersBefore = await tx.query<{ n: number }>(
+        `select count(*)::int as n from public.notifications where read_at is null and not (user_id = $1 and type = 'feedback_added' and payload->>'submission_id' = $2)`,
+        [U.SG, SUB.G],
+      );
+      await asActor(tx, U.SG);
+      const mine = await tx.query<{ id: string; payload: { submission_id?: string } }>(
+        `select id, payload from public.notifications where user_id = $1 and type = 'feedback_added' and read_at is null`,
+        [U.SG],
+      );
+      const ids = mine.rows.filter((n) => n.payload?.submission_id === SUB.G).map((n) => n.id);
+      const upd = await tx.query(
+        `update public.notifications set read_at = now() where id = any($1::uuid[]) and user_id = $2`,
+        [ids, U.SG],
+      );
+      const after = await feedbackNotis(tx, SUB.G);
+      const othersAfter = await tx.query<{ n: number }>(
+        `select count(*)::int as n from public.notifications where read_at is null and not (user_id = $1 and type = 'feedback_added' and payload->>'submission_id' = $2)`,
+        [U.SG, SUB.G],
+      );
+      return { ids, affected: upd.affectedRows, after, othersBefore, othersAfter };
+    });
+    expect(r.ids).toHaveLength(1);
+    expect(r.affected).toBe(1);
+    expect(r.after).toHaveLength(1);
+    expect(r.after[0]?.read_at).not.toBeNull();
+    expect(r.othersAfter.rows[0]?.n).toBe(r.othersBefore.rows[0]?.n);
+  });
+
+  it("NOTI-02 학생G가 같은 update에 학생H 알림 id를 넣어도 0행(user_id·RLS)", async () => {
+    const r = await inTx(db, async (tx) => {
+      await comment(tx, U.T1, SUB.G, "83 남의 알림");
+      const hIds = (await feedbackNotis(tx, SUB.H)).map((n) => n.id);
+      await asActor(tx, U.SG);
+      const upd = await tx.query(
+        `update public.notifications set read_at = now() where id = any($1::uuid[]) and user_id = $2`,
+        [hIds, U.SG],
+      );
+      const upd2 = await tx.query(
+        `update public.notifications set read_at = now() where id = any($1::uuid[])`,
+        [hIds],
+      );
+      return { hIds, a: upd.affectedRows, b: upd2.affectedRows, h: await feedbackNotis(tx, SUB.H) };
+    });
+    expect(r.hIds.length).toBeGreaterThan(0);
+    expect(r.a).toBe(0);
+    expect(r.b).toBe(0);
+    expect(r.h.every((n) => n.read_at === null)).toBe(true);
   });
 });
 
