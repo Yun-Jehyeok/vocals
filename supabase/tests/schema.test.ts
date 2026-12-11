@@ -421,7 +421,7 @@ describe("공통 (tech-stack 3.11, CLAUDE.md 보안·이름)", () => {
     expect(rows.map((row) => row.target)).toEqual(["auth.users"]);
     await expect(
       asOwner(
-        `insert into public.users (id, role, nickname) values (gen_random_uuid(), 'student', 'x')`,
+        `insert into public.users (id, role, nickname) values (gen_random_uuid(), 'student', 'xx')`,
       ),
     ).rejects.toThrow(/foreign key/);
   });

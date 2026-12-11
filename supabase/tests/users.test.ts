@@ -131,10 +131,12 @@ describe("user_private_profiles·user_account_records 쓰기 (서버만) — AUT
 
 describe("users 쓰기", () => {
   it("사용자는 자기 nickname, profile_image_url을 고친다 — AUTH-06, C-05", async () => {
+    // #79 A8: 사진 주소는 profile-images 버킷 안 본인 폴더의 공개 주소만 받는다
+    const url = `https://localref.supabase.co/storage/v1/object/public/profile-images/${SEED.student1}/a.png`;
     const result = await withActor(db, student, async (tx) => {
       await tx.query(
-        `update public.users set nickname = '바뀐닉네임', profile_image_url = 'https://example.test/a.png' where id = $1`,
-        [SEED.student1],
+        `update public.users set nickname = '바뀐닉네임', profile_image_url = $2 where id = $1`,
+        [SEED.student1, url],
       );
       return tx.query<{ nickname: string; profile_image_url: string }>(
         `select nickname, profile_image_url from public.users where id = $1`,
@@ -143,7 +145,7 @@ describe("users 쓰기", () => {
     });
     expect(result.rows[0]).toEqual({
       nickname: "바뀐닉네임",
-      profile_image_url: "https://example.test/a.png",
+      profile_image_url: url,
     });
   });
 
