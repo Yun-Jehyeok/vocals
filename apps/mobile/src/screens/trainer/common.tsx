@@ -68,7 +68,7 @@ export function ListRow({
   trailing,
 }: {
   divider: boolean;
-  onPress?: () => void;
+  onPress?: (() => void) | undefined;
   leading?: ReactNode;
   children: ReactNode;
   trailing?: ReactNode;

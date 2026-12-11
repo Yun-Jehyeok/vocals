@@ -74,3 +74,7 @@
 - expo 기본 모듈은 jest.resetModules() 뒤 다시 읽힐 때 winter 런타임이 전역 fetch를 expo/fetch로 바꾼다. 테스트 쪽은 SHARED_LIBRARIES에 "expo"를 둔다(#76).
 - 이 환경에서는 expo install이 프록시 403으로 실패한다. 버전은 node_modules/expo/bundledNativeModules.json에서 보고 pnpm --filter @vocals/mobile add <pkg>@~<ver>로 넣는다(#76).
 - 앱이 DB에 새로 쓰면(insert·update) 56-static 허용 목록에 걸린다. 쓰기가 생기는 이슈는 QA에게 미리 알린다(#76).
+- 학생에게 알림을 만드는 트리거를 더하면 test-project 더미 SQL 지우기가 notifications FK에 막힌다. 알림을 먼저 넣거나 지우기를 payload 기준으로도 한다(#83).
+- expo-video 이벤트는 useEventListener 대신 player.addListener로 직접 구독한다. 테스트 대역과 실기기 모두 동작(#83).
+- eslint react-hooks/immutability: 하위 컴포넌트에 넘긴 ref를 바꾸려면 prop 이름이 ...Ref로 끝나야 한다(#83).
+- usePreventRemove 화면에서 확인 뒤 replace하려면 disablePrevention()을 먼저 부르고 router.replace, 같은 확인 안의 뒤로 가기는 repeat()(#83).

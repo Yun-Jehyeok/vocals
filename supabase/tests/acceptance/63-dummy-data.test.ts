@@ -786,4 +786,47 @@ describe("#63 D8 더미 데이터만 지우면 PM은 '가입 이어서 하기'�
       await db.close();
     }
   }, 120_000);
+
+  // #83: 피드백 insert 뒤 트리거가 알림을 만든다. 적용은 더미 알림 한 줄만 남기고,
+  // PM이 읽은 뒤 더미 제출에 코멘트가 더 달려 생긴 알림(id는 더미가 아님)도 지우기 SQL이 지운다. 남의 알림은 남는다.
+  it("#83 NOTI-02 적용 뒤 PM 알림은 한 줄, 읽은 뒤 생긴 트리거 알림도 지우고 기존 사용자 알림은 남긴다", async () => {
+    const sql = dummyFile().sql;
+    const cleanup = cleanupSql();
+    const db = await freshDb([PM]);
+    const feedbackNotis = `select 1 from public.notifications where user_id = $1 and type = 'feedback_added'`;
+    try {
+      await applySql(db, sql);
+      expect(await count(db, feedbackNotis, [PM.id])).toBe(1);
+      // 다시 적용해도 한 줄
+      await applySql(db, sql);
+      expect(await count(db, feedbackNotis, [PM.id])).toBe(1);
+      const sub = await one<{ submission_id: string }>(
+        db,
+        `select payload->>'submission_id' as submission_id from public.notifications where user_id = $1 and type = 'feedback_added'`,
+        [PM.id],
+      );
+      await db.query(`update public.notifications set read_at = now() where user_id = $1`, [PM.id]);
+      await db.query(
+        `insert into public.feedback_comments (id, submission_id, author_id, body)
+         select '00000000-0000-4063-a083-000000000001', s.id, h.trainer_id, '83 읽은 뒤 코멘트'
+           from public.submissions s join public.homeworks h on h.id = s.homework_id where s.id = $1`,
+        [sub.submission_id],
+      );
+      expect(await count(db, feedbackNotis, [PM.id])).toBe(2);
+      await db.query(
+        `insert into public.notifications (user_id, type, payload) values ($1, 'feedback_added', $2)`,
+        [BYSTANDER.id, JSON.stringify({ submission_id: "00000000-0000-4000-8083-0000000000ff" })],
+      );
+      expect(await errorOf(() => applySql(db, cleanup))).toBeNull();
+      expect(
+        await count(db, `select 1 from public.notifications where user_id <> $1`, [BYSTANDER.id]),
+      ).toBe(0);
+      expect(
+        await count(db, `select 1 from public.notifications where user_id = $1`, [BYSTANDER.id]),
+      ).toBe(1);
+      expect(await count(db, `select 1 from public.feedback_comments`)).toBe(0);
+    } finally {
+      await db.close();
+    }
+  }, 120_000);
 });

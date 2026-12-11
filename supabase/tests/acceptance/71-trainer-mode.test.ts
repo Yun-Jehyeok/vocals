@@ -672,6 +672,55 @@ describe("#71 D6 한 트랜잭션·cleanup", () => {
       await db.close();
     }
   }, 120_000);
+
+  // #83: PM(트레이너)이 T-18에서 더미 학생 제출에 코멘트를 달면 코멘트(id는 더미가 아님)와 트리거 알림이 생긴다.
+  it("#83 HW-10 NOTI-02 PM이 더미 제출에 코멘트를 단 뒤에도 cleanup이 오류 없이 코멘트·알림까지 지우고 기존 사용자 알림은 남긴다", async () => {
+    const sql = trainerApply().sql;
+    const cleanup = trainerCleanup().sql;
+    const db = await freshDb([PM]);
+    try {
+      await applySql(db, sql);
+      const sub = await one<{ id: string; student_id: string }>(
+        db,
+        `select s.id, s.student_id from public.submissions s
+           join public.homeworks h on h.id = s.homework_id where h.trainer_id = $1 limit 1`,
+        [PM.id],
+      );
+      expect(sub).toBeDefined();
+      await db.transaction(async (tx) => {
+        await tx.query("select set_config('request.jwt.claims', $1, true)", [
+          JSON.stringify({ role: "authenticated", sub: PM.id }),
+        ]);
+        await tx.exec("set local role authenticated");
+        await tx.query(
+          `insert into public.feedback_comments (submission_id, author_id, body, at_sec) values ($1, $2, $3, null)`,
+          [sub?.id, PM.id, "83 PM 피드백"],
+        );
+      });
+      expect(
+        await count(
+          db,
+          `select 1 from public.notifications where user_id = $1 and type = 'feedback_added' and payload->>'submission_id' = $2`,
+          [sub?.student_id, sub?.id],
+        ),
+      ).toBe(1);
+      await db.query(
+        `insert into public.notifications (user_id, type, payload) values ($1, 'feedback_added', $2)`,
+        [BYSTANDER.id, JSON.stringify({ submission_id: "00000000-0000-4000-8083-0000000000ff" })],
+      );
+      expect(await errorOf(() => applySql(db, cleanup))).toBeNull();
+      expect(await isEmpty(db)).toBe(true);
+      expect(await count(db, `select 1 from public.feedback_comments`)).toBe(0);
+      expect(
+        await count(db, `select 1 from public.notifications where user_id <> $1`, [BYSTANDER.id]),
+      ).toBe(0);
+      expect(
+        await count(db, `select 1 from public.notifications where user_id = $1`, [BYSTANDER.id]),
+      ).toBe(1);
+    } finally {
+      await db.close();
+    }
+  }, 120_000);
 });
 
 // ===========================================================================

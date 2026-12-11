@@ -1577,7 +1577,10 @@ describe("#76 S-16 제출 상세 — HW-12", () => {
     await app.lib.waitFor(() => expect(d().videoSources).toContain(playUrlOf(VID.PV1)), {
       timeout: 3000,
     });
-    expect(d().writes).toEqual([]);
+    // #83부터 S-16을 열면 그 제출의 feedback_added 알림을 읽음으로 한다(notifications update read_at, 83-app C10). 그 밖의 쓰기는 없다
+    expect(d().writes.filter((w) => !(w.table === "notifications" && w.op === "update"))).toEqual(
+      [],
+    );
   });
 });
 

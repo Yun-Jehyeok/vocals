@@ -14,7 +14,9 @@ begin
   from public.enrollments e
   where e.id::text like prefix and e.student_id::text not like prefix;
 
-  delete from public.notifications where id::text like prefix;
+  -- 더미 제출을 가리키는 알림도 지운다: 피드백 insert 뒤 트리거(#83)가 만든 알림은 id가 더미가 아니다
+  delete from public.notifications
+  where id::text like prefix or payload ->> 'submission_id' like prefix;
   delete from public.feedback_comments where id::text like prefix;
   delete from public.submissions where id::text like prefix;
   delete from public.homework_videos where id::text like prefix;

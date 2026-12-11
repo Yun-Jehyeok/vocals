@@ -23,6 +23,9 @@ interface StudentTabsValue {
   tab: StudentTabKey;
   /** 탭 화면 안에서 탭 바꾸기 */
   selectTab: (key: StudentTabKey) => void;
+  /** 알림을 읽거나 하면 늘어난다(#83 S-16을 열면 S-04 "새로 온 피드백"을 다시 읽는다) */
+  dataVersion: number;
+  dataChanged: () => void;
 }
 
 const StudentTabsContext = createContext<StudentTabsValue | null>(null);
@@ -35,6 +38,12 @@ function useStudentTabs(): StudentTabsValue {
 
 export function useStudentTab(): StudentTabKey {
   return useStudentTabs().tab;
+}
+
+/** 데이터 버전(다시 읽기 기준)과 바뀜 알리기 */
+export function useStudentData(): { version: number; changed: () => void } {
+  const { dataVersion, dataChanged } = useStudentTabs();
+  return { version: dataVersion, changed: dataChanged };
 }
 
 /** 탭으로 가기: 상세 화면에서 부르면 스택을 닫고 탭 화면으로 돌아간다 */
@@ -57,7 +66,12 @@ export function StudentShell() {
     markUserRequest();
     setTab(key);
   }, []);
-  const value = useMemo(() => ({ tab, selectTab }), [tab, selectTab]);
+  const [dataVersion, setDataVersion] = useState(0);
+  const dataChanged = useCallback(() => setDataVersion((n) => n + 1), []);
+  const value = useMemo(
+    () => ({ tab, selectTab, dataVersion, dataChanged }),
+    [tab, selectTab, dataVersion, dataChanged],
+  );
   return (
     <StudentTabsContext.Provider value={value}>
       <Stack

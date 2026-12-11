@@ -359,6 +359,14 @@ begin
      today - interval '2 days' + interval '21 hours 12 minutes')
   on conflict (id) do update set submitted_at = excluded.submitted_at;
 
+  -- 읽지 않은 feedback_added 알림 (NOTI-02, payload 2026-11-30 결정 5). 다시 적용하면 안 읽음으로 되돌린다.
+  -- 피드백보다 먼저 넣는다: 피드백 insert 뒤 트리거(#83)는 같은 제출의 읽지 않은 알림이 있으면 새로 만들지 않으므로
+  -- 알림은 이 고정 id 한 줄만 남는다(지우기 SQL이 id로 지운다).
+  insert into public.notifications (id, user_id, type, payload, read_at, created_at)
+  values (pg_temp.dummy63_id(14, 1), pm, 'feedback_added',
+          jsonb_build_object('submission_id', pg_temp.dummy63_id(11, 2)), null, now() - interval '2 hours')
+  on conflict (id) do update set read_at = null, created_at = excluded.created_at;
+
   -- 텍스트 피드백 1개 + 시점 피드백 2개 (HW-10)
   insert into public.feedback_comments (id, submission_id, author_id, body, at_sec)
   values
@@ -366,11 +374,5 @@ begin
     (pg_temp.dummy63_id(12, 2), pg_temp.dummy63_id(11, 2), t1, '더미 피드백: 여기서 숨', 12),
     (pg_temp.dummy63_id(12, 3), pg_temp.dummy63_id(11, 2), t1, '더미 피드백: 여기 음정', 40)
   on conflict (id) do nothing;
-
-  -- 읽지 않은 feedback_added 알림 (NOTI-02, payload 2026-11-30 결정 5). 다시 적용하면 안 읽음으로 되돌린다
-  insert into public.notifications (id, user_id, type, payload, read_at, created_at)
-  values (pg_temp.dummy63_id(14, 1), pm, 'feedback_added',
-          jsonb_build_object('submission_id', pg_temp.dummy63_id(11, 2)), null, now() - interval '2 hours')
-  on conflict (id) do update set read_at = null, created_at = excluded.created_at;
 end
 $dummy63$;

@@ -1,8 +1,11 @@
 // 영상 올리기·재생 부품(docs/design.md 3장 #76): UploadProgress · VideoUploadRow · VideoSourcePicker · VideoPlayer.
 // 재생은 expo-video(nativeControls). 주소는 누를 때(열 때)마다 video-playback에서 새로 받는다(토큰 1시간).
+// #83: 시점 코멘트를 위해 멈춤·재생·멈춘 동안의 위치를 알리고(events), 시점으로 옮길 수 있다(handleRef.seekTo).
 import { useFocusEffect } from "expo-router";
+import type { VideoPlayer as ExpoPlayer } from "expo-video";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { useCallback, useEffect, useState } from "react";
+import type { MutableRefObject } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../auth/AuthProvider";
@@ -218,15 +221,67 @@ export function VideoSourcePicker<K extends string>({
 
 type PlayState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; url: string };
 
+/** 재생 위치 바꾸기(#83 시점으로 이동). 플레이어가 아직 준비되지 않았으면 준비된 뒤 그 위치에서 시작한다 */
+export interface PlayerHandle {
+  seekTo: (seconds: number) => void;
+}
+
+/** 기기 컨트롤로 바뀐 재생 상태 알림(#83 시점 붙이기) */
+export interface PlaybackEvents {
+  /** 멈춤(playingChange false). 그때 위치(초, 소수) */
+  onPause?: (positionSec: number) => void;
+  /** 재생(playingChange true) */
+  onPlay?: () => void;
+  /** 멈춘 채 위치가 바뀜(timeUpdate) */
+  onSeekWhilePaused?: (positionSec: number) => void;
+}
+
 /**
  * video-playback 주소(HLS) 16:9 재생. 열리면 주소를 받아 바로 재생한다.
  * 불러오는 중(흰 스피너 + "영상 불러오는 중"), 실패(“영상을 재생하지 못했어요” + [다시 시도])는 플레이어 안 상태.
  */
-export function VideoPlayer({ videoId, style }: { videoId: string; style?: StyleProp<ViewStyle> }) {
+export function VideoPlayer({
+  videoId,
+  style,
+  handleRef,
+  events,
+}: {
+  videoId: string;
+  style?: StyleProp<ViewStyle>;
+  handleRef?: MutableRefObject<PlayerHandle | null>;
+  events?: PlaybackEvents;
+}) {
   const { client } = useAuth();
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{ key: string; value: PlayState } | null>(null);
   const key = `${videoId}:${attempt}`;
+  const playerRef = useRef<ExpoPlayer | null>(null);
+  const pendingSeekRef = useRef<number | null>(null);
+  const eventsRef = useRef(events);
+  useEffect(() => {
+    eventsRef.current = events;
+  });
+
+  useEffect(() => {
+    if (!handleRef) return;
+    handleRef.current = {
+      seekTo: (seconds) => {
+        const player = playerRef.current;
+        if (!player) {
+          pendingSeekRef.current = seconds;
+          return;
+        }
+        try {
+          player.currentTime = seconds;
+        } catch {
+          pendingSeekRef.current = seconds;
+        }
+      },
+    };
+    return () => {
+      handleRef.current = null;
+    };
+  }, [handleRef]);
 
   useEffect(() => {
     let active = true;
@@ -244,7 +299,12 @@ export function VideoPlayer({ videoId, style }: { videoId: string; style?: Style
   return (
     <View style={[styles.player, style]}>
       {value.kind === "ready" ? (
-        <PlayerSurface url={value.url} />
+        <PlayerSurface
+          url={value.url}
+          playerRef={playerRef}
+          pendingSeekRef={pendingSeekRef}
+          eventsRef={eventsRef}
+        />
       ) : value.kind === "loading" ? (
         <View style={styles.playerCenter}>
           <ActivityIndicator size="large" color={colors.onPrimary} />
@@ -267,10 +327,42 @@ export function VideoPlayer({ videoId, style }: { videoId: string; style?: Style
   );
 }
 
-function PlayerSurface({ url }: { url: string }) {
+function PlayerSurface({
+  url,
+  playerRef,
+  pendingSeekRef,
+  eventsRef,
+}: {
+  url: string;
+  playerRef: MutableRefObject<ExpoPlayer | null>;
+  pendingSeekRef: MutableRefObject<number | null>;
+  eventsRef: MutableRefObject<PlaybackEvents | undefined>;
+}) {
   const player = useVideoPlayer(url, (p) => {
+    // 멈춘 동안 위치가 바뀌면 알 수 있게(timeUpdate는 이 간격으로 온다)
+    p.timeUpdateEventInterval = 0.5;
+    const start = pendingSeekRef.current;
+    pendingSeekRef.current = null;
+    if (start !== null) p.currentTime = start;
     p.play();
   });
+
+  useEffect(() => {
+    playerRef.current = player;
+    const playing = player.addListener("playingChange", ({ isPlaying }) => {
+      if (isPlaying) eventsRef.current?.onPlay?.();
+      else eventsRef.current?.onPause?.(player.currentTime);
+    });
+    const time = player.addListener("timeUpdate", ({ currentTime }) => {
+      if (!player.playing) eventsRef.current?.onSeekWhilePaused?.(currentTime);
+    });
+    return () => {
+      playing.remove();
+      time.remove();
+      if (playerRef.current === player) playerRef.current = null;
+    };
+  }, [player, playerRef, eventsRef]);
+
   // 화면을 떠나면 멈춘다(design 5장 "#76 재생")
   useFocusEffect(
     useCallback(

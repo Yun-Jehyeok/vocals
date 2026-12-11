@@ -1141,9 +1141,9 @@ describe("#71 T-06 홈 — SCH-09, ATT-03, PAY-05, PAY-10, HW-11", () => {
 
   // [출결 체크]는 #73에서 T-13으로 잇는다(73-app.test.tsx C1). 여기서는 나머지 자리만 본다.
   // [일정 입력]은 #82에서 T-09로 잇는다(82-app.test.tsx 완료 조건 17).
-  it("C4 새 숙제 제출 줄, 환불 요청 줄은 '준비 중'만, 화면이 바뀌지 않고 쓰지 않는다", async () => {
+  // 새 숙제 제출 줄은 #83에서 T-18로 잇는다(83-app.test.tsx 완료 조건 17).
+  it("C4 환불 요청 줄은 '준비 중'만, 화면이 바뀌지 않고 쓰지 않는다", async () => {
     const app = await loginToTrainerHome();
-    await expectPreparing(app, app.screen.getAllByText(HW_TITLE.A)[0], T06.attendance);
     const refundRows = app.screen.getAllByText(/민트초코/);
     await expectPreparing(app, refundRows[refundRows.length - 1], T06.attendance);
     expect(d().writes).toEqual([]);
@@ -1492,12 +1492,7 @@ describe("#71 T-17 숙제 제출 현황 — HW-11, HW-07", () => {
     expect(text).not.toContain("여름밤"); // 대상이 아닌 학생
   });
 
-  it("C11 HW-07 학생 줄은 '준비 중'(T-18 범위 밖)", async () => {
-    const app = await loginToTrainerHome();
-    await openRoute(app, statusRoute(HW.B));
-    await app.screen.findAllByText(HW_TITLE.B, {}, { timeout: 3000 });
-    await expectPreparing(app, app.screen.getAllByText("새벽감성")[0], HW_TITLE.B);
-  });
+  // 학생 줄을 누르는 동작은 #83에서 T-18로 잇는다(83-app.test.tsx 완료 조건 16).
 
   it("C11 권한 없음(남의 숙제 id, RLS로 0행)·오류·로딩", async () => {
     const app = await loginToTrainerHome();

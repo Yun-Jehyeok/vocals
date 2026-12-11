@@ -37,7 +37,7 @@ import { dueLabel, lessonTypeLabel, relativeTime, ticketName } from "../lib/form
 import { markUserRequest } from "../lib/loadingClock";
 import { showPreparing } from "../lib/preparing";
 import { useLoader, useSkeleton } from "../lib/useLoader";
-import { useGoToTab } from "../navigation/StudentShell";
+import { useGoToTab, useStudentData } from "../navigation/StudentShell";
 import { colors, radii, sizes, spacing, typography, withWeight } from "../theme";
 
 /** 홈에 보이는 줄 수 */
@@ -67,6 +67,7 @@ function Greeting({ nickname, lead }: { nickname: string; lead?: string | null }
 
 function StudentHome({ studentId, nickname }: { studentId: string; nickname: string }) {
   const { client } = useAuth();
+  const { version } = useStudentData();
   const insets = useSafeAreaInsets();
   const loader = useLoader(
     async () => {
@@ -74,7 +75,7 @@ function StudentHome({ studentId, nickname }: { studentId: string; nickname: str
       const now = new Date();
       return { now, home: await loadHome(client, studentId, now) };
     },
-    `${Boolean(client)}:${studentId}`,
+    `${Boolean(client)}:${studentId}:${version}`,
   );
   const showSkeleton = useSkeleton(loader.state);
 

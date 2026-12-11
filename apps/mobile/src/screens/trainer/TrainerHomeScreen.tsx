@@ -2,7 +2,7 @@
 // 인사말·오늘 날짜 → 오늘의 레슨(→ T-12) → 출결 체크가 필요한 회차 → 일정 입력이 필요한 학생 → 새 숙제 제출 → 환불 요청.
 // 섹션 제목 옆에 건수. 오늘의 레슨은 항상 보이고, 나머지는 항목이 없으면 숨긴다. 모두 없으면 '확인할 일이 모두 끝났어요'.
 // [출결 체크]는 그 회차의 T-13을 연다(#73). [일정 입력]은 1:1 정기권·수강권 없는 파일럿 학생이면 T-09를 연다(#82),
-// 그룹·일회권의 [일정 입력]·새 제출 줄(T-18)·환불 요청 줄(T-20)은 "준비 중" 안내만(#71).
+// 새 제출 줄은 그 제출의 T-18을 연다(#83). 그룹·일회권의 [일정 입력]·환불 요청 줄(T-20)은 "준비 중" 안내만(#71).
 import { formatSeoulDate } from "@vocals/shared";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
@@ -34,6 +34,7 @@ import {
   sessionWho,
   trainerStyles as ts,
 } from "./common";
+import { submissionFeedbackPath } from "./SubmissionFeedbackScreen";
 
 export function TrainerHomeScreen() {
   const trainer = useTrainer();
@@ -274,7 +275,7 @@ function HomeContent({
             <ListRow
               key={sub.id}
               divider={i > 0}
-              onPress={() => showPreparing("제출 영상 화면")}
+              onPress={() => router.push(submissionFeedbackPath(sub.id))}
               leading={<Avatar imageUrl={null} text={initials(sub.nickname, "start")} size={40} />}
             >
               <Text numberOfLines={2} style={ts.rowTitle}>
