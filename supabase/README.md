@@ -8,7 +8,7 @@
 - `tests/` — 권한(RLS)·스키마 테스트와 로컬 DB용 Supabase shim
 - `tests/acceptance/` — 이슈별 인수 테스트. QA만 쓴다(아래 "인수 테스트")
 - `scripts/` — 로컬 DB 명령, ERD 드리프트 센서
-- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81), `set-fixed-schedule`(고정 일정 입력과 파일럿 수강권 발급, 이슈 #82)가 있다. 배포는 PM이 한다(아래 "서버 함수 배포").
+- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81), `set-fixed-schedule`(고정 일정 입력과 파일럿 수강권 발급, 이슈 #82), `create-video-upload`·`video-playback`·`mux-webhook`(영상 업로드·재생, Mux, 이슈 #76)이 있다. `functions/_shared/`는 Mux 함수 셋이 함께 쓰는 코드다. 배포는 PM이 한다(아래 "서버 함수 배포").
 
 ## 로컬 DB
 
@@ -135,18 +135,26 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
 
 ### 함수 목록
 
-| 함수                 | 폴더                            | 하는 일                                                                                                                                                                                                                                                                                                                                                                                              |
-| -------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check-attendance`   | `functions/check-attendance/`   | 트레이너가 지난 회차의 미체크 출결을 기록한다. 차감·회차 금액·1회 남음 알림 행·횟수 소진(`used_up`)과 연습 영상 `purge_after`를 한 트랜잭션으로 쓴다(ATT-01~03, STL-02, PAY-05, PAY-07).                                                                                                                                                                                                             |
-| `complete-signup`    | `functions/complete-signup/`    | 로그인했고 `users` 행이 없는 사람을 가입시킨다. `users`·`user_account_records`(`identity_key` 비움), 트레이너면 `trainer_profiles`(`pending`)·`trainer_business_profiles`(정산 칸 비움)를 한 트랜잭션으로 쓴다. 역할은 `student`·`trainer`만 받는다(AUTH-02, AUTH-03·AUTH-04 파일럿 예외, AUTH-06, 이슈 #79).                                                                                        |
-| `join-trainer-link`  | `functions/join-trainer-link/`  | 활성 학생이 `link_slug`만 보내면 `approved`·`is_pilot` 트레이너와의 수강 관계(`enrollments`, `trainer_link`·`pilot_free = true`)를 만든다. 이미 있으면 바꾸지 않고 `already_enrolled`. 볼 수 없는 트레이너는 모두 `link_unavailable`. 수강권은 만들지 않는다(PLT-02, PLT-03, PAY-04, TRN-02, AUTH-02, 이슈 #81). 새 마이그레이션 없음.                                                               |
-| `set-fixed-schedule` | `functions/set-fixed-schedule/` | 트레이너가 1:1 고정 일정을 넣는다. 파일럿 첫 수강권 발급(상품·결제 없음, 0원, `active`)과 첫 일정, 결제한 `waiting_schedule` 1:1 정기권의 첫 일정, `active` 1:1 정기권의 일정 수정(아직 하지 않은 회차만 지우고 다시 만듦)을 모드마다 한 트랜잭션으로 쓰고 학생 알림 행(`schedule_set`·`schedule_changed`)을 만든다. 푸시는 보내지 않는다(PLT-03, PLT-04, PLT-05, SCH-01, SCH-04, PAY-05, 이슈 #82). |
+| 함수                  | 폴더                             | 하는 일                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check-attendance`    | `functions/check-attendance/`    | 트레이너가 지난 회차의 미체크 출결을 기록한다. 차감·회차 금액·1회 남음 알림 행·횟수 소진(`used_up`)과 연습 영상 `purge_after`를 한 트랜잭션으로 쓴다(ATT-01~03, STL-02, PAY-05, PAY-07).                                                                                                                                                                                                                 |
+| `complete-signup`     | `functions/complete-signup/`     | 로그인했고 `users` 행이 없는 사람을 가입시킨다. `users`·`user_account_records`(`identity_key` 비움), 트레이너면 `trainer_profiles`(`pending`)·`trainer_business_profiles`(정산 칸 비움)를 한 트랜잭션으로 쓴다. 역할은 `student`·`trainer`만 받는다(AUTH-02, AUTH-03·AUTH-04 파일럿 예외, AUTH-06, 이슈 #79).                                                                                            |
+| `join-trainer-link`   | `functions/join-trainer-link/`   | 활성 학생이 `link_slug`만 보내면 `approved`·`is_pilot` 트레이너와의 수강 관계(`enrollments`, `trainer_link`·`pilot_free = true`)를 만든다. 이미 있으면 바꾸지 않고 `already_enrolled`. 볼 수 없는 트레이너는 모두 `link_unavailable`. 수강권은 만들지 않는다(PLT-02, PLT-03, PAY-04, TRN-02, AUTH-02, 이슈 #81). 새 마이그레이션 없음.                                                                   |
+| `set-fixed-schedule`  | `functions/set-fixed-schedule/`  | 트레이너가 1:1 고정 일정을 넣는다. 파일럿 첫 수강권 발급(상품·결제 없음, 0원, `active`)과 첫 일정, 결제한 `waiting_schedule` 1:1 정기권의 첫 일정, `active` 1:1 정기권의 일정 수정(아직 하지 않은 회차만 지우고 다시 만듦)을 모드마다 한 트랜잭션으로 쓰고 학생 알림 행(`schedule_set`·`schedule_changed`)을 만든다. 푸시는 보내지 않는다(PLT-03, PLT-04, PLT-05, SCH-01, SCH-04, PAY-05, 이슈 #82).     |
+| `create-video-upload` | `functions/create-video-upload/` | 예시 영상(탈퇴하지 않은 `approved`·`suspended` 트레이너)이나 연습 영상(그 숙제의 대상인 `active` 학생)의 `videos` 행(`uploading`, 연습 영상은 그 숙제 회차 참여 행의 수강권)을 만들고 Mux direct upload 주소를 돌려준다. Mux 업로드는 재생 정책 `signed`만, `passthrough` = `videos.id`, 화질 `basic`·최대 720p. 비밀값이 없으면 `not_configured`(HW-04, HW-06, HW-12, HW-14, NFR-03, NFR-04, 이슈 #76). |
+| `video-playback`      | `functions/video-playback/`      | 볼 수 있는 `ready` 영상(올린 사람, 예시 영상은 붙은 숙제의 대상 학생, 연습 영상은 제출된 숙제의 트레이너. 운영자 제외, `purge_after` 전)의 재생 주소와 1시간짜리 RS256 서명 토큰을 돌려준다. DB를 바꾸지 않고 Mux API를 부르지 않는다(HW-12, HW-14, NFR-04, 이슈 #76).                                                                                                                                   |
+| `mux-webhook`         | `functions/mux-webhook/`         | Mux 웹훅을 받아 `mux-signature`를 확인하고 `uploading` 행만 바꾼다. 자산 준비·길이 1~300초면 `ready`(+`duration_sec`·`storage_key`), 길이가 벗어나면 `failed`+Mux 자산 삭제, 오류·취소·시간 초과는 `failed`. **JWT 검사를 끄고 배포한다**(`config.toml`의 `[functions.mux-webhook] verify_jwt = false`)(HW-08, HW-09, NFR-04, 이슈 #76).                                                                 |
 
-- 함수마다 `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*`·`79-*`·`81-*`·`82-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
-- 함수가 읽는 비밀 값은 Supabase가 배포된 함수에 넣어 주는 환경 변수(`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`)뿐이다. 레포·`.env`·`supabase secrets set`에 따로 넣을 값은 없다.
+- 함수마다 `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*`·`76-*`·`79-*`·`81-*`·`82-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
+- 함수가 읽는 값은 Supabase가 배포된 함수에 넣어 주는 환경 변수(`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`)와, Mux 함수 셋(#76)이 읽는 Mux 비밀값 5개다. Mux 비밀값은 PM이 대시보드 Secrets 화면에 넣는다(아래 "Mux 연결 (#76)"). 레포·`.env`에는 넣지 않는다. 키 이름만 루트 `.env.example`에 있다.
+  - `create-video-upload`: `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`
+  - `video-playback`: `MUX_SIGNING_KEY_ID`, `MUX_SIGNING_PRIVATE_KEY`
+  - `mux-webhook`: `MUX_WEBHOOK_SECRET`, `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`(길이가 벗어난 자산 삭제)
+  - 비밀값이 없으면 그 함수는 `not_configured`(HTTP 503)를 돌려주고 행을 만들거나 바꾸지 않는다. 대역(mock)으로 대신하지 않는다.
 - 함수 로그에는 오류 종류(이름·SQLSTATE)만 남긴다. 요청 본문, 실명·생년월일·전화번호, 닉네임·사업자등록번호·사진 주소 같은 개인정보는 남기지 않는다.
 - 프로필 사진 버킷(`profile-images`)과 Storage 정책은 함수가 아니라 마이그레이션(`20261211090000_pilot_signup.sql`)이 만든다. `complete-signup`을 배포하기 전에 이 마이그레이션을 먼저 올린다(위 "테스트 프로젝트에 올리기").
 - `set-fixed-schedule`은 상품 없는 파일럿 수강권을 만든다. 배포하기 전에 마이그레이션 `20261211150000_pilot_ticket_without_product.sql`(`tickets.product_id` not null 풀기와 검사)을 먼저 올린다.
+- Mux 함수 셋(#76)을 배포하기 전에 마이그레이션 `20261212090000_video_upload_checks.sql`(숙제에는 `ready` 예시 영상만 붙이기, `submissions.question` 검사)을 먼저 올린다. 이미 있는 행은 검사하지 않는다.
 
 ### 준비물
 
@@ -167,14 +175,30 @@ supabase functions deploy check-attendance --project-ref lzymeasuarakudsbsvpt  #
 supabase functions deploy complete-signup --project-ref lzymeasuarakudsbsvpt   # 가입 배포(이슈 #79)
 supabase functions deploy join-trainer-link --project-ref lzymeasuarakudsbsvpt # 링크 합류 배포(이슈 #81)
 supabase functions deploy set-fixed-schedule --project-ref lzymeasuarakudsbsvpt # 고정 일정·파일럿 발급 배포(이슈 #82)
-supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 네 함수가 ACTIVE인지 확인
+supabase functions deploy create-video-upload --project-ref lzymeasuarakudsbsvpt # 영상 업로드 만들기(이슈 #76)
+supabase functions deploy video-playback --project-ref lzymeasuarakudsbsvpt     # 영상 재생 토큰(이슈 #76)
+supabase functions deploy mux-webhook --project-ref lzymeasuarakudsbsvpt        # Mux 웹훅(이슈 #76). JWT 검사는 config.toml이 끈다
+supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 일곱 함수가 ACTIVE인지 확인
 ```
 
 - `--project-ref`는 매번 `lzymeasuarakudsbsvpt`로 직접 적는다. 출력 첫머리나 대시보드 주소(`/project/lzymeasuarakudsbsvpt/functions`)의 ref가 다르면 멈춘다.
 - CLI 3.x가 `--project-ref`는 폐기 예정이니 `--remote=<ref>`를 쓰라고 경고해도 위 명령을 그대로 쓴다(경고일 뿐 배포는 된다).
 - Docker가 없으면 CLI가 파일을 올리고 서버에서 번들한다. 서버 번들러는 확장자를 추측하지 않으므로 `packages/shared`와 함수 폴더의 상대 import는 `.ts`까지 적는다(#73).
-- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/<함수 이름>`이다. 앱은 `supabase.functions.invoke("check-attendance", …)`·`supabase.functions.invoke("complete-signup", …)`·`supabase.functions.invoke("join-trainer-link", …)`·`supabase.functions.invoke("set-fixed-schedule", …)`로 부른다.
+- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/<함수 이름>`이다. 앱은 `supabase.functions.invoke("check-attendance", …)`·`supabase.functions.invoke("complete-signup", …)`·`supabase.functions.invoke("join-trainer-link", …)`·`supabase.functions.invoke("set-fixed-schedule", …)`·`supabase.functions.invoke("create-video-upload", …)`·`supabase.functions.invoke("video-playback", …)`로 부른다. `mux-webhook`은 앱이 부르지 않고 Mux가 부른다.
+- `mux-webhook`은 레포 루트에서 배포해야 `supabase/config.toml`의 `verify_jwt = false`가 적용된다. 배포 뒤 대시보드 → Edge Functions → `mux-webhook` → Details에서 "Enforce JWT verification"이 꺼져 있는지 본다. 켜져 있으면 플래그를 붙여 다시 배포하지 말고 팀장에게 알린다. 다른 여섯 함수는 켜져 있어야 한다.
 - 다시 배포하면 같은 이름의 함수가 새 코드로 바뀐다(DB는 바뀌지 않는다).
+
+### Mux 연결 (#76)
+
+테스트 프로젝트에는 Mux **Development** 환경을 쓴다(docs/tech-stack.md 3.3). 비밀값은 Mux 대시보드에서 만들어 Supabase 대시보드에만 붙여 넣는다. 명령 인자·파일·이슈·채팅에 적지 않는다. 이 순서대로 한다.
+
+1. 마이그레이션 `20261212090000_video_upload_checks.sql`을 올린다(위 "테스트 프로젝트에 올리기").
+2. 위 "순서"대로 `create-video-upload`, `video-playback`, `mux-webhook`을 배포하고 `mux-webhook`의 JWT 검사가 꺼졌는지 본다. 웹훅 주소가 있어야 Mux에 웹훅을 만들 수 있으므로 비밀값보다 먼저 배포한다.
+3. Mux 대시보드(Development 환경) → Settings → Access Tokens에서 Mux Video 읽기·쓰기 권한 토큰을 만든다. Token ID → `MUX_TOKEN_ID`, Secret Key → `MUX_TOKEN_SECRET`.
+4. Mux 대시보드 → Settings → Signing Keys에서 Video용 서명 키를 만든다. Key ID → `MUX_SIGNING_KEY_ID`, Base64로 된 private key → `MUX_SIGNING_PRIVATE_KEY`(Mux가 준 글자 그대로, 풀지 않는다).
+5. Mux 대시보드 → Settings → Webhooks에서 Development 환경에 웹훅을 만든다. 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/mux-webhook`. 만든 웹훅의 Signing Secret → `MUX_WEBHOOK_SECRET`.
+6. Supabase 대시보드 → 테스트 프로젝트(`/project/lzymeasuarakudsbsvpt`) → Edge Functions → Secrets에 위 5개 이름과 값을 넣는다. 함수가 요청마다 읽으므로 다시 배포하지 않아도 된다.
+7. 확인: 앱에서 영상을 올린 뒤(#76 2부 화면) Mux 대시보드 → Webhooks의 전송 기록이 200인지, `videos` 행이 `ready`가 됐는지 본다. 401이면 `MUX_WEBHOOK_SECRET`이 다르거나 서명 시각이 5분 넘게 어긋난 것, 503이면 비밀값이 빠진 것이다. 값은 팀장에게 보내지 말고 상태 코드만 알린다.
 
 ### 실패하면
 
@@ -184,8 +208,9 @@ supabase functions list --project-ref lzymeasuarakudsbsvpt                     #
 ### 하지 말 것
 
 - 운영 프로젝트(생기면)나 다른 프로젝트에 배포하기. `--project-ref`를 빼고 배포하지 않는다.
-- `--no-verify-jwt` 붙이기, 대시보드에서 "Enforce JWT verification" 끄기: 로그인하지 않은 요청도 함수까지 들어온다.
-- `supabase secrets set`으로 비밀 값 넣기, 대시보드 함수 편집기에서 코드를 직접 고치기. 코드는 레포 PR로만 바꾼다.
+- `--no-verify-jwt` 붙이기, 대시보드에서 "Enforce JWT verification" 끄기: 로그인하지 않은 요청도 함수까지 들어온다. 예외는 `mux-webhook` 하나이고, 플래그가 아니라 `config.toml`로만 끈다.
+- `supabase secrets set`으로 비밀 값 넣기(명령 기록에 값이 남는다. Mux 비밀값은 위 "Mux 연결 (#76)"처럼 대시보드 Secrets 화면에 넣는다), 대시보드 함수 편집기에서 코드를 직접 고치기. 코드는 레포 PR로만 바꾼다.
+- Mux 웹훅 주소를 다른 프로젝트 함수로 바꾸기, Mux Production 환경 키를 테스트 프로젝트에 넣기.
 - `supabase functions delete`, `supabase config push`
 
 ## 테스트 프로젝트 더미 데이터

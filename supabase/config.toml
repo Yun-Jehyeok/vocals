@@ -16,3 +16,9 @@ major_version = 17
 # 이 설정은 원격 seed를 막지 못한다. CLI 3.x의 `db push --include-seed`는 이 값을 무시하고 seed를 넣는다.
 # 원격에 seed를 넣지 않는 것은 supabase/README.md "하지 말 것"으로 지킨다.
 enabled = false
+
+# 서버 함수(이슈 #76). 함수 배포 명령이 이 값을 읽는다(supabase/README.md "서버 함수 배포").
+# mux-webhook은 Mux가 부르므로 Supabase 로그인 검사(JWT)를 끈다. 대신 함수가 mux-signature 헤더를
+# MUX_WEBHOOK_SECRET으로 확인한다(docs/tech-stack.md 3.3). 여기에 없는 함수는 기본값(JWT 검사 켬) 그대로다.
+[functions.mux-webhook]
+verify_jwt = false
