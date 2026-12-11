@@ -10,3 +10,5 @@
 - 아트보드가 많으면 생성 스크립트로 만든다(예: /home/claude/work/gen71.py). (#71)
 - 아티팩트 publish_files는 /tmp 아래 파일을 첨부하지 않는다. /home/claude 아래로 복사해서 보낸다(#73).
 - pnpm install 뒤 git worktree remove는 node_modules 때문에 --force가 필요하다(#73).
+- publish_files는 /home/claude 아래 파일을 거부할 수 있다. 세션 작업 폴더(/home/user/…)에 복사해서 보낸다(#81).
+- 이슈 댓글 POST는 막힐 수 있다. 링크는 [보고]에 담아 팀장에게 넘긴다(#81).

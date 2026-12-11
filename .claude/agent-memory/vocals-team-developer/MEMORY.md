@@ -64,3 +64,4 @@
 - RNTL에서 getByRole로 찾으려면 View에 accessible을 준다. 복합 Switch에는 valueChange가 닿지 않으니 Pressable에 role "switch"와 accessibilityState.checked를 쓴다.
 - jest에서 resetModules 뒤 expo를 다시 읽으면 winter 런타임이 전역 fetch를 expo/fetch로 덮어써 테스트 fetch 대역이 무시된다.
 - expo-crypto randomUUID는 jest 대역에 없다. getRandomBytes를 쓴다.
+- 서버 함수의 "이미 있으면 결과로 돌려줌"은 unique 제약 + on conflict do nothing returning으로 처리한다. 23505를 잡을 필요가 없다(#81).
