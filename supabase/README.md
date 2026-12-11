@@ -8,7 +8,7 @@
 - `tests/` — 권한(RLS)·스키마 테스트와 로컬 DB용 Supabase shim
 - `tests/acceptance/` — 이슈별 인수 테스트. QA만 쓴다(아래 "인수 테스트")
 - `scripts/` — 로컬 DB 명령, ERD 드리프트 센서
-- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81)가 있다. 배포는 PM이 한다(아래 "서버 함수 배포").
+- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81), `set-fixed-schedule`(고정 일정 입력과 파일럿 수강권 발급, 이슈 #82)가 있다. 배포는 PM이 한다(아래 "서버 함수 배포").
 
 ## 로컬 DB
 
@@ -135,16 +135,18 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
 
 ### 함수 목록
 
-| 함수                | 폴더                           | 하는 일                                                                                                                                                                                                                                                                                                                                |
-| ------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check-attendance`  | `functions/check-attendance/`  | 트레이너가 지난 회차의 미체크 출결을 기록한다. 차감·회차 금액·1회 남음 알림 행·횟수 소진(`used_up`)과 연습 영상 `purge_after`를 한 트랜잭션으로 쓴다(ATT-01~03, STL-02, PAY-05, PAY-07).                                                                                                                                               |
-| `complete-signup`   | `functions/complete-signup/`   | 로그인했고 `users` 행이 없는 사람을 가입시킨다. `users`·`user_account_records`(`identity_key` 비움), 트레이너면 `trainer_profiles`(`pending`)·`trainer_business_profiles`(정산 칸 비움)를 한 트랜잭션으로 쓴다. 역할은 `student`·`trainer`만 받는다(AUTH-02, AUTH-03·AUTH-04 파일럿 예외, AUTH-06, 이슈 #79).                          |
-| `join-trainer-link` | `functions/join-trainer-link/` | 활성 학생이 `link_slug`만 보내면 `approved`·`is_pilot` 트레이너와의 수강 관계(`enrollments`, `trainer_link`·`pilot_free = true`)를 만든다. 이미 있으면 바꾸지 않고 `already_enrolled`. 볼 수 없는 트레이너는 모두 `link_unavailable`. 수강권은 만들지 않는다(PLT-02, PLT-03, PAY-04, TRN-02, AUTH-02, 이슈 #81). 새 마이그레이션 없음. |
+| 함수                 | 폴더                            | 하는 일                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check-attendance`   | `functions/check-attendance/`   | 트레이너가 지난 회차의 미체크 출결을 기록한다. 차감·회차 금액·1회 남음 알림 행·횟수 소진(`used_up`)과 연습 영상 `purge_after`를 한 트랜잭션으로 쓴다(ATT-01~03, STL-02, PAY-05, PAY-07).                                                                                                                                                                                                             |
+| `complete-signup`    | `functions/complete-signup/`    | 로그인했고 `users` 행이 없는 사람을 가입시킨다. `users`·`user_account_records`(`identity_key` 비움), 트레이너면 `trainer_profiles`(`pending`)·`trainer_business_profiles`(정산 칸 비움)를 한 트랜잭션으로 쓴다. 역할은 `student`·`trainer`만 받는다(AUTH-02, AUTH-03·AUTH-04 파일럿 예외, AUTH-06, 이슈 #79).                                                                                        |
+| `join-trainer-link`  | `functions/join-trainer-link/`  | 활성 학생이 `link_slug`만 보내면 `approved`·`is_pilot` 트레이너와의 수강 관계(`enrollments`, `trainer_link`·`pilot_free = true`)를 만든다. 이미 있으면 바꾸지 않고 `already_enrolled`. 볼 수 없는 트레이너는 모두 `link_unavailable`. 수강권은 만들지 않는다(PLT-02, PLT-03, PAY-04, TRN-02, AUTH-02, 이슈 #81). 새 마이그레이션 없음.                                                               |
+| `set-fixed-schedule` | `functions/set-fixed-schedule/` | 트레이너가 1:1 고정 일정을 넣는다. 파일럿 첫 수강권 발급(상품·결제 없음, 0원, `active`)과 첫 일정, 결제한 `waiting_schedule` 1:1 정기권의 첫 일정, `active` 1:1 정기권의 일정 수정(아직 하지 않은 회차만 지우고 다시 만듦)을 모드마다 한 트랜잭션으로 쓰고 학생 알림 행(`schedule_set`·`schedule_changed`)을 만든다. 푸시는 보내지 않는다(PLT-03, PLT-04, PLT-05, SCH-01, SCH-04, PAY-05, 이슈 #82). |
 
-- 함수마다 `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*`·`79-*`·`81-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
+- 함수마다 `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*`·`79-*`·`81-*`·`82-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
 - 함수가 읽는 비밀 값은 Supabase가 배포된 함수에 넣어 주는 환경 변수(`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`)뿐이다. 레포·`.env`·`supabase secrets set`에 따로 넣을 값은 없다.
 - 함수 로그에는 오류 종류(이름·SQLSTATE)만 남긴다. 요청 본문, 실명·생년월일·전화번호, 닉네임·사업자등록번호·사진 주소 같은 개인정보는 남기지 않는다.
 - 프로필 사진 버킷(`profile-images`)과 Storage 정책은 함수가 아니라 마이그레이션(`20261211090000_pilot_signup.sql`)이 만든다. `complete-signup`을 배포하기 전에 이 마이그레이션을 먼저 올린다(위 "테스트 프로젝트에 올리기").
+- `set-fixed-schedule`은 상품 없는 파일럿 수강권을 만든다. 배포하기 전에 마이그레이션 `20261211150000_pilot_ticket_without_product.sql`(`tickets.product_id` not null 풀기와 검사)을 먼저 올린다.
 
 ### 준비물
 
@@ -164,13 +166,14 @@ supabase functions list --project-ref lzymeasuarakudsbsvpt                     #
 supabase functions deploy check-attendance --project-ref lzymeasuarakudsbsvpt  # 출결 체크 배포
 supabase functions deploy complete-signup --project-ref lzymeasuarakudsbsvpt   # 가입 배포(이슈 #79)
 supabase functions deploy join-trainer-link --project-ref lzymeasuarakudsbsvpt # 링크 합류 배포(이슈 #81)
-supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 세 함수가 ACTIVE인지 확인
+supabase functions deploy set-fixed-schedule --project-ref lzymeasuarakudsbsvpt # 고정 일정·파일럿 발급 배포(이슈 #82)
+supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 네 함수가 ACTIVE인지 확인
 ```
 
 - `--project-ref`는 매번 `lzymeasuarakudsbsvpt`로 직접 적는다. 출력 첫머리나 대시보드 주소(`/project/lzymeasuarakudsbsvpt/functions`)의 ref가 다르면 멈춘다.
 - CLI 3.x가 `--project-ref`는 폐기 예정이니 `--remote=<ref>`를 쓰라고 경고해도 위 명령을 그대로 쓴다(경고일 뿐 배포는 된다).
 - Docker가 없으면 CLI가 파일을 올리고 서버에서 번들한다. 서버 번들러는 확장자를 추측하지 않으므로 `packages/shared`와 함수 폴더의 상대 import는 `.ts`까지 적는다(#73).
-- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/<함수 이름>`이다. 앱은 `supabase.functions.invoke("check-attendance", …)`·`supabase.functions.invoke("complete-signup", …)`·`supabase.functions.invoke("join-trainer-link", …)`로 부른다.
+- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/<함수 이름>`이다. 앱은 `supabase.functions.invoke("check-attendance", …)`·`supabase.functions.invoke("complete-signup", …)`·`supabase.functions.invoke("join-trainer-link", …)`·`supabase.functions.invoke("set-fixed-schedule", …)`로 부른다.
 - 다시 배포하면 같은 이름의 함수가 새 코드로 바뀐다(DB는 바뀌지 않는다).
 
 ### 실패하면
