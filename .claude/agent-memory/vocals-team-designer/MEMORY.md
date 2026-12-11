@@ -18,3 +18,5 @@
 - publish_files는 /tmp 아래 파일을 받지 않는다. 아티팩트에 올릴 파일은 /home/user 아래로 복사해서 올린다(#76).
 - 이슈 댓글은 gh issue comment(GraphQL, 403) 대신 gh api repos/Yun-Jehyeok/vocals/issues/<n>/comments -F body=@파일로 단다(#76).
 - 화면 캔버스는 project/canvas.json boards 좌표가 겹치지 않게 맨 아래 행(#76 기준 y≈52860 아래)부터 더하고, 디자인 시스템은 design-system.json(lastChange)을 맨 마지막에 쓴다(#76).
+- 캔버스 artboard 생성 스크립트는 원본을 따로 보관해 거기서 읽는다. 캔버스 사본(project/)을 다시 읽으면 두 번째 실행에서 정규식이 깨진다(#83).
+- S-16 행 아래 T-15V 제목 노트가 y 50560에 있어 S-16 아트보드 높이는 약 1060이 상한(#83).

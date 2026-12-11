@@ -87,3 +87,8 @@
 - 앱 렌더 테스트에서 전역 fetch 대역이 안 먹히면 startApp의 SHARED_LIBRARIES에 "expo"가 있는지 먼저 본다(#76).
 - 정적 허용 목록(56 ALLOWED_WRITES, 73 D1 환경 변수)은 새 기능마다 문서 근거와 함께 함수별·컬럼별로 좁게 넓힌다(#76).
 - worktree의 origin 추적 참조가 갱신되지 않을 수 있다. push 확인은 git ls-remote로 한다(#76).
+- PGlite는 timestamptz를 Date로 돌려준다. toBe 말고 toEqual로 비교한다(#83).
+- PG 정규식 \s는 DB 로케일을 따른다. U+0085는 PGlite에서 공백, PG16 C.UTF-8에서 글자. JS trim 비교 테스트에서 NEL은 뺀다(#83).
+- advisory lock 같은 동시성은 PGlite로 못 본다. /usr/lib/postgresql/16/bin으로 /tmp에 임시 클러스터를 띄우고 lock 줄을 뺀 대조와 비교한다(#83).
+- feedback_comments를 남의 author_id로 insert하면 RLS보다 기존 트리거가 23514로 먼저 막는다. RLS 매트릭스 대신 attemptWrite(거절)로 본다(#83).
+- 35 픽스처 피드백은 service_role로 넣으므로 #83 트리거 뒤 학생 SH·SA에게 읽지 않은 feedback_added가 생긴다. 이 알림에 기대는 테스트는 setup에서 직접 넣는다(#83).
