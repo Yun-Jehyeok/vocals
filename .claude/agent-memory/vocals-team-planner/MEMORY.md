@@ -9,3 +9,5 @@
 - 새 worktree에서 `pnpm check:harness`를 처음 돌리면 node_modules가 없어 erd-drift가 실패한다. 먼저 `pnpm install --frozen-lockfile`(#73).
 - 새 worktree에서는 `pnpm check:harness` 전에 `pnpm install --frozen-lockfile`을 한다. 안 하면 check-erd-drift가 @electric-sql/pglite를 못 찾는다(#81).
 - 이 환경의 `gh issue view`(GraphQL)는 403. 이슈 읽기·댓글은 `gh api repos/Yun-Jehyeok/vocals/issues/<n>`(REST)로 한다(#81).
+- erd-drift는 erd에만 있는 컬럼을 실패로 본다. 기획 docs PR에서 새 컬럼을 다이어그램에 넣으면 마이그레이션 전까지 check가 깨진다. 컬럼 없이 풀 방법을 먼저 찾는다(#82).
+- 파일럿 트레이너는 상품(T-04)이 없다. 파일럿 수강권은 product_id 없이 만들고 레슨 길이는 T-09 입력값을 쓴다(#82).
