@@ -39,7 +39,7 @@
 | 후기 / 후기 답글 | `reviews` / `review_replies` |
 | 사용자 이용 제한 | `user_restrictions` |
 | 신고 / 차단 | `reports` / `blocks` |
-| 푸시 기기 토큰 / 알림 | `push_tokens` / `notifications` |
+| 푸시 기기 토큰 / 알림 / 알림 푸시 처리 표시 | `push_tokens` / `notifications` / `notification_pushes` |
 
 ## 2. 계정·트레이너
 
@@ -654,6 +654,7 @@ erDiagram
 erDiagram
     users ||--o{ push_tokens : "기기"
     users ||--o{ notifications : "받은 알림"
+    notifications ||--o| notification_pushes : "푸시 처리"
 
     push_tokens {
         uuid user_id FK
@@ -667,18 +668,35 @@ erDiagram
         json payload "이동할 화면 정보"
         timestamp read_at
     }
+    notification_pushes {
+        uuid notification_id PK, FK
+    }
 ```
 
 - 푸시를 보낸 기록을 `notifications`에 남겨 알림 목록(화면 C-06)에 쓴다. (NOTI-01, NOTI-02)
 - 채팅방·1:1 대화 알림 끄기는 `chat_members.muted`로 한다. (CHAT-08, DM-06)
 - 채팅 새 메시지(CHAT-08, DM-06)는 `notifications` 행을 만들지 않고 알림 목록(C-06)에 넣지 않는다. 푸시 보내기는 #85가 `send-message`(7장)에 붙인다. 받는 사람은 보낸 사람을 뺀 그 방의 현재 참여자 중 `muted = false`이고 보낸 사람을 차단하지 않은 사람이다. (팀장 결정 2026-12-11, #84)
-- enum 타입: `push_tokens_platform`. `notifications.type`은 enum이 아니라 문자열이고, 값 목록은 알림 서버 함수 이슈에서 `packages/shared`에 둔다.
+- enum 타입: `push_tokens_platform`. `notifications.type`은 enum이 아니라 문자열이고, 값 목록은 `packages/shared`에 둔다(아래 "정한 `type`과 `payload`"가 파일럿의 전체 목록이다, #85).
 - 기기 토큰은 서버가 쓴다. 한 기기에서 다른 계정으로 로그인하면 이전 사용자의 줄을 정리해야 해서 클라이언트가 직접 쓰지 않는다. `token`은 고유하다. 본인만 자기 토큰을 본다. (NOTI-01)
 - 정한 `type`과 `payload` (나머지는 알림 서버 함수 이슈에서)
   - `feedback_added`: `{ "submission_id": uuid }` — 피드백 도착(학생). (팀장 결정 2026-11-30, #63)
     - `feedback_comments` insert 뒤 DB 트리거가 만든다. 받는 사람은 그 제출의 학생이다. 그 학생에게 같은 `submission_id`의 읽지 않은(`read_at` 없음) `feedback_added`가 이미 있으면 만들지 않는다(코멘트 여러 개에 알림 하나). 누르면 S-16으로 간다. 학생이 S-16을 열면 그 제출의 읽지 않은 `feedback_added`의 `read_at`을 앱이 채운다. 푸시 보내기는 알림 이슈(#85)에서 한다. (팀장 결정 2026-12-11, #83)
   - `ticket_one_left`: `{ "ticket_id": uuid }` — 수강권 1회 남음(학생, PAY-07). 차감으로 `remaining_sessions`가 1이 될 때 출결 체크 서버 함수가 만든다. 누르면 S-07 수강권 상세로 간다. (팀장 결정 2026-12-09, #73)
   - `schedule_set`: `{ "ticket_id": uuid }` — 트레이너가 첫 고정 일정을 입력함(파일럿 발급 포함, 학생, PAY-05, PLT-03). `schedule_changed`: `{ "ticket_id": uuid }` — 고정 일정이 바뀜(학생, SCH-04). 둘 다 `set-fixed-schedule`이 만들고, 누르면 S-07로 간다. (팀장 결정 2026-12-11, #82)
+  - `homework_created`: `{ "homework_id": uuid }` — 숙제 등록(학생, HW-01·HW-03). `homework_targets` insert 뒤 DB 트리거가 그 줄의 학생에게 만든다(대상 학생마다 하나, (숙제, 학생)은 하나라 대상 연결을 다시 시도해도 둘이 되지 않는다). 누르면 S-14로 간다. (팀장 결정 2026-12-11, #85)
+  - 파일럿의 `type`은 위 다섯 개뿐이다. 레슨 전날, 일정 취소, 연습 영상 삭제 예고, 출결 미체크(ATT-04)와 트레이너 쪽 제안 알림은 만들지 않는다(출결 미체크는 `docs/prd.md` 결정 필요 8). 파일럿에서 트레이너가 받는 알림 행은 없다. (#85)
+- 푸시 보내기 (팀장 결정 2026-12-11, #85. 함수와 비밀값은 `docs/tech-stack.md` 3.6)
+  - `notification_pushes`는 푸시 보내기를 처리한 알림의 표시다. 한 알림에 한 줄(`notification_id`가 PK)이고, 줄이 있으면 다시 보내지 않는다. 받을 기기가 없거나 Expo가 거절해도 줄을 남긴다. 서버만 쓰고 읽는다(RLS 켜고 클라이언트 정책 없음).
+  - 공통 보내기 동작: 만든 지 10분이 지나지 않았고 `notification_pushes` 줄이 없는 알림을 가져가며 줄을 만들고(동시에 불려도 한 번만), 받는 사람이 `active`이면 그 사람의 `push_tokens` 모두로 보낸다. 10분이 지난 알림은 보내지 않는다(목록 C-06에는 남는다).
+  - 이 동작을 부르는 곳: 알림 행을 만드는 서버 함수(`check-attendance`, `set-fixed-schedule`)는 트랜잭션이 끝난 뒤 부른다. 클라이언트가 직접 쓰고 트리거가 알림을 만드는 경우(숙제 등록, 피드백)는 앱이 쓰기에 성공한 뒤 서버 함수 `send-pending-pushes`를 부른다(로그인한 `active` 사용자, 인자 없음, 다른 사람의 알림 정보를 돌려주지 않는다). 푸시가 실패해도 원래 작업(출결·일정·숙제·피드백)은 성공으로 둔다.
+  - 채팅 새 메시지는 알림 행 없이 `send-message`가 메시지를 저장한 뒤 바로 보낸다. 받는 사람은 위 "채팅 새 메시지" 줄과 같고, 그중 `active`인 사람이다.
+  - 푸시 내용: 제목·본문은 종류별 고정 문구이고 이름(트레이너·보낸 사람·방 이름)과 메시지 글은 넣지 않는다(`docs/prd.md` 결정 필요 9). 푸시 `data`는 알림 행이면 `{ "notification_id": uuid, "type": 문자열, "payload": payload }`, 채팅이면 `{ "type": "chat_message", "room_id": uuid }`다. `chat_message`는 `notifications.type` 값이 아니다.
+  - Expo가 그 기기 토큰을 `DeviceNotRegistered`로 거절하면 그 `push_tokens` 줄을 지운다. 다른 오류는 다시 보내지 않는다. 보내기 결과 확인(receipt)은 파일럿에서 하지 않는다.
+  - 비밀값(`EXPO_ACCESS_TOKEN`)이 없으면 보내지 않고 `notification_pushes` 줄도 만들지 않는다. 앱·서버에 대역(mock)을 두지 않는다. 테스트 안에서만 Expo 호출을 대역으로 바꾼다.
+- 기기 토큰 등록·해제 (팀장 결정 2026-12-11, #85)
+  - 서버 함수 `register-push-token`(토큰, 플랫폼): 로그인했고 `users` 행이 있고 `active`인 사용자만. 토큰은 Expo 푸시 토큰 형식(`ExponentPushToken[…]` 또는 `ExpoPushToken[…]`, 200자 이하)이어야 한다. 같은 토큰 줄이 있으면 부른 사람의 줄로 바꾸고(한 기기에서 다른 계정으로 로그인 = 이전 사용자의 줄 정리) 플랫폼을 고친다. 없으면 만든다.
+  - 서버 함수 `unregister-push-token`(토큰): 로그아웃 직전에 앱이 부른다. 그 토큰 줄이 부른 사람의 것일 때만 지운다. 실패해도 로그아웃은 한다.
+  - 한 사용자가 기기를 여러 개 쓸 수 있다(줄 수 제한 없음).
 - 알림은 서버가 만든다. 받은 사람만 보고, 받은 사람은 `read_at`만 채운다(비어 있을 때 한 번). 알림은 지우지 않는다(화면 C-06). (NOTI-02)
 
 ## 9. 2단계 대비
@@ -722,7 +740,7 @@ erDiagram
 - 채팅 사진의 저장 위치와 권한(`messages.image_url`). 파일럿은 텍스트만 보낸다(팀장 결정 2026-12-11, #84). 사진은 후속 이슈에서 정한다.
 - 답글 쓰기 서버 함수가 요청한 사람이 그 후기의 트레이너(`reviews.trainer_id`)인지 확인한다(REV-06). `review_replies`에 쓴 사람 컬럼이 없어 DB 제약으로 검사할 수 없다.
 - 후기 수(MKT-03, MKT-04)에 가린 후기를 세는지.
-- 알림 `type` 값 목록과 `payload` 형식(NOTI-02). `feedback_added`·`ticket_one_left`는 8장에 정했다.
+- ~~알림 `type` 값 목록과 `payload` 형식(NOTI-02).~~ — 파일럿은 `feedback_added`·`ticket_one_left`·`schedule_set`·`schedule_changed`·`homework_created` 다섯 개(8장, 팀장 결정 2026-12-11, #85).
 - ~~수강권이 끝날 때(`ended`) 단체 채팅방 참여 행을 `ticket_ended`로 나가게 하는 것.~~ — `tickets` 트리거가 한다(7장 "채팅 서버 쪽 동작", #84).
 
 ### 7장 사용자 이용 제한 — 서버 함수 이슈에서 정할 것 (#45에서 넘김)
