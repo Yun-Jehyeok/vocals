@@ -797,13 +797,19 @@ describe("#73 D1 함수 배포 절차·비밀 값·로그 — CLAUDE.md 보안, 
     expect(leaks.map((p) => relative(REPO_DIR, p))).toEqual([]);
   });
   // #76부터 Mux 함수 셋은 docs/tech-stack.md 3.3 비밀값 표의 이름을 함수별로 읽는다(팀장 결정 2026-12-11 #76 (1)).
-  // 표에 없는 함수(check-attendance 등)와 _shared는 계속 SUPABASE_ 뿐이다.
+  // #85부터 푸시를 보내는 함수 넷은 tech-stack 3.6 표의 EXPO_ACCESS_TOKEN을 읽는다(팀장 결정 2026-12-11 #85 (5)).
+  //   register-push-token·unregister-push-token은 표에서 "없음"이다.
+  // 표에 없는 함수와 _shared는 계속 SUPABASE_ 뿐이다.
   const EXTRA_ENV_BY_FUNCTION: Record<string, string[]> = {
     "create-video-upload": ["MUX_TOKEN_ID", "MUX_TOKEN_SECRET"],
     "video-playback": ["MUX_SIGNING_KEY_ID", "MUX_SIGNING_PRIVATE_KEY"],
     "mux-webhook": ["MUX_WEBHOOK_SECRET", "MUX_TOKEN_ID", "MUX_TOKEN_SECRET"],
+    "send-pending-pushes": ["EXPO_ACCESS_TOKEN"],
+    "check-attendance": ["EXPO_ACCESS_TOKEN"],
+    "set-fixed-schedule": ["EXPO_ACCESS_TOKEN"],
+    "send-message": ["EXPO_ACCESS_TOKEN"],
   };
-  it("D1 함수가 읽는 환경 변수는 Supabase가 주는 것(SUPABASE_ 로 시작)과 tech-stack 3.3 표의 그 함수 비밀값뿐이다", () => {
+  it("D1 함수가 읽는 환경 변수는 Supabase가 주는 것(SUPABASE_ 로 시작)과 tech-stack 3.3·3.6 표의 그 함수 비밀값뿐이다(#85 NOTI-01 EXPO_ACCESS_TOKEN)", () => {
     const bad = codeFiles().flatMap((p) => {
       const fn = relative(join(SUPABASE_DIR, "functions"), p).split(/[\\/]/)[0] as string;
       const extra = EXTRA_ENV_BY_FUNCTION[fn] ?? [];

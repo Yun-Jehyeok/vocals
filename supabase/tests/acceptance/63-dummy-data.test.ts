@@ -904,4 +904,75 @@ describe("#63 D8 더미 데이터만 지우면 PM은 '가입 이어서 하기'�
       await db.close();
     }
   }, 120_000);
+
+  // #85: homework_targets insert 뒤 트리거가 PM에게 homework_created 알림을 만든다(id는 더미가 아님). 앱에서 PM이 기기 토큰을
+  // 등록하고 서버가 알림을 푸시로 보낸(notification_pushes) 뒤에도 지우기 SQL이 오류 없이 지우고, 기존 사용자의 토큰·알림·표시는 남긴다.
+  it("#85 NOTI-01 NOTI-02 HW-01 트리거가 만든 숙제 알림·PM 기기 토큰·푸시 표시까지 지우고 기존 사용자 것은 남긴다", async () => {
+    const sql = dummyFile().sql;
+    const cleanup = cleanupSql();
+    const db = await freshDb([PM]);
+    const hwNotis = `select 1 from public.notifications n
+       join public.homework_targets t on t.homework_id = (n.payload->>'homework_id')::uuid and t.student_id = n.user_id
+      where n.user_id = $1 and n.type = 'homework_created'`;
+    try {
+      await applySql(db, sql);
+      const targets = await count(
+        db,
+        `select 1 from public.homework_targets where student_id = $1`,
+        [PM.id],
+      );
+      expect(targets).toBeGreaterThan(0);
+      // 대상 연결마다 하나, payload는 { homework_id }
+      expect(await count(db, hwNotis, [PM.id])).toBe(targets);
+      expect(
+        await count(
+          db,
+          `select 1 from public.notifications where user_id = $1 and type = 'homework_created'`,
+          [PM.id],
+        ),
+      ).toBe(targets);
+      // 다시 적용해도 늘지 않는다
+      await applySql(db, sql);
+      expect(await count(db, hwNotis, [PM.id])).toBe(targets);
+      // PM 기기 토큰, PM 알림의 푸시 표시(서버가 쓴 것)
+      await db.query(
+        `insert into public.push_tokens (user_id, token, platform) values ($1, 'ExponentPushToken[qa63-pm]', 'ios')`,
+        [PM.id],
+      );
+      await db.query(
+        `insert into public.notification_pushes (notification_id) select id from public.notifications where user_id = $1`,
+        [PM.id],
+      );
+      // 기존 사용자의 토큰·알림·표시
+      await db.query(
+        `insert into public.push_tokens (user_id, token, platform) values ($1, 'ExponentPushToken[qa63-bystander]', 'android')`,
+        [BYSTANDER.id],
+      );
+      const kept = await one<{ id: string }>(
+        db,
+        `insert into public.notifications (user_id, type, payload) values ($1, 'schedule_set', '{}') returning id`,
+        [BYSTANDER.id],
+      );
+      await db.query(`insert into public.notification_pushes (notification_id) values ($1)`, [
+        kept.id,
+      ]);
+
+      expect(await errorOf(() => applySql(db, cleanup))).toBeNull();
+      expect(await count(db, `select 1 from public.users where id = $1`, [PM.id])).toBe(0);
+      expect(await dummyFootprint(db)).toEqual({ ...EMPTY_FOOTPRINT, users: 1, notifications: 1 });
+      expect(await count(db, `select 1 from public.push_tokens`)).toBe(1);
+      expect(
+        await count(db, `select 1 from public.push_tokens where user_id = $1`, [BYSTANDER.id]),
+      ).toBe(1);
+      expect(await count(db, `select 1 from public.notification_pushes`)).toBe(1);
+      expect(
+        await count(db, `select 1 from public.notification_pushes where notification_id = $1`, [
+          kept.id,
+        ]),
+      ).toBe(1);
+      expect(await errorOf(() => applySql(db, cleanup))).toBeNull();
+    } finally {
+      await db.close();
+    }
+  }, 120_000);
 });

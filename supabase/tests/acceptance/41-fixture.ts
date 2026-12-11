@@ -22,7 +22,7 @@
 // 차단: 학생G → 학생H (BL.G_H)
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { SA as ATT, LS, TK, U } from "./32-fixture.ts";
-import { createBundle4Db, suspendT1, withdrawSA, withdrawT1 } from "./35-fixture.ts";
+import { HW, createBundle4Db, suspendT1, withdrawSA, withdrawT1 } from "./35-fixture.ts";
 import type { Setup } from "./35-fixture.ts";
 
 export { LS, TK, U, suspendT1, withdrawSA, withdrawT1 };
@@ -199,8 +199,9 @@ insert into public.push_tokens (id, user_id, token, platform) values
   ('${PT.T1_IOS}', '${U.T1}', 'b6-fake-token-t1-ios', 'ios'),
   ('${PT.SA_ANDROID}', '${U.SA}', 'b6-fake-token-sa-android', 'android');
 
+-- homework_created payload는 #85부터 { homework_id }다(팀장 결정 2026-12-11 #85 (1), erd 8장).
 insert into public.notifications (id, user_id, type, payload, read_at) values
-  ('${N.SA_UNREAD}', '${U.SA}', 'homework_created', '{"screen": "S-14"}', null),
+  ('${N.SA_UNREAD}', '${U.SA}', 'homework_created', '{"homework_id": "${HW.HW1}"}', null),
   ('${N.SA_READ}', '${U.SA}', 'feedback_added', '{"screen": "S-16"}', '2026-11-20 10:00:00+09'),
   ('${N.T1_UNREAD}', '${U.T1}', 'homework_submitted', '{"screen": "T-17"}', null);
 `;
