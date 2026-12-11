@@ -228,6 +228,12 @@ erDiagram
 - `payments`는 학생 본인과 운영자만 본다. 트레이너는 학생이 낸 금액을 `tickets.price_paid`로 본다. (PAY-03)
 - 수강 관계는 학생·트레이너 쌍마다 하나다. 그 트레이너와 처음 결제(파일럿 링크면 가입)할 때 생기고, 그때의 유입 경로를 `source`에 남긴다. (PAY-04, MKT-06)
 - 파일럿 무료는 `pilot_free = true`인 수강 관계에만 적용된다. 파일럿 트레이너가 목록으로 받은 학생은 `source = marketplace`, `pilot_free = false`라서 결제한다. (PLT-02, PLT-07)
+- 파일럿 링크 합류(팀장 결정 2026-12-11, #81): 서버 함수 `join-trainer-link`가 `link_slug`를 받아 수강 관계를 만든다. 클라이언트는 트레이너 id나 `source`·`pilot_free`를 보내지 않는다. (PLT-02, PAY-04, MKT-06, AUTH-02)
+  - 부르는 사람: 로그인했고 `users.role = student`, `status = active`. 아니면 만들지 않는다. 이용 제한(`user_restrictions`)은 막지 않는다(수업은 막지 않음, PM 결정 2026-11-22).
+  - 트레이너: `link_slug`의 트레이너가 `approved`이고 `is_pilot = true`면 `source = trainer_link`, `pilot_free = true`로 만든다. 트레이너가 없거나 `approved`가 아니면(승인 전·거절·정지, 탈퇴 포함) 모두 같은 오류 하나로 돌려준다. `is_pilot = false`면 만들지 않는다(일반 트레이너는 결제로 생긴다, PAY-04).
+  - 그 학생·트레이너의 수강 관계가 이미 있으면(어느 `source`든) 새로 만들지 않고 기존 행의 `source`·`pilot_free`도 바꾸지 않는다. 동시에 두 번 불려도 unique 제약으로 하나만 생기고 둘 다 '이미 있음'과 같게 끝난다.
+  - 수강권(`tickets`)은 만들지 않는다. 파일럿 수강권은 트레이너가 고정 일정을 입력할 때 발급한다(PLT-03, T-09).
+  - 링크로 왔는지는 `link_slug`를 가졌는지로만 판정한다. `trainer_profiles.link_slug`는 지금 누구나 읽을 수 있어, 결제가 시작되면(PLT-07·MKT-06) 이 판정을 다시 본다(`docs/idea.md` 결정 필요).
 - 수강권은 결제 당시의 상품 내용(유형, 횟수, 가격)과 수수료율을 복사해 둔다. 트레이너가 나중에 가격을 바꾸거나 수수료율이 바뀌어도 이미 산 수강권은 그대로다. (제안)
 - 같은 학생이 같은 트레이너의 1:1과 그룹 수강권을 동시에 가질 수 있다. (PAY-08)
 - 정기권은 결제 직후 `waiting_schedule`, 고정 일정이 들어오면 `active`, 횟수 소진·만료·환불이면 `ended`. (PAY-05, 화면 S-06)
