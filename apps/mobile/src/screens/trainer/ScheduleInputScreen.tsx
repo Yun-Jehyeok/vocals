@@ -6,8 +6,8 @@
 // 다시 읽고 토스트 2초. 유효기간 넘음·파일럿 아님은 같은 화면 InlineAlert(입력값 유지), 연결·서버 오류는 [다시 시도](같은 body),
 // 이미 발급됨·대상 없음은 안내 없이 돌아가 다시 읽는다. 금액·수수료율·상태·유효기간은 보내지 않는다(서버가 정한다).
 //
-// 날짜·시각 칸은 글자 칸("YYYY-MM-DD"·"HH:MM")이다. design 3장 PickerField(기기 선택기)와 다르다: 인수 테스트가 선택기 칸을
-// 쓰는 방법이 실제 DateTimePicker와 맞지 않아 QA에 묻는 중이다(#82 개발 보고).
+// 시작일·적용일·시각은 design 3장 PickerField(기기 선택기)다. 칸에는 “11월 23일 (월)”·“오후 7:00”(Asia/Seoul),
+// 보내는 값은 "YYYY-MM-DD"·"HH:MM"(design 5장 #82 날짜·시각 표시).
 import type { FixedScheduleSlot } from "@vocals/shared";
 import {
   PILOT_DURATION_MIN_MAX,
@@ -15,10 +15,14 @@ import {
   PILOT_SESSION_COUNT_MAX,
   PILOT_SESSION_COUNT_MIN,
   duplicateSlotRows,
+  formatSeoulDate,
   formatSeoulMonthDay,
   isDateString,
   isSlotTime,
   sameSlotSet,
+  seoulDate,
+  seoulInstant,
+  seoulParts,
 } from "@vocals/shared";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -28,6 +32,7 @@ import { useTrainer } from "../../account/AccountProvider";
 import { useAuth } from "../../auth/AuthProvider";
 import { AppBar } from "../../components/AppBar";
 import { Button } from "../../components/Button";
+import { DateTimePickerField } from "../../components/DueDatePicker";
 import { BottomActions, InlineAlert, TextField } from "../../components/Form";
 import { InfoRow } from "../../components/InfoRow";
 import { Avatar } from "../../components/Media";
@@ -93,7 +98,7 @@ const MSG = {
   count: `${PILOT_SESSION_COUNT_MIN}~${PILOT_SESSION_COUNT_MAX}회로 입력해 주세요.`,
   minutes: `${PILOT_DURATION_MIN_MIN}~${PILOT_DURATION_MIN_MAX}분으로 입력해 주세요.`,
   duplicate: "같은 요일·시각이 이미 있어요. 다른 요일이나 시각을 골라 주세요.",
-  time: "시각을 19:00처럼 24시간으로 적어 주세요.",
+  time: "시각을 골라 주세요.",
 };
 
 export function ScheduleInputScreen({ kind, id }: { kind: "enrollment" | "ticket"; id: string }) {
@@ -221,7 +226,7 @@ function ScheduleForm({ target, onLeave }: { target: ScheduleTarget; onLeave: ()
       ? MSG.minutes
       : null;
   const fromError = !isDateString(from)
-    ? `${fromLabel}을 ${today}처럼 적어 주세요.`
+    ? `${fromLabel}을 골라 주세요.`
     : from < today
       ? `${fromLabel}은 오늘이나 그 뒤로 골라 주세요.`
       : null;
@@ -356,22 +361,23 @@ function ScheduleForm({ target, onLeave }: { target: ScheduleTarget; onLeave: ()
           </View>
         ) : null}
 
-        <TextField
+        <DateTimePickerField
           label={fromLabel}
-          value={from}
-          onChangeText={(v) => {
-            edited();
-            setFrom(v.trim());
-          }}
-          placeholder={`예: ${today}`}
+          mode="date"
+          value={isDateString(from) ? new Date(seoulInstant(from)) : null}
+          valueText={isDateString(from) ? dateLabel(from, today) : null}
+          placeholder={`${fromLabel}을 골라 주세요`}
+          emptyLabel="고르지 않음"
+          minimumDate={new Date(seoulInstant(today))}
           helper={
-            mode === "change"
-              ? "이날부터 새 요일·시각으로 바뀌어요. 2026-12-01처럼 적어요."
-              : "오늘부터 고를 수 있어요. 2026-12-01처럼 적어요."
+            mode === "change" ? "이날부터 새 요일·시각으로 바뀌어요." : "오늘부터 고를 수 있어요."
           }
           error={showErrors ? fromError : null}
-          keyboardType="numbers-and-punctuation"
-          editable={!saving}
+          disabled={saving}
+          onChange={(at) => {
+            edited();
+            setFrom(seoulDate(at));
+          }}
         />
 
         <View style={styles.slots}>
@@ -439,6 +445,13 @@ const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 /** “매주 토 오전 9:30” (T-08 고정 일정 줄과 같은 모양) */
 function slotsLabel(slots: FixedScheduleSlot[]): string {
   return `매주 ${slots.map((s) => `${WEEKDAYS[s.weekday] ?? ""} ${time12(s.start_time)}`).join(", ")}`;
+}
+
+/** "2026-11-23" → “11월 23일 (월)”, 올해가 아니면 “2027년 1월 5일 (화)” (design 3장 PickerField #82) */
+function dateLabel(date: string, today: string): string {
+  const at = seoulInstant(date);
+  const sameYear = seoulParts(at).year === Number(today.slice(0, 4));
+  return sameYear ? formatSeoulDate(at) : `${seoulParts(at).year}년 ${formatSeoulDate(at)}`;
 }
 
 /** "19:00" → “오후 7:00” */

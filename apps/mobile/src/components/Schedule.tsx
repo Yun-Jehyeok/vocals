@@ -1,8 +1,18 @@
 // 고정 일정 입력 부품(docs/design.md 3장, #82): WeekdayPicker · ScheduleSlotRow.
+import { formatSeoulTime12, formatSeoulTime24, seoulDate, seoulInstant } from "@vocals/shared";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radii, sizes, spacing, typography, withWeight } from "../theme";
-import { TextField } from "./Form";
+import { DateTimePickerField } from "./DueDatePicker";
 import { Icon } from "./Icon";
+
+/** 시각 선택기를 처음 열면 놓는 시각(design 5장 #82: 레슨이 많은 오후 7:00) */
+const DEFAULT_SLOT_TIME = "19:00";
+const HH_MM = /^\d{2}:\d{2}$/;
+
+/** "HH:MM"(Asia/Seoul) → 오늘 그 시각의 Date(선택기 값) */
+function slotTimeDate(time: string): Date {
+  return new Date(seoulInstant(seoulDate(new Date()), time));
+}
 
 /** 일요일부터(요일 0 = 일) */
 export const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"] as const;
@@ -68,7 +78,7 @@ export interface SlotDraft {
 
 /**
  * ScheduleSlotRow: 고정 일정의 요일·시각 한 줄. 카드(surface, 1 line, 모서리 16, 여백 12/16/16, 사이 12):
- * 머리 “요일·시각 n” + 삭제(줄이 2개 이상일 때만) → WeekdayPicker → “시각” 칸 → 오류(alert 16 + caption danger-ink).
+ * 머리 “요일·시각 n” + 삭제(줄이 2개 이상일 때만) → WeekdayPicker → “시각” PickerField(clock, 5분 간격, 처음 오후 7:00) → 오류(alert 16 + caption danger-ink).
  */
 export function ScheduleSlotRow({
   index,
@@ -112,16 +122,27 @@ export function ScheduleSlotRow({
         disabled={disabled}
         onChange={(weekday) => onChange({ ...slot, weekday })}
       />
-      <TextField
+      <DateTimePickerField
         label="시각"
-        value={slot.time}
-        onChangeText={(time) => onChange({ ...slot, time: time.trim() })}
-        placeholder="예: 19:00"
-        helper="24시간으로 적어요. 오후 7시는 19:00"
-        keyboardType="numbers-and-punctuation"
-        editable={!disabled}
-        error={error}
+        mode="time"
+        minuteInterval={5}
+        value={HH_MM.test(slot.time) ? slotTimeDate(slot.time) : null}
+        initialValue={() => slotTimeDate(DEFAULT_SLOT_TIME)}
+        valueText={HH_MM.test(slot.time) ? formatSeoulTime12(slotTimeDate(slot.time)) : null}
+        placeholder="시각을 골라 주세요"
+        emptyLabel="고르지 않음"
+        disabled={disabled}
+        error={Boolean(error)}
+        onChange={(at) => onChange({ ...slot, time: formatSeoulTime24(at) })}
       />
+      {error ? (
+        <View style={styles.error}>
+          <Icon name="alert-circle" size={16} color={colors.dangerInk} />
+          <Text accessibilityRole="alert" style={styles.errorText}>
+            {error}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -161,5 +182,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginRight: -spacing.space3,
   },
+  error: { flexDirection: "row", alignItems: "flex-start", gap: spacing.space1 },
+  errorText: { ...typography.caption, color: colors.dangerInk, flex: 1 },
   pressed: { opacity: 0.85 },
 });
