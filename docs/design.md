@@ -1,15 +1,15 @@
 # 디자인 규칙과 화면
 
-- 상태: 초안 (이슈 #49, #54, #71, #73, #79, #81, #82, #76, #83, #84)
+- 상태: 초안 (이슈 #49, #54, #71, #73, #79, #81, #82, #76, #83, #84, #85)
 - 기준: `docs/screens.md`의 화면 목록과 각 화면 요소. 이 문서는 디자인 규칙(토큰·컴포넌트)과 화면 디자인 링크를 모은다. 화면 목록·흐름은 `docs/screens.md`가 기준이다.
 - 디자인 파일(Claude 디자인 아티팩트, PM 결정 2026-11-22: Figma 대신 사용)
   - 디자인 시스템 **vocals 디자인 시스템**: https://claude.ai/artifact/5MGMPfBoWvA48XwPhS5XiQ
-  - 화면 캔버스 **vocals 핵심 화면 (#49)**: https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8 (#54·#71·#73·#79·#81·#82·#76·#83 화면도 같은 캔버스, 아래쪽 행. T-09 세 행 아래에 #76의 S-15·S-16·T-15 예시 영상·T-16 행, #76의 S-14 추가 상태는 S-14 행 오른쪽. #83의 T-18은 T-16 행 아래, S-16 피드백 없음은 S-16 행 오른쪽. #84의 채팅은 맨 아래 다섯 행: S-17·T-22 목록, S-18 두 행, T-22 방, S-21. #84의 S-03 안내 한 줄은 S-03 아트보드를 고쳤다)
+  - 화면 캔버스 **vocals 핵심 화면 (#49)**: https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8 (#54·#71·#73·#79·#81·#82·#76·#83 화면도 같은 캔버스, 아래쪽 행. T-09 세 행 아래에 #76의 S-15·S-16·T-15 예시 영상·T-16 행, #76의 S-14 추가 상태는 S-14 행 오른쪽. #83의 T-18은 T-16 행 아래, S-16 피드백 없음은 S-16 행 오른쪽. #84의 채팅은 맨 아래 다섯 행: S-17·T-22 목록, S-18 두 행, T-22 방, S-21. #84의 S-03 안내 한 줄은 S-03 아트보드를 고쳤다. #85의 C-06 알림 목록과 푸시 문구는 맨 아래 행, S-04 종 버튼은 S-04 행의 모든 아트보드를 고쳤고 알림 권한 창은 S-04 행 오른쪽 끝)
 - 앱(Expo / React Native)에는 아래 값을 그대로 옮긴다. px로 적은 값은 dp(React Native 기본 단위)로 같은 숫자다.
 
 ## 1. 원칙
 
-1. **한 손으로.** 화면의 주요 행동은 아래쪽(하단 고정 버튼, 탭바)에 둔다. 앱바에는 뒤로 가기와 제목만. 예외: 채팅방은 하단이 입력이라 앱바 오른쪽에 [채팅방 메뉴] 하나를 둔다(#84).
+1. **한 손으로.** 화면의 주요 행동은 아래쪽(하단 고정 버튼, 탭바)에 둔다. 앱바에는 뒤로 가기와 제목만. 예외: 채팅방은 하단이 입력이라 앱바 오른쪽에 [채팅방 메뉴] 하나를 둔다(#84). 학생 홈(S-04)은 맨 위 줄 오른쪽에 알림 종 버튼 하나를 둔다(#85).
 2. **크게 누른다.** 모든 터치 영역은 48 이상(`touch-min`). 작게 보이는 아이콘·글자 버튼은 `hitSlop`으로 48을 맞춘다.
 3. **글자를 키워도 깨지지 않는다.** 고정 `height` 대신 `minHeight`, 글자는 줄바꿈. `allowFontScaling`을 끄지 않는다. 탭바 라벨·상태 배지만 `maxFontSizeMultiplier` 1.5.
 4. **색만으로 알리지 않는다.** 상태는 항상 글자 배지로도 쓴다. 글자 대비 4.5:1 이상, 컨트롤 테두리·아이콘 3:1 이상(아래 색 표에 대비 값).
@@ -126,7 +126,7 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 | Card | 바탕 `surface`, 테두리 1 `line`, 모서리 16, 안 여백 16, 줄 묶음 사이 12. 그림자·왼쪽 색 띠 없음 |
 | ListItem | 최소 높이 64, 여백 12/16. [사진 40·아이콘] · 제목(body-strong 2줄)+메타(caption) · [배지 또는 화살표] |
 | TabBar | 높이 64 + safe area. 아이콘 24 + 라벨 12. 선택: `primary`+굵게, 나머지 `ink-muted`. 학생: 홈·찾기·레슨·채팅·내 정보 / 트레이너: 홈·학생·일정·채팅·내 정보 |
-| AppBar | 높이 56 + safe area. 뒤로 가기(48) + 제목(title-2). 오른쪽 행동 없음 |
+| AppBar | 높이 56 + safe area. 뒤로 가기(48) + 제목(title-2). 오른쪽 행동 없음(예외: 채팅방 메뉴 #84, 홈 종 버튼 #85) |
 | VideoThumbnail | 16:9, 모서리 10, 바탕 `video-bg`, 가운데 재생 버튼 56, 오른쪽 아래 재생 시간 칩(`scrim`). 너비 160 미만은 재생 버튼 없이 시간만. 준비되지 않은 영상(#76): 재생 버튼 대신 흰 16% 원 48 + clock 24 흰색 + “영상 준비 중”(body-strong 흰색) + “트레이너가 올린 영상을 준비하고 있어요.”(caption 흰 86%), disabled(라벨 “예시 영상 2, 영상 준비 중”). 예시 영상 2개 이상은 너비 300·높이 169 카드 가로 스크롤(사이 12, 끝 카드가 살짝 보임), 1개는 350 꽉 채움. 썸네일 그림은 없음(범위 밖) |
 | StatusBadge | 높이 24, 좌우 8, 모서리 6, micro 12. 톤 5개(아래 표) |
 | StateView | 아이콘 원 64 + 제목(title-2) + 설명(body, `ink-muted`) + 버튼. 빈 화면 inbox, 오류 alert(`danger-soft`), 권한 없음 lock |
@@ -168,6 +168,8 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 | RestrictionNotice (#84) | 이용 제한 중 입력 칸 자리. 같은 하단 영역 안 `surface-sunken` 상자(모서리 10, 여백 12/16): lock 20 `ink-muted` + “이용이 제한되어 메시지를 보낼 수 없어요”(body-strong) + caption “메시지는 계속 읽을 수 있어요. 궁금한 점은 이메일로 문의해 주세요.” + 메일 버튼(mail 20 + `EXPO_PUBLIC_SUPPORT_EMAIL`, 높이 48, 1 `line-control`, `mailto:`). `role="status"` |
 | ProfileSheet (#84) | BottomSheet, 제목 줄 없이 닫기만. 사진 80 + 닉네임 title-2 + [‘트레이너’ 배지] → [1:1 대화] primary 52(message 20) → secondary 48 같은 너비 [신고](flag) [차단](ban) [+ 트레이너의 자기 단체 방 학생이면 [내보내기](user-minus, `danger-ink`)]. 내 줄·탈퇴한 사용자는 시트를 열지 않는다. 이미 차단한 사람은 [차단] 대신 disabled “차단함”. [1:1 대화]를 누르는 동안 busy “여는 중” |
 | ReportSheet (#84) | BottomSheet “메시지 신고”/“사용자 신고”. caption “신고 이유를 골라 주세요. 운영자가 확인한 뒤 처리해요.” → 라디오 줄 56 다섯 개(링 24, 켜짐 `primary`+굵게, role radio) → 기타면 TextField 여러 줄 “신고 내용”(최소 96, placeholder “어떤 점이 문제인지 적어 주세요”, 도움말 “기타를 고르면 내용을 꼭 써 주세요.”, 500자) → 하단 [신고하기]. 보내는 `reason`은 고른 사유 글 그대로, 기타는 “기타: ” + 입력한 글. 완료(“신고를 받았어요”)·이미 신고함(“이미 신고했어요”)은 같은 시트 안 결과 화면(원 64 + 제목 + 설명 + 메일 버튼 + [확인]). 그 밖의 실패는 시트 위 InlineAlert “신고하지 못했어요. 다시 시도해 주세요.” |
+| BellButton (#85) | 학생 홈(S-04) 맨 위 높이 56 줄(바탕 없음, 오른쪽 여백 8)의 오른쪽 끝 버튼. 터치 48, bell 24 `ink`. 읽지 않은 알림이 있으면 아이콘 오른쪽 위 점 10 `primary` + 테두리 2 `surface-sunken`(버튼 기준 top 10·left 27), 숫자 없음. 라벨 “알림, 읽지 않은 알림 있음” / “알림”, role button. 인사말은 그 아래(위 여백 0). 홈 로딩·오류·빈 화면에도 같은 자리. 트레이너 홈(T-06)에는 없다 |
+| NotificationRow (#85) | C-06 한 줄, 줄 전체 role button. 최소 높이 72, 여백 12/20, `surface`, 줄 사이 1 `line`. 아이콘 원 40 + 아이콘 20(숙제 music, 피드백 message, 수강권 ticket, 일정 calendar, 모르는 종류 bell): 읽지 않음 `primary-soft`+`primary-pressed`, 읽음 `neutral-soft`+`ink-muted`. 가운데 고정 문구 body 16(읽지 않음 700, 읽음 400, 줄바꿈) + 받은 시각 caption `ink-muted`. 오른쪽 [읽지 않음이면 점 8 `primary`] + chevron-right 20 `line-control`. 라벨 “읽지 않음, 연습 영상에 피드백이 달렸어요, 오늘 오후 7:42” / 읽은 줄은 “읽지 않음, ” 없이. 시각: “오늘 오후 7:42”·“어제 오후 9:30”·“12월 8일 (화) 오후 8:51”·올해가 아니면 “2025년 3월 2일 (일) 오후 1:00”(Asia/Seoul). 모르는 종류 문구 “새 알림이 왔어요” |
 
 상태 배지:
 
@@ -198,7 +200,7 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 
 톤: neutral = `neutral-soft`/`ink-muted`, primary = `primary-soft`/`primary-pressed`, success = `success-soft`/`success-ink`, warning = `warning-soft`/`warning-ink`, danger = `danger-soft`/`danger-ink`.
 
-아이콘: 24px, 선 굵기 2, 둥근 끝의 선 아이콘(예: lucide-react-native, 제안). home, search, music(레슨 탭), chat, user, users(학생 탭), calendar(일정), chevron-left/right, clock, pin, video, message, check, refund, alert, lock, inbox, refresh, play(채운 삼각형). #54 추가: chevron-down, sort, more, camera, link, flag, pencil, trash, x, shield. #79 추가: briefcase(개인사업자), building(법인), mail(문의처), x-circle(거절). #81 추가: copy(링크 복사), share(공유하기), settings(설정), info(InfoNote). #82 추가: plus(요일·시각 추가). #76 추가: image(갤러리), film(영상 보관함), eye-off(숨기기), maximize(전체 화면), pause(일시 정지, 채운 막대 둘), check-circle(준비됐어요). #84 추가: bell(알림 켜기), bell-off(알림 끄기·알림 끔), log-out(나가기), ban(차단), user-minus(내보내기). 영상 올리기 상태는 배지가 아니라 VideoUploadRow 상태 줄(아이콘 + 글자)로 보인다.
+아이콘: 24px, 선 굵기 2, 둥근 끝의 선 아이콘(예: lucide-react-native, 제안). home, search, music(레슨 탭), chat, user, users(학생 탭), calendar(일정), chevron-left/right, clock, pin, video, message, check, refund, alert, lock, inbox, refresh, play(채운 삼각형). #54 추가: chevron-down, sort, more, camera, link, flag, pencil, trash, x, shield. #79 추가: briefcase(개인사업자), building(법인), mail(문의처), x-circle(거절). #81 추가: copy(링크 복사), share(공유하기), settings(설정), info(InfoNote). #82 추가: plus(요일·시각 추가). #76 추가: image(갤러리), film(영상 보관함), eye-off(숨기기), maximize(전체 화면), pause(일시 정지, 채운 막대 둘), check-circle(준비됐어요). #84 추가: bell(알림 켜기), bell-off(알림 끄기·알림 끔), log-out(나가기), ban(차단), user-minus(내보내기). #85 추가: ticket(수강권 1회 남음 알림). bell은 #84에 있다. 영상 올리기 상태는 배지가 아니라 VideoUploadRow 상태 줄(아이콘 + 글자)로 보인다.
 
 ## 4. 화면 (모바일 390 폭 아트보드)
 
@@ -207,7 +209,7 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 | 화면 | 아트보드(상태) | 근거 |
 |---|---|---|
 | S-01 트레이너 프로필 | [기본](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-Main) · [빈 화면](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S01-empty) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S01-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S01-error) · [볼 수 없음](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S01-unavailable) · [파일럿 링크(시작하기)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S01-pilot) · [파일럿 링크: 시작하는 중(#81)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S01-joining) · [파일럿 링크: 수강 시작 실패·[다시 시도](#81)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S01-join-error) | TRN-01~09, PAY-02, DM-01, PLT-02, PLT-07, ADM-02 |
-| S-04 학생 홈 | [기본](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-default) · [빈 화면(일정 대기)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-empty) · [빈 화면(수강권 모두 끝남)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-ended) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-error) · [일정 대기(수강권 없는 수강 관계, #81)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-pilot-waiting) · [파일럿 수강권 발급 뒤·다가오는 레슨 없음(#82)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-pilot-issued) | SCH-09, HW-11, PAY-05, PAY-07 |, PLT-03
+| S-04 학생 홈 | [기본(종 버튼·읽지 않은 알림 점, #85)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-default) · [빈 화면(일정 대기)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-empty) · [빈 화면(수강권 모두 끝남)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-ended) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-error) · [일정 대기(수강권 없는 수강 관계, #81)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-pilot-waiting) · [파일럿 수강권 발급 뒤·다가오는 레슨 없음(#82)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-pilot-issued)  · [알림 권한 창(첫 진입, #85)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S04-permission)| SCH-09, HW-11, PAY-05, PAY-07, NOTI-01, NOTI-02 |, PLT-03
 | S-14 숙제 상세 | [기본](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-default) · [빈 화면(예시 영상·제출 없음)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-empty) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-error) · [권한 없음](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-forbidden)  · [예시 영상 영상 준비 중(#76)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-video-preparing) · [예시 영상 그 자리 재생(#76)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-video-playing) · [제출 뒤 돌아옴·토스트(#76)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S14-submitted) | HW-02, HW-07, HW-12, NFR-04 |
 | T-06 트레이너 홈 | [기본](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T06-default) · [빈 화면](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T06-empty) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T06-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T06-error) | ATT-04, PAY-05, PAY-10 |
 | T-11 일정 (#71) | [기본(목록)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T11-default) · [빈 화면](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T11-empty) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T11-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T11-error) | SCH-09, ATT-03 |
@@ -243,6 +245,8 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 | S-18 채팅방 (#84, 학생) | [기본](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-default) · [알림 끔(토스트)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-muted) · [방 메뉴](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-menu) · [참여자 목록](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-participants) · [프로필 시트](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-profile) · [나가기 확인](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-leave-confirm) · [차단 확인](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-block-confirm) · [대화를 열 수 없어요](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-not-allowed) · [메시지 길게 누름](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-message-menu) · [신고 사유](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-report) · [신고 기타 입력(사용자 신고)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-report-other) · [신고 완료·문의처 이메일](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-report-done) · [이미 신고했어요](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-report-already) · [보내기 실패](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-send-error) · [이용 제한](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-restricted) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S18-error) | CHAT-03~08, DM-03, DM-05, DM-07, ADM-04, AUTH-06, AUTH-08 |
 | T-22 단체 채팅방 (#84, 트레이너 관리자) | [기본·가린 메시지](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T22-room) · [메시지 길게 누름(신고·가리기)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T22-message-menu) · [가리기 확인](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T22-hide-confirm) · [학생 프로필 시트(내보내기)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T22-profile) · [내보내기 확인](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T22-kick-confirm) · [방 메뉴(나가기 없음)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T22-menu) · 신고·보내기 실패·이용 제한·로딩·오류는 S-18과 같음 | CHAT-06, CHAT-07, CHAT-08 |
 | S-21 1:1 대화 (#84) | [트레이너와(프로필 버튼·이전 메시지 불러오는 중)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S21-default) · [학생끼리(알림 끔)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S21-student) · [방 메뉴(알림 켜기·나가기 없음)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S21-menu) · 신고·차단·보내기 실패·이용 제한·로딩·오류는 S-18과 같음 | DM-01~07 |
+| C-06 알림 목록 (#85) | [기본(읽지 않음 2개)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C06-default) · [더 불러오는 중](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C06-loading-more) · [더 불러오기 실패](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C06-more-error) · [빈 화면](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C06-empty) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C06-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C06-error) · [볼 수 없는 알림](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C06-unavailable) · 권한 없음은 없다(내 알림만 읽음) | NOTI-02 |
+| 푸시 문구 (#85) | [종류별 제목·본문](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-PUSH-copy) | NOTI-02, CHAT-08, DM-06 |
 | S-22 후기 목록 | [기본](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S22-default) · [다른 사람 후기 메뉴](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S22-menu) · [신고](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S22-report) · [내 후기 메뉴](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S22-my-menu) · [빈 화면](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S22-empty) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S22-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S22-error) | REV-01~06 |
 | S-13 숙제 목록 | [기본](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S13-default) · [트레이너로 거름](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S13-filtered) · [빈 화면](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S13-empty) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S13-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S13-error) | HW-11, 화면 1장(트레이너별 거르기, 레슨 탭 숙제/일정) |
 
@@ -297,6 +301,23 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
   - 신고: ReportSheet. 문의처 이메일(`EXPO_PUBLIC_SUPPORT_EMAIL`)은 신고 완료·이미 신고함 결과와 RestrictionNotice에만 메일 버튼으로 보인다(디자인 결정). 값이 비어 있으면 메일 버튼과 “아래 이메일로 …” 문장을 뺀다.
 - **S-21** (#84): 앱바 제목 = 상대 닉네임(트레이너는 프로필 이름, 탈퇴는 “탈퇴한 사용자”), 아래 “1:1”. 상대가 트레이너면 앱바 아래 줄(`surface`, 여백 8/12/8/20, 아래 1 `line`): 사진 32 + 이름 label 14 굵게 + ‘트레이너’ 배지 + 오른쪽 secondary [프로필 보기](user 18, 높이 40·터치 48, 라벨 “트레이너 프로필 보기”) → S-01. 학생끼리면 이 줄이 없고 화면 어디에도 이름에 “프로필”이 든 버튼이 없다(“프로필”은 S-01로 가는 버튼에만 쓴다). 방 메뉴는 알림 끄기·켜기 · 참여자 목록(나가기 없음).
 - **T-22 방** (#84): S-18과 같고, 부제 “단체 · 내 채팅방 · 참여자 6명”, 메뉴에 나가기 없음, 가린 메시지가 보이고(가린 메시지 모양), 길게 누르면 신고·가리기, 학생 프로필 시트에 [내보내기]. 트레이너 자신의 메시지는 오른쪽(내 메시지). 트레이너의 1:1 대화는 S-21과 같다(가리기·내보내기 없음).
+- **C-06** (#85): 앱바(뒤로 가기 → S-04) 제목 “알림”, 탭바 없음. 바로 아래 NotificationRow 목록(흰 판, 아래 1 `line`, 라벨 “알림 목록”), 최신순 30개씩, 아래 끝 가까이(한 화면 높이 안)에서 다음 30개. 섹션 머리·날짜 구분 없음, 지우기·모두 읽음 없음.
+  - 더 불러오는 중: 목록 끝에 줄 56(위 1 `line`) 스피너 20 + “더 불러오는 중”(caption `ink-muted`), `role="status"`. 실패: 같은 자리 alert 16 + “더 불러오지 못했어요”(caption `danger-ink`) + text 버튼 [다시 시도], 받은 줄은 그대로. 더 없으면 끝 줄 없음.
+  - 빈 화면: StateView(bell, `neutral-soft`) “알림이 없어요” / “새 숙제, 피드백, 레슨 일정 소식이 오면 여기에 모여요.”(버튼 없음). 로딩: 줄 6개 스켈레톤(원 40 + 막대 70%·45%). 오류: StateView(alert, `danger-soft`) “알림을 불러오지 못했어요” / “인터넷 연결을 확인하고 다시 시도해 주세요.” + secondary [다시 시도], 당겨서 새로고침도 된다.
+  - 볼 수 없는 알림: 이동하지 않고 `Alert.alert("볼 수 없는 알림이에요", "삭제됐거나 지금은 볼 수 없는 내용이에요.", [{ text: "확인" }])`. 그 줄은 이미 읽음으로 바뀌어 있다(굵기·점 없음).
+- **S-04 종 버튼** (#85): 모든 S-04 상태 맨 위에 높이 56 줄을 더했다(인사말 위 여백 24 → 0, 화면이 32 길어짐). 기본 아트보드만 읽지 않은 알림 점이 있고 나머지는 점 없음.
+- **알림 권한 창** (#85): 앱 자체 안내 화면은 없고 기기 기본 창만 뜬다(`S04-permission`은 위치·때만 보이는 예시, 모양·문구는 OS). 로그인 뒤 역할 홈(S-04·T-06)이 처음 그려진 뒤(로딩이 끝난 뒤, 내용·빈 화면·오류 상관없이) 한 번. 거부해도 안내·다시 묻기 없음.
+- **푸시 문구** (#85): 제목 = 종류별 고정 문구(`notificationText`, `docs/screens.md` C-06 그대로), 본문 = 아래 안내 한 줄. 이름·닉네임·방 이름·메시지 글은 넣지 않는다.
+
+| type | 제목 | 본문 |
+|---|---|---|
+| `homework_created` | 새 숙제가 등록됐어요 | 눌러서 숙제를 확인해 보세요. |
+| `feedback_added` | 연습 영상에 피드백이 달렸어요 | 눌러서 피드백을 확인해 보세요. |
+| `ticket_one_left` | 수강권이 1회 남았어요 | 눌러서 남은 레슨을 확인해 보세요. |
+| `schedule_set` | 레슨 일정이 정해졌어요 | 눌러서 다가오는 레슨을 확인해 보세요. |
+| `schedule_changed` | 레슨 일정이 바뀌었어요 | 눌러서 바뀐 일정을 확인해 보세요. |
+| `chat_message` | 새 메시지가 왔어요 | 눌러서 채팅방에서 확인해 보세요. |
+
 - **S-13**: 학생 탭바(레슨). 제목 “레슨” → SegmentedControl 숙제 / 일정(숙제 선택) → 트레이너 칩(전체·트레이너 이름) → 미제출(마감 지남 → 마감 임박 → 마감 가까운 순) / 제출됨 두 섹션. 숙제를 누르면 S-14.
 - 하단 탭은 학생 홈 · 찾기 · 레슨 · 채팅 · 내 정보로 모든 학생 탭 화면이 같다(#49 S-04와도 같음).
 - 탭바는 탭의 첫 화면(학생 S-04·S-05·S-20·S-13, 트레이너 T-06·T-07·T-11)에만 둔다. 그 위로 밀어 연 상세 화면(S-01, S-14, T-12, T-15, T-17 등 앱바에 뒤로 가기가 있는 화면)은 탭바를 숨기고, 아래쪽은 하단 고정 버튼 영역만 둔다. 탭으로 돌아가는 길은 뒤로 가기다(#63).
@@ -387,6 +408,11 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 - **#84 시트 전환**: 참여자 목록 → 프로필 시트 → 신고 시트는 같은 시트 자리에서 내용만 150ms 페이드로 바꾼다(시트를 쌓지 않음). 신고 완료·이미 신고함도 같은 시트 안에서 바뀐다. [확인]·닫기는 방으로 돌아간다.
 - **#84 이름 겹침**: 메시지의 사진 버튼 라벨(“새벽감성 정보 보기”)과 참여자 목록 줄 라벨(“새벽감성”)에 같은 닉네임이 든다. 참여자 시트가 열려 있을 때는 시트 뒤 방 화면을 접근성 트리에서 숨긴다(`accessibilityViewIsModal`·`importantForAccessibility="no-hide-descendants"`).
 - **#84 #85와 나누기**: 알림 끄기는 `muted`만 바꾸고 푸시는 #85. 목록·앱바의 “알림 끔” 표시만 이번에 동작한다.
+- **#85 종 버튼 점**: 읽지 않은 알림(`read_at` 없음)이 하나라도 있는지만 본다(숫자·배지 숫자 없음). S-04에 들어올 때(포커스)마다, C-06에서 돌아올 때, 앱이 앞으로 올 때 다시 확인한다. 실패하면 점 없이 두고 오류는 보이지 않는다. 점은 나타나고 사라질 때 애니메이션 없음.
+- **#85 C-06 줄 누르기**: 누르면 바로(서버 응답을 기다리지 않고) 그 줄을 읽음 모양으로 바꾸고 `read_at`을 쓴 뒤 이동한다(쓰기 실패해도 이동, 다음에 열 때 서버 값으로 돌아옴). 이동은 일반 화면 push(C-06 위에 쌓임, 뒤로 가면 C-06). 같은 줄을 빠르게 두 번 눌러도 한 번만 이동한다. 볼 수 없는 알림은 Alert만, [확인] 뒤 C-06에 남는다.
+- **#85 목록 갱신**: C-06을 열 때마다 처음부터 다시 읽는다(실시간 구독 없음). 당겨서 새로고침은 처음 30개를 다시 읽는다. 다른 화면에서 돌아오면 이미 그려진 줄의 읽음 모양만 유지한다.
+- **#85 푸시 누르기**: 앱이 켜져 있으면 지금 화면 위에 그 화면을 push(C-06을 거치지 않음), 꺼져 있다가 켜지면 역할 홈을 바닥에 두고 그 화면을 push해 뒤로 가면 홈. 볼 수 없는 알림이면 홈에서 같은 Alert. 채팅 푸시는 그 방을 연다(이미 그 방이면 그대로).
+- **#85 앱을 쓰는 중 푸시**: 기기 배너로 보인다(앱 안 토스트 없음). 지금 열어 둔 채팅방의 `chat_message`만 보이지 않는다. 그때 S-04 종 점은 다음 확인 때 갱신된다.
 - **이름**: 학생은 닉네임만, 트레이너는 프로필 이름. 아트보드의 이름·가격·장소·날짜는 모두 예시(더미)다.
 
 ## 6. 결정 필요
