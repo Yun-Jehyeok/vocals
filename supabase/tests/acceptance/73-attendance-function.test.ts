@@ -796,13 +796,23 @@ describe("#73 D1 함수 배포 절차·비밀 값·로그 — CLAUDE.md 보안, 
     );
     expect(leaks.map((p) => relative(REPO_DIR, p))).toEqual([]);
   });
-  it("D1 함수가 읽는 환경 변수는 Supabase가 주는 것(SUPABASE_ 로 시작)뿐이다", () => {
-    const names = codeFiles().flatMap((p) =>
-      [...readFileSync(p, "utf8").matchAll(/Deno\.env\.get\(\s*["'`]([^"'`]+)["'`]\s*\)/g)].map(
-        (m) => m[1] as string,
-      ),
-    );
-    expect(names.filter((n) => !n.startsWith("SUPABASE_"))).toEqual([]);
+  // #76부터 Mux 함수 셋은 docs/tech-stack.md 3.3 비밀값 표의 이름을 함수별로 읽는다(팀장 결정 2026-12-11 #76 (1)).
+  // 표에 없는 함수(check-attendance 등)와 _shared는 계속 SUPABASE_ 뿐이다.
+  const EXTRA_ENV_BY_FUNCTION: Record<string, string[]> = {
+    "create-video-upload": ["MUX_TOKEN_ID", "MUX_TOKEN_SECRET"],
+    "video-playback": ["MUX_SIGNING_KEY_ID", "MUX_SIGNING_PRIVATE_KEY"],
+    "mux-webhook": ["MUX_WEBHOOK_SECRET", "MUX_TOKEN_ID", "MUX_TOKEN_SECRET"],
+  };
+  it("D1 함수가 읽는 환경 변수는 Supabase가 주는 것(SUPABASE_ 로 시작)과 tech-stack 3.3 표의 그 함수 비밀값뿐이다", () => {
+    const bad = codeFiles().flatMap((p) => {
+      const fn = relative(join(SUPABASE_DIR, "functions"), p).split(/[\\/]/)[0] as string;
+      const extra = EXTRA_ENV_BY_FUNCTION[fn] ?? [];
+      return [...readFileSync(p, "utf8").matchAll(/Deno\.env\.get\(\s*["'`]([^"'`]+)["'`]\s*\)/g)]
+        .map((m) => m[1] as string)
+        .filter((n) => !n.startsWith("SUPABASE_") && !extra.includes(n))
+        .map((n) => `${relative(REPO_DIR, p)}: ${n}`);
+    });
+    expect(bad).toEqual([]);
   });
   it("D1 AUTH-09 함수 로그(console.*)에 실명·생년월일·전화번호 칸을 넣지 않는다", () => {
     const bad = codeFiles().flatMap((p) =>

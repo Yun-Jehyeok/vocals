@@ -14,6 +14,7 @@
 //   (#71) hooks.applyWrites가 true면 insert는 표에 행을 더하고(id·created_at은 대역이 만든다, 클라이언트가 id를 넣지 못하는
 //   DB 권한과 같게 payload의 id는 쓰지 않는다), .select()를 붙이면 넣은 행을 돌려준다. hooks.failWrite가 문자열을 돌려주면
 //   그 쓰기는 권한 오류(42501)로 실패한다. hooks.before는 쓰기 앞에서도 기다린다(저장 중 상태 붙잡기).
+//   (#76) hooks.applyUpdates가 true면 update는 필터(자기 컬럼)에 맞는 행에 payload를 덮어쓴다.
 // 표의 행은 실제 DB의 컬럼을 모두 가진다. 없는 컬럼을 고르거나 거르면 PostgREST처럼 42703 오류다.
 // RLS는 흉내 내지 않는다: 테스트가 "그 학생에게 RLS가 보여 주는 행"만 표에 넣는다.
 
@@ -608,6 +609,8 @@ export interface FakeHooks {
   applyWrites?: boolean;
   /** (#71) 실패시킬 쓰기: 오류 메시지를 돌려주면 실패 */
   failWrite?: (table: string, op: string, payload: unknown) => string | null | undefined;
+  /** (#76) update를 표에 반영한다: 필터(자기 컬럼)에 맞는 행에 payload를 덮어쓴다 */
+  applyUpdates?: boolean;
 }
 
 let insertedSeq = 0;
@@ -798,6 +801,8 @@ class Builder {
       }
       if (this.hooks.applyWrites && this.write.op === "insert")
         return this.applyInsert(this.write.payload);
+      if (this.hooks.applyUpdates && this.write.op === "update")
+        return this.applyUpdate(this.write.payload);
       return { data: null, error: null, count: null, status: 204, statusText: "No Content" };
     }
     this.hooks.onQuery?.(this.table, this.selectText);
@@ -854,6 +859,22 @@ class Builder {
       return { data: out[0] ?? null, error: null, count: null, status: 201, statusText: "Created" };
     }
     return { data: out, error: null, count: null, status: 201, statusText: "Created" };
+  }
+
+  private applyUpdate(payload: unknown): PgResult {
+    const tables = this.getTables();
+    const rows = tables[this.table] ?? [];
+    const changed = rows.filter((r) =>
+      this.root.filters.every((f) => rowMatches(tables, this.table, r, f)),
+    );
+    for (const r of changed) Object.assign(r, payload as Row);
+    if (!this.selected)
+      return { data: null, error: null, count: null, status: 204, statusText: "No Content" };
+    const fields = parseSelect(this.selectText);
+    const out = changed.map((r) => projectRow(tables, this.table, r, fields, emptyScope()).out);
+    if (this.mode !== "many")
+      return { data: out[0] ?? null, error: null, count: null, status: 200, statusText: "OK" };
+    return { data: out, error: null, count: null, status: 200, statusText: "OK" };
   }
 
   private run(): PgResult {

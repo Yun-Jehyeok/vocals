@@ -69,3 +69,8 @@
 - vocals-team 훅은 python heredoc 안의 함수 배포 명령 글자도 원격 명령으로 보고 막는다. supabase/README의 배포 명령 줄은 Edit 도구로 고친다(#82).
 - @react-native-community/datetimepicker 9.2.1은 onChange가 deprecated라 console.warn이 난다. onValueChange를 쓴다(#82).
 - RNTL v14 렌더 트리에는 호스트 요소만 있다. DateTimePicker는 호스트 RNDateTimePicker가 date(ms)와 onChange만 가진다(#82).
+- supabase/functions 아래 코드·README에 함수 배포 명령 글자가 들어가면 bash(heredoc·python 포함)로 쓰면 훅이 막는다. 그런 파일은 Edit·Write 도구로 고친다(#76).
+- 73 인수 테스트 D1은 supabase/functions의 Deno.env.get을 함수별 허용 목록으로 본다. 새 비밀값을 쓰는 함수를 만들면 QA에 미리 알린다(#76).
+- expo 기본 모듈은 jest.resetModules() 뒤 다시 읽힐 때 winter 런타임이 전역 fetch를 expo/fetch로 바꾼다. 테스트 쪽은 SHARED_LIBRARIES에 "expo"를 둔다(#76).
+- 이 환경에서는 expo install이 프록시 403으로 실패한다. 버전은 node_modules/expo/bundledNativeModules.json에서 보고 pnpm --filter @vocals/mobile add <pkg>@~<ver>로 넣는다(#76).
+- 앱이 DB에 새로 쓰면(insert·update) 56-static 허용 목록에 걸린다. 쓰기가 생기는 이슈는 QA에게 미리 알린다(#76).

@@ -8,3 +8,4 @@ export * from "./signup.ts";
 export * from "./time.ts";
 export * from "./trainer-link.ts";
 export * from "./fixed-schedule.ts";
+export * from "./video.ts";

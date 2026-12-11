@@ -1999,12 +1999,11 @@ describe("#63 S-14 숙제 상세 — HW-02, HW-07, HW-12", () => {
     expect(app.screen.queryByText(S04.upcoming)).toBeNull();
   });
 
-  it("C20 HW-07 [제출하기]·제출 기록 줄·예시 영상은 '준비 중' 안내만, 데이터를 쓰지 않는다", async () => {
+  // #76에서 바뀜: [제출하기](→ S-15)·제출 기록 줄(→ S-16)·예시 영상(재생)은 '준비 중'이 아니다.
+  //   그 동작은 #76 C18·C21·C23(76-app.test.tsx)이 본다. 여기서는 S-14를 여는 것만으로 데이터를 쓰지 않음을 본다.
+  it("C20 HW-07 S-14를 열기만 해서는 데이터를 쓰지 않는다", async () => {
     const app = await openHomework(HW.DONE);
     await app.screen.findByText(HW_TITLE.DONE);
-    await expectPreparing(app, app.screen.getByText(S14.submit), HW_TITLE.DONE);
-    await expectPreparing(app, app.screen.getAllByText(/피드백 3개/)[0], HW_TITLE.DONE);
-    await expectPreparing(app, videoCards(app)[0], HW_TITLE.DONE);
     expect(d().writes).toEqual([]);
   });
 

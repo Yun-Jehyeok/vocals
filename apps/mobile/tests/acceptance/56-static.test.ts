@@ -116,6 +116,9 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
   // #79부터 트레이너 T-03 프로필 편집 저장(TRN-01·TRN-08·MKT-07, 이슈 #79 C5·A6)의 쓰기를 허용한다:
   // trainer_profiles update(T-03 칸만), trainer_genres insert·delete, users update(profile_image_url만, erd 2장).
   // 가입은 서버 함수 complete-signup이 한다(tech-stack 3.12) — 앱은 users·user_account_records·trainer_* 를 insert하지 않는다.
+  // #76부터 영상 쓰기(팀장 결정 2026-12-11 #76 (5)(6)(7)): S-15 제출 submissions insert(C21, 서버가 대신 만들지 않음),
+  // T-15 예시 영상 연결 homework_videos insert(C24, DB가 ready만 받음), T-16 숨기기 videos update(hidden_in_library만, C26).
+  // videos 행 생성·상태 변경은 서버 함수(create-video-upload·mux-webhook)가 한다 — 앱은 videos를 insert하지 않는다.
   // 그 밖의 쓰기(upsert, 다른 테이블 쓰기)와 rpc·schema는 계속 막는다.
   const ALLOWED_WRITES = new Set([
     "insert homeworks",
@@ -124,11 +127,15 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     "insert trainer_genres",
     "delete trainer_genres",
     "update users",
+    "insert submissions",
+    "insert homework_videos",
+    "update videos",
   ]);
   /** update로 바꿀 수 있는 컬럼(#79 A6·팀장 결정 6). 승인 상태·파일럿·링크·정산·역할·상태 컬럼은 앱이 쓰지 않는다 */
   const UPDATE_COLUMNS: Record<string, string[]> = {
     trainer_profiles: ["display_name", "career", "bio", "lesson_place", "region_id", "listed"],
     users: ["profile_image_url"],
+    videos: ["hidden_in_library"],
   };
   /** .update( 바로 뒤 객체 글자의 맨 위 키 이름들 */
   function updateKeys(text: string, at: number): string[] | null {
@@ -155,7 +162,7 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     }
     return keys;
   }
-  it("이슈 범위(#56→#63→#71→#79): 앱 코드는 #71 숙제 등록 insert와 #79 T-03 저장(trainer_profiles·trainer_genres·users 사진) 말고 DB에 쓰지 않는다(rpc·schema 없음)", () => {
+  it("이슈 범위(#56→#63→#71→#79→#76): 앱 코드는 #71 숙제 등록 insert, #79 T-03 저장(trainer_profiles·trainer_genres·users 사진), #76 제출·예시 영상 연결·보관함 숨기기 말고 DB에 쓰지 않는다(rpc·schema 없음)", () => {
     const hits: string[] = [];
     const allowed: string[] = [];
     for (const file of appSourceFiles()) {

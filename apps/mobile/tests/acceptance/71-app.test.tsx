@@ -1353,10 +1353,7 @@ describe("#71 T-15 숙제 등록 — HW-01, HW-02, HW-03 (팀장 결정 5·6·7)
     expect(isDisabled(submitButton(app))).toBe(true);
   });
 
-  it("C8 예시 영상 자리는 '준비 중'", async () => {
-    const app = await openRegister(SS.TODAY_GROUP);
-    await expectPreparing(app, app.screen.getAllByText(/예시 영상/)[0], "새벽감성");
-  });
+  // #76에서 바뀜: 예시 영상 붙이기([새로 촬영]·[갤러리]·[영상 보관함])는 #76 C24·C25(76-app.test.tsx)가 본다.
 
   it("C9 HW-01 설명이 비었거나 대상이 0명이면 [등록]을 누를 수 없다", async () => {
     const app = await openRegister(SS.TODAY_GROUP);
