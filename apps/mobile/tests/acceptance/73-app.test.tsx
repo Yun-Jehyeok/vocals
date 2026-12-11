@@ -4,7 +4,7 @@
 //
 // T-07·T-08·T-13은 디자인(아트보드)이 아직 없다. 그래서 문구·배치는 단정하지 않고 상태·흐름·데이터·쓰기로 본다.
 //   단정하는 글자는 문서·이슈에 있는 것뿐이다: 출결 값 "출석"·"결석"·"보강"·"사전 취소"(screens T-13·ATT-01),
-//   "일정 대기"(design 3장 배지), "본인인증 정보 없음"(팀장 결정 2026-12-08 (8)), "준비 중"(T-09·T-14·T-20 자리),
+//   "일정 대기"(design 3장 배지), "본인인증 정보 없음"(팀장 결정 2026-12-08 (8)), "준비 중"(T-14·T-20 자리. T-09는 #82에서 연결),
 //   권한 없음 "볼 수 없"(#63·#71과 같은 모양), 로딩 '불러오는 중'(스켈레톤 라벨), 오류 [다시 시도], T-06 섹션 제목(#49 아트보드).
 //   디자인 뒤 판정 때 아트보드 문구 검사를 더한다.
 //
@@ -24,7 +24,7 @@
 //     기록할 수 없는 학생(사전 취소·이미 기록함)과 기록할 수 없는 회차에는 고를 값 요소가 없다(상태 글자·배지만).
 //   - T-13 저장 버튼: role "button", 이름에 "저장"·"기록"·"완료" 중 하나. 저장 중·못 누를 때 accessibilityState.disabled 또는 busy
 //   - T-07: 트레이너 하단 탭 "학생". 학생 줄의 닉네임을 누르면 T-08. T-08 주소도 테스트가 열어 본 주소에서 학생 id를 바꾼다
-//   - T-08 자리 버튼: "일정 입력"(또는 "일정 수정")·"보강 만들기"·"환불 처리"가 든 글자
+//   - T-08 자리 버튼: "보강 만들기"·"환불 처리"가 든 글자(일정 입력·수정은 #82에서 T-09로 연결)
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import * as routerTesting from "expo-router/testing-library";
@@ -1487,11 +1487,12 @@ describe("#73 C3 T-08 학생 상세 — AUTH-09, PAY-08, ATT-05, HW-11 (screens 
     await app.lib.waitFor(() => expect(allText(app)).toContain("테스트민트"), { timeout: 3000 });
   });
 
-  it("PAY-08 일정 입력(T-09)·보강 만들기(T-14)·환불 처리(T-20)는 '준비 중'만, 화면이 바뀌지 않고 쓰지 않는다", async () => {
+  // 1:1 정기권의 [일정 입력]/[일정 수정]은 #82에서 T-09로 잇는다(82-app.test.tsx 완료 조건 17).
+  it("PAY-08 보강 만들기(T-14)·환불 처리(T-20)는 '준비 중'만, 화면이 바뀌지 않고 쓰지 않는다", async () => {
     const app = await loginToTrainerHome();
     await openStudent(app, S.S1);
     await app.lib.waitFor(() => expect(allText(app)).toContain("테스트민트"), { timeout: 3000 });
-    for (const label of [/일정 (입력|수정)/, /보강 만들기/, /환불 처리/]) {
+    for (const label of [/보강 만들기/, /환불 처리/]) {
       await expectPreparing(app, app.screen.getAllByText(label)[0], "테스트민트");
     }
     expect(d().invokes).toEqual([]);

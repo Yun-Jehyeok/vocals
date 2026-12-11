@@ -12,3 +12,6 @@
 - pnpm install 뒤 git worktree remove는 node_modules 때문에 --force가 필요하다(#73).
 - publish_files는 /home/claude 아래 파일을 거부할 수 있다. 세션 작업 폴더(/home/user/…)에 복사해서 보낸다(#81).
 - 이슈 댓글 POST는 막힐 수 있다. 링크는 [보고]에 담아 팀장에게 넘긴다(#81).
+- 디자인 아티팩트 read_file 결과는 /tmp/claude-tool-results에 저장된다. publish_files 전에 /home/user 아래로 복사한다(#82).
+- origin fetch가 새 브랜치를 안 가져오면 `git fetch origin <branch>:refs/remotes/origin/<branch>`로 받는다(#82).
+- 디자인 시스템 index(design-system.json)는 마지막 publish에 lastChange만 바꿔 함께 보낸다(#82).

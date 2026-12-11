@@ -2,7 +2,8 @@
 // 머리(사진 56 + 닉네임 + “…부터 수강”) → 본인인증 정보(InfoRow) → 수강권(카드) → 출결(지난 회차 최근 순) → 숙제.
 // 수강권이 모두 끝난 학생은 본인인증 정보 섹션을 그리지 않는다. 끝나지 않은 수강권이 있는데 본인인증 행이 없으면
 // '본인인증 정보 없음'. 내 학생이 아니면 '볼 수 없음'.
-// [일정 입력]/[일정 수정](T-09)·[보강 만들기](T-14)·[환불 처리](T-20)는 이번 범위 밖이라 "준비 중" 안내만(#73).
+// [일정 입력]/[일정 수정]은 1:1 정기권이면 T-09를 연다(#82). 그룹·일회권의 일정 버튼, [보강 만들기](T-14)·[환불 처리](T-20)는
+// 이번 범위 밖이라 "준비 중" 안내만(#73). 수강권 없는 파일럿 학생은 본인인증 정보 없이 “아직 수강권이 없어요” + [일정 입력](T-09 발급 모드).
 // 개인정보 값은 화면에만 그리고 로그에 남기지 않는다.
 import { formatSeoulTime12 } from "@vocals/shared";
 import { useRouter } from "expo-router";
@@ -24,8 +25,10 @@ import type {
   StudentDetailData,
   StudentTicket,
 } from "../../data/trainerStudents";
+import { opensScheduleInput, scheduleInputPath } from "../../data/fixedSchedule";
 import { loadStudentDetail } from "../../data/trainerStudents";
 import { dueLabel, initials, minutesBetween, sessionWhen, ticketName } from "../../lib/format";
+import { markUserRequest } from "../../lib/loadingClock";
 import { showPreparing } from "../../lib/preparing";
 import { useLoader, useSkeleton } from "../../lib/useLoader";
 import { useGoToTrainerTab, useTrainerData } from "../../navigation/TrainerShell";
@@ -100,14 +103,22 @@ function Detail({ detail, now }: { detail: StudentDetailData; now: Date }) {
         </View>
       </View>
 
-      <Identity identity={detail.identity} />
-
-      <View style={ts.section}>
-        <SectionHeader title="수강권" count={detail.tickets.length} />
-        {detail.tickets.map((t) => (
-          <TicketCard key={t.id} ticket={t} />
-        ))}
-      </View>
+      {detail.pending_pilot_enrollment_id ? (
+        <View style={ts.section}>
+          <SectionHeader title="수강권" />
+          <NoTicketCard enrollmentId={detail.pending_pilot_enrollment_id} />
+        </View>
+      ) : (
+        <>
+          <Identity identity={detail.identity} />
+          <View style={ts.section}>
+            <SectionHeader title="수강권" count={detail.tickets.length} />
+            {detail.tickets.map((t) => (
+              <TicketCard key={t.id} ticket={t} />
+            ))}
+          </View>
+        </>
+      )}
 
       <View style={ts.section}>
         <SectionHeader title="출결" count={detail.attendances.length} />
@@ -202,8 +213,48 @@ function Identity({ identity }: { identity: StudentDetailData["identity"] }) {
   );
 }
 
+/** 수강권 없는 파일럿 학생(design T-08 #82, PLT-03): calendar 원 40 + 안내 + ‘일정 대기’ → primary [일정 입력] */
+function NoTicketCard({ enrollmentId }: { enrollmentId: string }) {
+  const router = useRouter();
+  return (
+    <Card>
+      <View style={styles.missing}>
+        <View style={styles.calendarIcon}>
+          <Icon name="calendar" size={20} color={colors.primaryPressed} />
+        </View>
+        <View style={ts.fill}>
+          <Text style={ts.rowTitle}>아직 수강권이 없어요</Text>
+          <Text style={ts.meta}>
+            파일럿 링크로 수강을 시작한 학생이에요. 일정을 입력하면 무료 수강권이 함께 발급돼요.
+          </Text>
+        </View>
+        <Badges badges={[TICKET_BADGES.waiting_schedule]} />
+      </View>
+      <Button
+        label="일정 입력"
+        size="md"
+        onPress={() => {
+          markUserRequest();
+          router.push(scheduleInputPath("enrollment", enrollmentId));
+        }}
+      />
+    </Card>
+  );
+}
+
 function TicketCard({ ticket }: { ticket: StudentTicket }) {
+  const router = useRouter();
   const ended = ticket.status === "ended";
+  const hasSchedule = ticket.slots.length > 0 || ticket.upcoming !== null;
+  const scheduleLabel = hasSchedule ? "일정 수정" : "일정 입력";
+  const openSchedule = () => {
+    if (!opensScheduleInput(ticket)) {
+      showPreparing(scheduleLabel);
+      return;
+    }
+    markUserRequest();
+    router.push(scheduleInputPath("ticket", ticket.id));
+  };
   const name = ticket.group_name
     ? `${ticket.group_name} · ${ticketName(ticket)}`
     : ticketName(ticket);
@@ -220,16 +271,20 @@ function TicketCard({ ticket }: { ticket: StudentTicket }) {
         <>
           <View style={styles.scheduleLine}>
             <Icon name="calendar" size={18} color={colors.inkMuted} />
-            <Text style={styles.scheduleText}>
-              {ticket.slots.length > 0 ? slotsLabel(ticket.slots) : "고정 일정 없음"}
-            </Text>
+            <View style={ts.fill}>
+              {ticket.slots.length > 0 || !ticket.upcoming ? (
+                <Text style={styles.scheduleText}>
+                  {ticket.slots.length > 0 ? slotsLabel(ticket.slots) : "고정 일정 없음"}
+                </Text>
+              ) : null}
+              {ticket.upcoming ? (
+                <Text style={ticket.slots.length > 0 ? ts.meta : styles.scheduleText}>
+                  {`${shortDate(ticket.upcoming.effective_from)}부터 ${slotsLabel(ticket.upcoming.slots)}`}
+                </Text>
+              ) : null}
+            </View>
             <View>
-              <Button
-                label={ticket.slots.length > 0 ? "일정 수정" : "일정 입력"}
-                variant="text"
-                size="md"
-                onPress={() => showPreparing(ticket.slots.length > 0 ? "일정 수정" : "일정 입력")}
-              />
+              <Button label={scheduleLabel} variant="text" size="md" onPress={openSchedule} />
             </View>
           </View>
           <View style={styles.buttons}>
@@ -274,6 +329,12 @@ function slotsLabel(slots: FixedSlot[]): string {
 /** "09:30:00"(서울 시각) → 그 시각을 나타내는 Date(서울 형식 함수에 넘기려고 1970-01-01 서울 기준으로 만든다) */
 function slotInstant(time: string): Date {
   return new Date(`1970-01-01T${time.slice(0, 8)}+09:00`);
+}
+
+/** "2026-11-25" → “11월 25일” */
+function shortDate(day: string): string {
+  const [, m, d] = day.split("-").map(Number);
+  return `${m}월 ${d}일`;
 }
 
 /** "2026-10-05" 또는 ISO 시각 → “2026년 10월 5일” (날짜만 쓰는 값은 그 날짜 그대로, 시각은 서울 날짜) */
@@ -322,7 +383,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  calendarIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.radiusFull,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   scheduleLine: { flexDirection: "row", alignItems: "center", gap: spacing.space2 },
-  scheduleText: { ...typography.body, color: colors.ink, flex: 1 },
+  scheduleText: { ...typography.body, color: colors.ink },
   buttons: { flexDirection: "row", gap: spacing.space2 },
 });

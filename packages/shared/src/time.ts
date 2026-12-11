@@ -70,3 +70,16 @@ export function isSameSeoulDay(a: string | Date, b: string | Date): boolean {
   const y = seoulParts(b);
   return x.year === y.year && x.month === y.month && x.day === y.day;
 }
+
+/** "2026-12-14" — 그 시각의 Asia/Seoul 날짜 (SCH-01, PLT-04 날짜 비교에 쓴다) */
+export function seoulDate(at: string | Date): string {
+  const p = seoulParts(at);
+  return `${String(p.year).padStart(4, "0")}-${pad2(p.month)}-${pad2(p.day)}`;
+}
+
+/** Asia/Seoul 날짜("YYYY-MM-DD")와 시각("HH:MM")의 순간(ISO, UTC). 형식은 호출하는 쪽이 검사한다 */
+export function seoulInstant(date: string, time = "00:00"): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const [hh, mm] = time.split(":").map(Number) as [number, number];
+  return new Date(Date.UTC(y, m - 1, d, hh, mm) - SEOUL_OFFSET_MS).toISOString();
+}

@@ -1,5 +1,5 @@
 // T-07 학생 목록(PAY-05, PAY-08, design T-07): 트레이너 탭바(학생). 제목 “학생” + “수강 중 n명” → 학생 카드 목록.
-// 끝나지 않은 수강권이 있는 학생만. 줄: 사진 40 + 닉네임 + 수강권마다 메타 한 줄 + ‘일정 대기’ 배지 + chevron → T-08.
+// 끝나지 않은 수강권이 있는 학생과 수강권 없는 파일럿 학생(#82: 메타 “수강권 발급 전” + ‘일정 대기’). 줄: 사진 40 + 닉네임 + 수강권마다 메타 한 줄 + ‘일정 대기’ 배지 + chevron → T-08.
 // 순서: 일정 대기 학생 먼저, 그다음 닉네임 가나다순(data/trainerStudents.ts).
 import { useRouter } from "expo-router";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -112,6 +112,7 @@ function StudentList({ students }: { students: StudentListItem[] }) {
           }
         >
           <Text style={ts.rowTitle}>{s.nickname}</Text>
+          {s.pending_pilot ? <Text style={ts.meta}>수강권 발급 전</Text> : null}
           {s.tickets.map((t) => (
             <Text key={t.id} style={ts.meta}>
               {ticketLine(t)}

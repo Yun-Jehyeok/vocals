@@ -7,3 +7,4 @@ export * from "./landing.ts";
 export * from "./signup.ts";
 export * from "./time.ts";
 export * from "./trainer-link.ts";
+export * from "./fixed-schedule.ts";
