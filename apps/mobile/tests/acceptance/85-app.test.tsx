@@ -1206,6 +1206,8 @@ function createNotifState() {
     /** requestPermissionsAsync를 부르면 이 상태가 된다 */
     answer: "granted" as string,
     requests: 0,
+    /** getPermissionsAsync를 부른 횟수(권한 확인이 돌았는지 기다릴 때 쓴다) */
+    permissionChecks: 0,
     tokenCalls: [] as unknown[],
     tokenFails: false,
     token: "ExponentPushToken[qa85-app-device]",
@@ -1234,7 +1236,10 @@ function mockNotificationsModule() {
     };
   };
   return {
-    getPermissionsAsync: async () => permission(),
+    getPermissionsAsync: async () => {
+      n().permissionChecks += 1;
+      return permission();
+    },
     requestPermissionsAsync: async () => {
       n().requests += 1;
       n().status = n().answer;
@@ -1485,8 +1490,10 @@ describe("#85 완료 조건 16 알림 권한은 역할 홈에 처음 들어갈 �
   });
 
   it("트레이너: T-06에 처음 들어가면 한 번 묻는다", async () => {
-    await loginTrainer();
-    await new Promise((r) => setTimeout(r, 0));
+    // renderRouter가 jest 가짜 타이머를 켠다(#63): 진짜 setTimeout을 기다리면 멈추므로 waitFor로 본다
+    const app = await loginTrainer();
+    await app.lib.waitFor(() => expect(d().notif.requests).toBe(1), { timeout: 3000 });
+    await flush(app);
     expect(d().notif.requests).toBe(1);
   });
 
@@ -1534,8 +1541,14 @@ describe("#85 완료 조건 16 알림 권한은 역할 홈에 처음 들어갈 �
     d().notif.status = "granted";
     setup();
     const app = await loginStudent();
+    // 권한 확인이 끝날 때까지(가짜 타이머라 진짜 setTimeout 대신 타이머를 흘려보낸다, #63)
+    await app.lib.waitFor(() => expect(d().notif.permissionChecks).toBeGreaterThan(0), {
+      timeout: 3000,
+    });
     await flush(app);
-    await new Promise((r) => setTimeout(r, 20));
+    await app.lib.act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
     await flush(app);
     expect(invokesOf("register-push-token")).toEqual([]);
     expect(lastAlertText()).toEqual([]);

@@ -79,7 +79,7 @@ describe("카탈로그 검사 (tech-stack 3.11, CLAUDE.md 보안)", () => {
            where p.schemaname = 'public' and p.tablename = c.relname) as policies,
          (select count(*)::int from information_schema.role_table_grants g
            where g.table_schema = 'public' and g.table_name = c.relname
-             and g.grantee in ('anon', 'authenticated')) as grants
+             and g.grantee in ('anon', 'authenticated', 'PUBLIC')) as grants
        from pg_class c
        where c.relnamespace = 'public'::regnamespace and c.relname = any ($1::text[])
        order by 1`,

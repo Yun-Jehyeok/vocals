@@ -959,7 +959,9 @@ describe("#63 D8 더미 데이터만 지우면 PM은 '가입 이어서 하기'�
 
       expect(await errorOf(() => applySql(db, cleanup))).toBeNull();
       expect(await count(db, `select 1 from public.users where id = $1`, [PM.id])).toBe(0);
-      expect(await dummyFootprint(db)).toEqual({ ...EMPTY_FOOTPRINT, users: 1, notifications: 1 });
+      // 기존 사용자(BYSTANDER)는 dummyFootprint에서 빠진다. 이 테스트에는 다른 사람이 없어 users는 0, 남는 알림은 BYSTANDER 것 하나
+      expect(await dummyFootprint(db)).toEqual({ ...EMPTY_FOOTPRINT, notifications: 1 });
+      expect(await count(db, `select 1 from public.users where id = $1`, [BYSTANDER.id])).toBe(1);
       expect(await count(db, `select 1 from public.push_tokens`)).toBe(1);
       expect(
         await count(db, `select 1 from public.push_tokens where user_id = $1`, [BYSTANDER.id]),

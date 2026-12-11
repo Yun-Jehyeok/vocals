@@ -150,7 +150,11 @@ async function pmState(db: PGlite) {
       'session_attendees', (select count(*)::int from public.session_attendees),
       'tickets', (select count(*)::int from public.tickets),
       'lesson_sessions', (select count(*)::int from public.lesson_sessions),
-      'notifications', (select count(*)::int from public.notifications)) as s`)
+      'notifications', (select count(*)::int from public.notifications),
+      -- #85: homework_targets insert 뒤 트리거가 학생마다 homework_created를 만든다. 출결이 만드는 1회 남음 알림과 나눠 센다
+      'ticket_one_left', (select count(*)::int from public.notifications where type = 'ticket_one_left'),
+      'homework_created', (select count(*)::int from public.notifications where type = 'homework_created'),
+      'homework_targets', (select count(*)::int from public.homework_targets)) as s`)
   ).rows[0]?.s;
   const tickets = (
     await db.query<TicketState & { price_paid: number; total_sessions: number }>(
@@ -248,7 +252,11 @@ describe("#73 D2 앱으로 기록한 뒤 트레이너 모드 파일을 다시 �
     const recorded = await pmState(db);
     expect(recorded.wrong).toEqual([]);
     expect(recorded.tickets.filter((t) => t.status === "ended")).toHaveLength(1);
-    expect((recorded.counts as { notifications: number }).notifications).toBe(1);
+    // 출결 기록이 만든 1회 남음 알림은 하나(PAY-07). 숙제 알림(#85 트리거)은 숙제 대상마다 하나이고, 다시 적용해도 늘지 않는다(아래 toEqual)
+    const c = recorded.counts as Record<string, number>;
+    expect(c.ticket_one_left).toBe(1);
+    expect(c.homework_created).toBe(c.homework_targets);
+    expect(c.notifications).toBe((c.ticket_one_left ?? 0) + (c.homework_created ?? 0));
 
     const attendanceBefore = (
       await db.query(
