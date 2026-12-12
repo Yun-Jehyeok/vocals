@@ -10,6 +10,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { AppBar } from "../../components/AppBar";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
+import { useSafeBottomPadding } from "../../components/Layout";
 import { Skeleton, SkeletonBlock } from "../../components/Skeleton";
 import { StateView } from "../../components/StateView";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -49,6 +50,8 @@ export function VideoLibrary({
   const showSkeleton = useSkeleton(loader.state);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [playing, setPlaying] = useState<LibraryVideo | null>(null);
+  // T-15를 덮어 그릴 때 T-15의 하단 바는 숨는다: 목록 아래에 아래쪽 안전 영역을 더한다(#105)
+  const safeBottom = useSafeBottomPadding(spacing.space8);
 
   const hide = (video: LibraryVideo) => {
     Alert.alert(
@@ -108,7 +111,7 @@ export function VideoLibrary({
           <Button label="숙제 등록으로" variant="secondary" onPress={onClose} />
         </StateView>
       ) : (
-        <ScrollView style={ts.fill} contentContainerStyle={styles.content}>
+        <ScrollView style={ts.fill} contentContainerStyle={[styles.content, safeBottom]}>
           <View style={styles.intro}>
             <Text style={ts.rowTitle}>숙제에 붙일 예시 영상을 골라 주세요</Text>
             <Text style={ts.meta}>{`최근에 올린 순이에요. ${remaining}개 더 붙일 수 있어요.`}</Text>

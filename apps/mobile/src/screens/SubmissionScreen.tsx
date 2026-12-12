@@ -13,7 +13,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { AppBar } from "../components/AppBar";
 import { Button } from "../components/Button";
 import { FeedbackList, TimeMarkerBar, useReduceMotion } from "../components/Feedback";
-import { Card, SectionHeader } from "../components/Layout";
+import { Card, SectionHeader, useSafeBottomPadding } from "../components/Layout";
 import { Skeleton, SkeletonBlock } from "../components/Skeleton";
 import { StateView } from "../components/StateView";
 import type { PlayerHandle } from "../components/Video";
@@ -105,11 +105,13 @@ function Detail({ detail, now }: { detail: SubmissionDetailData; now: Date }) {
     player.current?.seekTo(seconds);
     scroll.current?.scrollTo({ y: 0, animated: !reduceMotion });
   };
+  // 하단 바 없음: 마지막 피드백이 시스템 바에 가리지 않게 아래쪽 안전 영역을 더한다(#105)
+  const safeBottom = useSafeBottomPadding(spacing.space8);
   return (
     <ScrollView ref={scroll} style={styles.fill}>
       <VideoPlayer videoId={detail.video_id} handleRef={player} />
       <TimeMarkerBar durationSec={detail.duration_sec} comments={detail.comments} />
-      <View style={styles.body}>
+      <View style={[styles.body, safeBottom]}>
         <View style={styles.titleBlock}>
           <Text accessibilityRole="header" style={styles.title}>
             {`${detail.ordinal}번째 제출`}

@@ -1,9 +1,31 @@
-// 화면 안 공통 묶음(docs/design.md 3장 Card·ListItem, 5장 오류 한 줄).
+// 화면 안 공통 묶음(docs/design.md 3장 Card·ListItem, 5장 오류 한 줄, 13장 safe area).
 import type { ReactNode } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radii, sizes, spacing, typography } from "../theme";
 import { Icon } from "./Icon";
+
+/**
+ * 아래 여백 + 아래쪽 안전 영역(#105, NFR-01, design 13장 "하단 고정 영역에 safe area를 더한다").
+ * - 하단 고정 바·탭바 없이 스크롤로 끝나는 화면: 스크롤 콘텐츠의 아래 여백(base, 보통 space8)에 insets.bottom을 더한다.
+ *   Android edge-to-edge에서 마지막 내용이 시스템 내비게이션 바에 가리지 않게 한다.
+ * - 하단 고정 영역(입력창 등): 그 영역의 아래 padding(base, 보통 space3)에 더한다.
+ * - hasBottomBar: 아래에 고정 바(BottomActions·화면의 bottomBar·TabBar·입력 영역)가 있으면 그 바가 이미 더하므로
+ *   스크롤에는 다시 더하지 않는다(base 그대로).
+ */
+export function safeBottomPadding(base: number, insetBottom: number, hasBottomBar = false): number {
+  return hasBottomBar ? base : base + Math.max(0, insetBottom);
+}
+
+/** safeBottomPadding을 지금 기기의 아래쪽 안전 영역으로 계산한 style 조각 */
+export function useSafeBottomPadding(
+  base: number,
+  hasBottomBar = false,
+): { paddingBottom: number } {
+  const insets = useSafeAreaInsets();
+  return { paddingBottom: safeBottomPadding(base, insets.bottom, hasBottomBar) };
+}
 
 /** Card: 바탕 surface, 테두리 1 line, 모서리 16, 안 여백 16, 줄 묶음 사이 12. 그림자 없음 */
 export function Card({

@@ -23,7 +23,7 @@ import { duration } from "../lib/format";
 import { colors, radii, shadows, sizes, spacing, typography, withWeight } from "../theme";
 import { InlineAlert } from "./Form";
 import { Icon } from "./Icon";
-import { Card, SectionHeader } from "./Layout";
+import { Card, SectionHeader, useSafeBottomPadding } from "./Layout";
 
 /** 초 → "0:52" (시점 표시. 초 내림) */
 export function timeLabel(seconds: number): string {
@@ -267,8 +267,10 @@ export function FeedbackComposer({
   const over = length > MAX_FEEDBACK_BODY_LENGTH;
   const readOnly = sending || inactive;
   const disabled = !canSend || readOnly;
+  // 하단 고정 영역: 아래 padding에 아래쪽 안전 영역을 더한다(design 13장, #105). 스크롤 쪽은 다시 더하지 않는다
+  const safeBottom = useSafeBottomPadding(spacing.space3);
   return (
-    <View style={styles.composer}>
+    <View style={[styles.composer, safeBottom]}>
       {time.kind === "attached" ? (
         <View style={styles.composerTop}>
           <View style={styles.attachChip}>

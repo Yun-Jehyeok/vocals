@@ -19,7 +19,7 @@ import { AttendanceChoice } from "../../components/AttendanceChoice";
 import { Button } from "../../components/Button";
 import type { IconName } from "../../components/Icon";
 import { Icon } from "../../components/Icon";
-import { SectionHeader } from "../../components/Layout";
+import { SectionHeader, useSafeBottomPadding } from "../../components/Layout";
 import { Skeleton, SkeletonBlock } from "../../components/Skeleton";
 import { StateView } from "../../components/StateView";
 import type { SessionAttendee, TrainerSession } from "../../data/trainer";
@@ -122,6 +122,8 @@ function CheckForm({
     !canceled && !notStarted && session.attendees.every((a) => a.attendance !== "none");
   const allPicked = recordable.length > 0 && recordable.every((a) => picked[a.student_id]);
   const saving = save === "saving";
+  // 기록할 학생이 없으면(읽기 전용) 하단 저장 바가 없다: 그때만 아래쪽 안전 영역을 더한다(#105)
+  const safeBottom = useSafeBottomPadding(spacing.space8, recordable.length > 0);
 
   const submit = async () => {
     if (!client || !allPicked || savingRef.current) return;
@@ -154,7 +156,7 @@ function CheckForm({
 
   return (
     <>
-      <ScrollView style={ts.fill} contentContainerStyle={styles.content}>
+      <ScrollView style={ts.fill} contentContainerStyle={[styles.content, safeBottom]}>
         <SessionHeader session={session} now={now} />
 
         {canceled ? (

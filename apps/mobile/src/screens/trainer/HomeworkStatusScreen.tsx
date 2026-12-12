@@ -11,7 +11,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { AppBar } from "../../components/AppBar";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
-import { Card, SectionHeader } from "../../components/Layout";
+import { Card, SectionHeader, useSafeBottomPadding } from "../../components/Layout";
 import { Avatar } from "../../components/Media";
 import { Skeleton, SkeletonBlock } from "../../components/Skeleton";
 import { StateView } from "../../components/StateView";
@@ -77,8 +77,10 @@ function Status({ status, now }: { status: HomeworkStatusData; now: Date }) {
   const lesson = status.session_starts_at
     ? `${formatSeoulDate(status.session_starts_at)} 레슨`
     : null;
+  // 하단 바 없음: 아래쪽 안전 영역을 더한다(#105)
+  const safeBottom = useSafeBottomPadding(spacing.space8);
   return (
-    <ScrollView style={ts.fill} contentContainerStyle={ts.detailContent}>
+    <ScrollView style={ts.fill} contentContainerStyle={[ts.detailContent, safeBottom]}>
       <View style={styles.headerBlock}>
         <Text accessibilityRole="header" style={ts.title1}>
           {status.title}
