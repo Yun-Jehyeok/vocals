@@ -3,8 +3,7 @@
 # 모드: 없음(가입 중)
 # 전제: Expo Go에서 카카오 로그인을 한 번 마쳤다(C-04가 보이는 상태). 서버 함수 complete-signup과 #79 마이그레이션이 올라가 있다
 # 데이터: 바꾼다. PM 계정이 승인 대기(pending) 트레이너로 가입된다. 한 번 돌리면 다시 돌릴 수 없다(C-04가 나오지 않는다).
-# 되돌리기: 아직 SQL로 되돌릴 방법이 없다. trainer-pending-mode-cleanup.sql은 고정 더미 링크(dummy79-pending)로만 찾으므로
-#   앱에서 가입한 트레이너는 남는다(supabase/README.md "가입 심사 모드"). 되돌리는 파일이 생기기 전에는 돌리지 않는다.
+# 되돌리기: supabase/test-project/app-signup-cleanup.sql을 적용하면 가입 중(C-04)으로 돌아간다(supabase/README.md "앱에서 가입한 뒤 되돌리기").
 appId: host.exp.exponent
 env:
   NICKNAME: "메이스트로트레이너"

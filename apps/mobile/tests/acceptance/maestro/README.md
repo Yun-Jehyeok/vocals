@@ -13,8 +13,8 @@ PM 실기기 체크리스트(48항목) 중 사람 판단·두 번째 폰·개발
 | 폴더                | 넣을 모드 파일(`supabase/test-project/`) | 데이터                                                                          |
 | ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------- |
 | `signup/`           | 없음(가입 중, C-04)                      | 읽기만. 다시 돌려도 같다                                                        |
-| `signup-student/`   | 없음(가입 중, C-04)                      | 바꾼다: PM이 학생으로 가입된다                                                  |
-| `signup-trainer/`   | 없음(가입 중, C-04)                      | 바꾼다: PM이 승인 대기 트레이너로 가입된다. 아직 SQL로 되돌릴 수 없다           |
+| `signup-student/`   | 없음(가입 중, C-04)                      | 바꾼다: PM이 학생으로 가입된다. `app-signup-cleanup.sql`로 되돌린다             |
+| `signup-trainer/`   | 없음(가입 중, C-04)                      | 바꾼다: PM이 승인 대기 트레이너로 가입된다. `app-signup-cleanup.sql`로 되돌린다 |
 | `student/`          | `dummy-data.sql`                         | 거의 읽기만. `03-notifications.yaml`이 알림을 읽음으로 바꾼다                   |
 | `trainer/`          | `trainer-mode.sql`                       | 읽기만. 다시 돌려도 같다                                                        |
 | `trainer-writes/`   | `trainer-mode.sql`                       | 바꾼다: 출결 저장, 코멘트, 숙제 등록, 일정 수정. 순서는 `config.yaml`           |
@@ -29,9 +29,8 @@ PM 실기기 체크리스트(48항목) 중 사람 판단·두 번째 폰·개발
 같은 결과를 보려면 데이터를 처음 상태로 돌린다: 지금 모드의 cleanup 파일을 적용한 뒤 모드 파일을 다시 넣는다(`supabase/README.md` "모드 바꾸는 순서"). 카카오 로그인은 남아 있어 다시 할 필요가 없다.
 
 - `student/03-notifications.yaml`: `dummy-data.sql`만 다시 넣으면 된다(알림이 읽지 않음으로 돌아간다).
-- `signup-student/`: `dummy-data.sql`을 넣은 뒤 `dummy-data-cleanup.sql`을 적용하면 가입 중으로 돌아간다(앱에서 가입한 학생은 cleanup만으로는 지워지지 않는다).
-- `trainer-writes/01~03`: `trainer-mode-cleanup.sql` → `trainer-mode.sql`.
-- `trainer-writes/04-homework-register.yaml`, `05-schedule-change.yaml`, `signup-trainer/`: 앱이 만든 행(숙제·회차, 앱으로 가입한 트레이너)은 지금 cleanup 파일이 지우지 못한다. 돌린 뒤 cleanup이 FK 오류로 멈추면 오류 메시지 전체를 팀장에게 보낸다(사용자 id는 빼고). 되돌리는 파일이 생기기 전에는 마지막에 돌린다.
+- `signup-student/`, `signup-trainer/`: `app-signup-cleanup.sql`을 적용하면 가입 중(C-04)으로 돌아간다(`supabase/README.md` "앱에서 가입한 뒤 되돌리기"). 모드 파일이 들어 있으면 그 cleanup 파일 이름을 알려 주며 멈추니 그 파일을 먼저 적용한다.
+- `trainer-writes/`(01~05 모두): `trainer-mode-cleanup.sql` → `trainer-mode.sql`. cleanup이 앱에서 기록한 출결·코멘트·숙제, 일정 수정이 만든 고정 일정·회차까지 지운다.
 
 ## 준비 (Windows, PowerShell)
 

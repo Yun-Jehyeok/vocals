@@ -17,9 +17,9 @@
 //   - 이스케이프하지 않은 ( ) [ ] { } + ? * ^ $ 는 실수로 본다(Maestro 글자 찾기는 정규식이다).
 //   - 읽기 이름은 앱이 ", "로 이어 만들므로(예: "읽지 않음, " + 알림 문구), 통째로 없으면 ", " 조각마다 찾는다.
 //   - 예외: 시스템 대화상자 버튼 글자 "OK"(앱 문구가 아니다, common/dismiss-alert.yaml).
-import { createRequire } from "node:module";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import * as YAML from "yaml";
 
 const APP_DIR = join(__dirname, "..", "..");
 const REPO_DIR = join(APP_DIR, "..", "..");
@@ -27,12 +27,6 @@ const FLOW_DIR = join(__dirname, "maestro");
 const MODE_DIR = join(REPO_DIR, "supabase", "test-project");
 const rel = (path: string) => relative(FLOW_DIR, path).split("\\").join("/");
 const read = (path: string) => readFileSync(path, "utf8");
-
-// yaml은 앱의 직접 의존성이 아니라 @expo/ngrok(앱 devDependency)을 거쳐 읽는다.
-type YamlDoc = { errors: unknown[]; toJSON(): unknown };
-const YAML = createRequire(require.resolve("@expo/ngrok/package.json"))("yaml") as {
-  parseAllDocuments(src: string): YamlDoc[];
-};
 
 /** docs.maestro.dev "Commands available"(2026-12 확인)의 명령 이름 */
 const MAESTRO_COMMANDS = new Set([

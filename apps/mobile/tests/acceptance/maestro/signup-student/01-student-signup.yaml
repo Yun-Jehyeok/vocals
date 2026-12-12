@@ -3,8 +3,7 @@
 # 모드: 없음(가입 중)
 # 전제: Expo Go에서 카카오 로그인을 한 번 마쳤다(C-04가 보이는 상태)
 # 데이터: 바꾼다. PM 계정이 학생으로 가입된다(users 행이 생긴다). 한 번 돌리면 다시 돌릴 수 없다(C-04가 나오지 않는다).
-# 되돌리기: 앱에서 가입한 학생은 dummy-data-cleanup.sql만으로 지워지지 않는다(더미 트레이너와의 수강 관계로 PM을 찾는다).
-#   dummy-data.sql을 넣은 뒤 dummy-data-cleanup.sql을 적용하면 가입 중(C-04)으로 돌아간다.
+# 되돌리기: supabase/test-project/app-signup-cleanup.sql을 적용하면 가입 중(C-04)으로 돌아간다(supabase/README.md "앱에서 가입한 뒤 되돌리기").
 appId: host.exp.exponent
 env:
   NICKNAME: "메이스트로학생"
