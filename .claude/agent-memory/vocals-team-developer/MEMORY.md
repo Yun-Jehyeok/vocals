@@ -91,3 +91,4 @@
 - homework_targets insert 트리거가 알림을 만들어 더미·트레이너 모드 SQL 적용 시 알림 수가 늘어난다. 알림 총수를 세는 테스트를 확인한다(#85).
 - pnpm check의 pnpm -r test는 supabase가 실패하면 멈추고 mobile을 돌리지 않는다. mobile은 따로 확인한다(#85).
 - 옛 인수 테스트의 supabase 대역에는 functions가 없다. functions.invoke는 Promise.resolve().then(...).catch로 감싼다(#85).
+- RNTL 14에서는 render·screen 조회가 async다(`await render`). UNSAFE_root가 없으니 host 트리는 `screen.container.queryAll(...)`로 찾는다. (#105)

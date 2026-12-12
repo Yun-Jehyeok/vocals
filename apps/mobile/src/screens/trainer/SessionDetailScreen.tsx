@@ -11,7 +11,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { AppBar } from "../../components/AppBar";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
-import { Card, SectionHeader } from "../../components/Layout";
+import { Card, SectionHeader, useSafeBottomPadding } from "../../components/Layout";
 import { Avatar } from "../../components/Media";
 import { Skeleton, SkeletonBlock } from "../../components/Skeleton";
 import { StateView } from "../../components/StateView";
@@ -111,9 +111,11 @@ function Detail({ detail, now }: { detail: SessionDetailData; now: Date }) {
     : [first?.nickname, first?.ticket ? ticketName(first.ticket) : null]
         .filter(Boolean)
         .join(" · ");
+  // 취소된 회차에는 하단 [숙제 등록] 바가 없다: 그때만 아래쪽 안전 영역을 더한다(바가 있으면 바가 더한다, #105)
+  const safeBottom = useSafeBottomPadding(spacing.space8, !canceled);
 
   return (
-    <ScrollView style={ts.fill} contentContainerStyle={ts.detailContent}>
+    <ScrollView style={ts.fill} contentContainerStyle={[ts.detailContent, safeBottom]}>
       <View style={styles.headerBlock}>
         <Badges badges={[sessionKindBadge(session), canceled ? CANCELED_BADGE : null]} />
         <Text accessibilityRole="header" style={ts.title1}>

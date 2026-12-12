@@ -105,3 +105,5 @@
 - 앱 대역에 "확인이 돌았다" 횟수(permissionChecks 등)를 두고 waitFor로 기다린 뒤 advanceTimersByTime으로 흘려보낸다. renderRouter가 가짜 타이머를 켜서 진짜 setTimeout 대기는 멈춘다(#85).
 - 앞 이슈 정리 테스트를 옮겨 쓸 때 dummyFootprint 기대값(users 등)이 그 테스트에서 만든 사용자 수와 맞는지 확인한다(#85 63).
 - notifications.created_at 기본값 now() 때문에 seed·fixture 알림이 모두 10분 창 안에 든다. 푸시 테스트는 created_at을 먼저 과거로 옮긴다(85-fixture ageNotifications).
+- 앱 화면 버그 판정: /tmp 복사본에서 앱 파일 하나만 `git checkout <수정 전 커밋> -- <파일>`로 되돌려 돌리면 새 테스트가 결함을 잡는지 확인할 수 있다. (#105)
+- /tmp 복사본을 rm -rf로 지우면 마이그레이션 훅이 막는다. 다시 시도하지 않는다. (#105)
