@@ -278,9 +278,10 @@ const TRIM = /^[\s·,.:;!?…~\-–—/()'"]+|[\s·,.:;!?…~\-–—/()'"]+$/gu
 /** 비교할 조각: 더미 값을 지우고 숫자에서 끊고 앞뒤를 다듬은 2글자 이상 */
 function fragmentsToCheck(piece: string, dummies: string[]): string[] {
   let rest = piece;
-  for (const d of dummies) rest = rest.split(d).join("\u0000");
+  // 더미 값 자리를 숫자로 바꿔 숫자와 함께 끊는다
+  for (const d of dummies) rest = rest.split(d).join("0");
   return rest
-    .split(/[\u0000\d]+/)
+    .split(/\d+/)
     .map((f) => collapse(f).replace(TRIM, ""))
     .filter((f) => [...f].length >= 2 && !SYSTEM_TEXT.has(f));
 }
