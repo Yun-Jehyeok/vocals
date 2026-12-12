@@ -247,6 +247,7 @@ supabase functions list --project-ref lzymeasuarakudsbsvpt                     #
 - pending 트레이너 모드(#79): 넣는 파일 `supabase/test-project/trainer-pending-mode.sql`, 지우는 파일 `supabase/test-project/trainer-pending-mode-cleanup.sql` (아래 "가입 심사 모드")
 - rejected 트레이너 모드(#79): 넣는 파일 `supabase/test-project/trainer-rejected-mode.sql`, 지우는 파일 `supabase/test-project/trainer-rejected-mode-cleanup.sql` (아래 "가입 심사 모드")
 - 가입 중(#79): 어느 모드도 넣지 않은 상태다(auth 사용자·카카오 로그인만 있고 `users` 행이 없음). 앱은 로그인 뒤 C-04(역할 선택)로 간다. 넣었던 모드의 cleanup 파일을 적용하면 이 상태로 돌아간다.
+- 앱에서 가입한 뒤 되돌리기(#107): 모드 파일 없이 앱에서 학생·트레이너로 가입했으면 `supabase/test-project/app-signup-cleanup.sql`로 가입 중으로 돌아간다 (아래 "앱에서 가입한 뒤 되돌리기")
 - PM 카카오 계정은 **한 번에 한 역할**이다(AUTH-02, 팀장 결정 2026-12-08). 모드는 cleanup 파일로 오간다.
 - "원격에 seed는 넣지 않는다"(2026-11-23)는 `seed.sql`에 대해 그대로다. **원격에 넣는 더미는 이 모드 파일들뿐이다.** `seed.sql`은 넣지 않는다.
 
@@ -315,6 +316,7 @@ psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/te
   - 차감된 참여 행의 회차 금액(`session_amount`)은 `sessionAmount`로 계산한 값이다(#73). #71 때 적용한 테스트 프로젝트에 다시 적용하면 비어 있던 금액만 채운다.
   - 가짜 학생에게 명백한 가짜 본인인증 값(이름 `테스트학생n`, 전화 `010-0000-000n`)을 넣는다(팀장 결정 8).
   - 회차: 지난 체크됨·지난 미체크·오늘 끝난 미체크·오늘 남은·다가오는·취소.
+  - 1:1 `active` 학생(테스트학생1)의 고정 일정 요일·시각 1줄(`fixed_schedule_slots`, #107). T-08 버튼이 [일정 수정]이고 T-09가 지금 일정을 채워 연다. 요일은 다가오는 회차(적용일+2일, 오후 7:00)의 요일이고, 그날이 수요일이면 목요일이다(Maestro 일정 수정 흐름이 수요일로 바꾼다).
   - 숙제: 새 숙제 제출(피드백 없음, 더미 연습 영상)과 미제출.
 - 시각은 적용한 때 기준이다. 오늘 끝난 회차는 이번 정시 2시간 전, 오늘 남은 회차는 2시간 뒤다. 밤 22시 이후나 새벽 3시 전에 적용하면 둘 중 하나가 다른 날이 된다. 다시 적용하면(행은 늘지 않는다) 시각을 다시 맞춘다.
 - PM의 개인정보 행·사업자 정보 행은 만들지 않는다. 더미 행 id는 모두 `00000000-0000-4071-b`로 시작한다.
@@ -328,7 +330,7 @@ psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/te
 ```
 
 - 숙제 대상 연결 뒤 트리거가 가짜 학생에게 `homework_created` 알림을 만든다(#85). cleanup은 가짜 학생·PM의 알림과 그 푸시 표시, 앱에서 등록한 PM의 기기 토큰도 지운다.
-- 트레이너 모드로 앱에서 직접 만든 행(숙제 등)이 있으면 cleanup이 FK 오류로 멈출 수 있다. 그때는 오류 메시지 전체를 팀장에게 보낸다(사용자 id는 빼고).
+- cleanup은 트레이너 모드에서 앱으로 만든 행도 지운다(#107): 출결 기록(T-13), 코멘트(T-18), 숙제·대상·예시 영상 연결(T-15), 일정 수정(T-09)이 만든 새 고정 일정·회차·참여 행, 알림, 채팅, 기기 토큰. 그래서 Maestro `trainer-writes/` 흐름을 돌린 뒤에도 cleanup → `trainer-mode.sql`로 처음 상태로 돌아간다. 더미·PM과 상관없는 사용자의 행은 남긴다. 그래도 cleanup이 오류로 멈추면 오류 메시지 전체를 팀장에게 보낸다(사용자 id는 빼고).
 
 ### 가입 심사 모드 (#79)
 
@@ -348,6 +350,19 @@ psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/te
 psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/trainer-rejected-mode-cleanup.sql
 ```
 
+### 앱에서 가입한 뒤 되돌리기 (#107)
+
+모드 파일을 넣지 않고 앱에서 직접 가입했을 때(C-04 → C-05 학생 가입, C-04 → T-01 트레이너 가입 신청, Maestro `signup-student/`·`signup-trainer/`) PM 계정을 가입 중(C-04)으로 되돌린다. 모드 파일의 cleanup은 고정 더미 링크·더미 수강 관계로 PM을 찾으므로 앱으로 가입한 PM은 지우지 못한다.
+
+- 파일: `supabase/test-project/app-signup-cleanup.sql`. 적용 전 확인·SQL 편집기·psql·카카오 사용자 2명일 때(`set local` 한 줄)는 학생 모드와 같고, 파일 이름만 바꾼다.
+- 지우는 것: PM의 `users` 행과 가입 서버 함수(`complete-signup`)가 만든 `user_account_records`·`trainer_profiles`·`trainer_business_profiles`, 가입 뒤 앱에서 만든 PM의 행 전부(장르, 알림·푸시 표시·기기 토큰, 채팅, 링크로 합류한 수강 관계·수강권·고정 일정·그 1:1 회차·출결·숙제 대상·제출·영상 등). 다른 트레이너의 단체 회차·단체 채팅방은 남기고 PM의 참여 행·메시지만 지운다.
+- 지우지 않는 것: PM의 auth 사용자·카카오 로그인, 다른 사용자의 `users` 행.
+- 모드 파일이 들어간 상태(학생·트레이너·pending·rejected 모드)면 아무것도 지우지 않고 그 모드의 cleanup 파일 이름을 알려 주며 멈춘다. 이미 가입 중이면 아무것도 하지 않는다. 운영자 계정이면 멈춘다.
+
+```sh
+psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/app-signup-cleanup.sql
+```
+
 ### 모드 바꾸는 순서
 
 지금 모드의 cleanup 파일을 먼저 적용하고(가입 중으로 돌아간다) 바꿀 모드의 넣는 파일을 적용한다.
@@ -358,6 +373,7 @@ psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/te
 | 트레이너(#71)          | `trainer-mode-cleanup.sql`          | `dummy-data.sql`, `trainer-pending-mode.sql`, `trainer-rejected-mode.sql` 중 하나             |
 | pending 트레이너(#79)  | `trainer-pending-mode-cleanup.sql`  | `dummy-data.sql`, `trainer-mode.sql`, `trainer-rejected-mode.sql` 중 하나                     |
 | rejected 트레이너(#79) | `trainer-rejected-mode-cleanup.sql` | `dummy-data.sql`, `trainer-mode.sql`, `trainer-pending-mode.sql` 중 하나                      |
+| 앱에서 가입함(#107)    | `app-signup-cleanup.sql`            | 아무 모드나 하나                                                                              |
 | 가입 중                | 없음                                | 아무 모드나 바로 적용한다. 앱에서 직접 가입해 볼 때는 아무것도 적용하지 않는다(C-04부터 한다) |
 
 ### 하지 말 것
