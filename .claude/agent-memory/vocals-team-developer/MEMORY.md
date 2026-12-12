@@ -92,3 +92,5 @@
 - pnpm check의 pnpm -r test는 supabase가 실패하면 멈추고 mobile을 돌리지 않는다. mobile은 따로 확인한다(#85).
 - 옛 인수 테스트의 supabase 대역에는 functions가 없다. functions.invoke는 Promise.resolve().then(...).catch로 감싼다(#85).
 - RNTL 14에서는 render·screen 조회가 async다(`await render`). UNSAFE_root가 없으니 host 트리는 `screen.container.queryAll(...)`로 찾는다. (#105)
+- test-project 머리말에 "테스트 프로젝트 전용"과 "운영 금지"가 둘 다 있으면 63·71 인수 테스트가 모드 파일로 세어 "정확히 1개" 판정이 깨진다. 모드가 아닌 정리 파일은 두 글자를 함께 쓰지 않는다 (#107)
+- 더미 cleanup은 접두어 id만 보면 앱이 만든 행 때문에 FK 오류가 난다. 사람 단위로 묶음을 찾아 FK 순서대로 지운다 (#107)
