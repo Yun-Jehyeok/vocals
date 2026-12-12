@@ -1,0 +1,53 @@
+# 체크리스트: 24
+# 화면: T-06 홈 → T-12 회차 상세 → T-15 숙제 등록 → T-12 → T-17 제출 현황(HW-01, HW-02, HW-11)
+# 모드: supabase/test-project/trainer-mode.sql (트레이너 모드). 오늘 끝난 1:1 회차(테스트학생1)에 숙제를 낸다
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다. 오늘 끝난 회차가 홈에 있어야 한다(trainer/01 머리말 참고)
+# 데이터: 바꾼다. 숙제 1개(예시 영상 없음)와 대상 행이 생기고 가짜 학생에게 숙제 알림 행이 생긴다.
+#   다시 돌리면 같은 제목의 숙제가 하나 더 생긴다.
+# 되돌리기: trainer-mode-cleanup.sql을 적용한 뒤 trainer-mode.sql을 다시 넣는다(앱이 만든 숙제·대상·알림 행도 cleanup이 지운다).
+# 확인 못 함: 예시 영상 붙이기(촬영·갤러리, 체크리스트 25)는 수동이다.
+appId: host.exp.exponent
+env:
+  HOMEWORK_TEXT: "Maestro 자동 테스트 숙제"
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "오늘의 레슨"
+- tapOn: "테스트학생1"
+- extendedWaitUntil:
+    visible: "레슨 회차"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "숙제 등록"
+    direction: DOWN
+- tapOn: "숙제 등록"
+- extendedWaitUntil:
+    visible: "1:1 회차는 이 학생에게 내요."
+    timeout: 15000
+- takeScreenshot: trainer-writes/24-T-15-register
+# 설명 입력칸은 읽기 이름이 "설명"이라 위의 라벨 글자와 같다. 두 번째(입력칸)를 누른다
+- tapOn:
+    text: "설명"
+    index: 1
+- inputText: ${HOMEWORK_TEXT}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "다음 레슨 시작 전까지예요."
+    direction: DOWN
+- takeScreenshot: trainer-writes/24-T-15-filled
+- tapOn: "등록"
+# 등록 뒤 회차 상세로 돌아와 숙제가 보인다
+- extendedWaitUntil:
+    visible: ${HOMEWORK_TEXT}
+    timeout: 20000
+- assertVisible: "이 회차 숙제"
+- tapOn: ${HOMEWORK_TEXT}
+- extendedWaitUntil:
+    visible: "제출 현황"
+    timeout: 15000
+- assertVisible: "1명 중 0명 제출"
+- assertVisible: "미제출"
+- assertVisible: "테스트학생1"
+- takeScreenshot: trainer-writes/24-T-17-status

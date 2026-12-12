@@ -1,0 +1,37 @@
+# 체크리스트: 17
+# 화면: T-08 학생 상세 → T-09 일정 수정(SCH-01, SCH-04)
+# 모드: supabase/test-project/trainer-mode.sql (트레이너 모드). 테스트학생1은 진행 중 1:1 수강권과 고정 일정 1줄
+#   (다가오는 회차의 요일, 그날이 수요일이면 목요일 · 오후 7:00)이 있어 T-08에 [일정 수정]이 보인다
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다. 서버 함수 set-fixed-schedule이 배포되어 있다
+# 데이터: 바꾼다. 고정 일정(수요일 오후 7:00)을 저장하고 적용일 뒤 아직 하지 않은 회차를 다시 만든다.
+#   다시 돌리면 이미 수요일 오후 7:00이라 [수정 저장]이 눌리지 않아 실패한다(되돌린 뒤 돌린다).
+# 되돌리기: trainer-mode-cleanup.sql을 적용한 뒤 trainer-mode.sql을 다시 넣는다(일정 수정이 만든 고정 일정·회차·참여 행도 cleanup이 지운다).
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "오늘의 레슨"
+- tapOn: "학생"
+- extendedWaitUntil:
+    visible: ".*테스트학생1.*"
+    timeout: 15000
+- tapOn: ".*테스트학생1.*"
+- extendedWaitUntil:
+    visible: "본인인증 정보"
+    timeout: 15000
+- tapOn: "일정 수정"
+# 수정 화면: 적용일 이후 회차만 바뀐다는 안내
+- extendedWaitUntil:
+    visible: "적용일 이후 아직 하지 않은 회차만 바뀌어요. 지난 회차·사전 취소·보강 회차는 그대로예요."
+    timeout: 15000
+- assertVisible: "이날부터 새 요일·시각으로 바뀌어요."
+- takeScreenshot: trainer-writes/17-T-09-change
+# T-09는 지금 일정(요일 하나·오후 7:00)으로 채워져 열린다. 요일만 수요일로 바꾸고 시각은 그대로 둔다
+- tapOn: "수"
+- tapOn: "수정 저장"
+- extendedWaitUntil:
+    visible: "일정을 바꿨어요"
+    timeout: 20000
+- takeScreenshot: trainer-writes/17-T-08-after-change

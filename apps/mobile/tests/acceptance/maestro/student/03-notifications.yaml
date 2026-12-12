@@ -1,0 +1,41 @@
+# 체크리스트: 42, 35
+# 화면: S-04 홈 종 버튼 → C-06 알림 목록 → S-16 제출 영상(NOTI-02, HW-10)
+# 모드: supabase/test-project/dummy-data.sql (학생 모드). 읽지 않은 feedback_added 알림 1개가 들어 있다
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다
+# 데이터: 바꾼다. 알림을 누르면 읽음이 된다. 다시 돌리면 "읽지 않음" 확인이 실패한다.
+# 되돌리기: dummy-data.sql을 다시 넣으면 그 알림이 읽지 않음으로 돌아간다(cleanup은 필요 없다).
+# 확인 못 함: 피드백 시점을 눌러 영상이 그 시점으로 가는지(체크리스트 35)는 더미 영상이 재생되지 않아 수동이다.
+#   여기서는 피드백 목록과 시점 버튼이 보이는 것까지 본다.
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "해야 할 숙제"
+- tapOn: "알림, 읽지 않은 알림 있음"
+- extendedWaitUntil:
+    visible: ".*연습 영상에 피드백이 달렸어요.*"
+    timeout: 15000
+- assertVisible: "읽지 않음, 연습 영상에 피드백이 달렸어요, .*"
+- takeScreenshot: student/42-C-06-notifications
+# 누르면 읽음 처리 뒤 해당 화면(S-16)으로 간다
+- tapOn: "읽지 않음, 연습 영상에 피드백이 달렸어요, .*"
+- extendedWaitUntil:
+    visible: "제출 영상"
+    timeout: 15000
+- assertVisible: "2번째 제출"
+- assertVisible: "더미 질문: 고음에서 목이 조여요"
+- takeScreenshot: student/35-S-16-submission
+- scrollUntilVisible:
+    element: "더미 피드백: 여기 음정"
+    direction: DOWN
+- assertVisible: "더미 피드백: 여기서 숨"
+- assertVisible: ".* 위치로 이동"
+- takeScreenshot: student/35-S-16-feedback-bottom
+- back
+- extendedWaitUntil:
+    visible: ".*연습 영상에 피드백이 달렸어요.*"
+    timeout: 10000
+- assertNotVisible: "읽지 않음, .*"
+- takeScreenshot: student/42-C-06-read

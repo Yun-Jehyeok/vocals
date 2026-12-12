@@ -1,0 +1,53 @@
+# 체크리스트: 4, 5
+# 화면: C-04 역할 선택 → C-05 프로필 설정(AUTH-02, AUTH-06)
+# 모드: 없음(가입 중)
+# 전제: Expo Go에서 카카오 로그인을 한 번 마쳤다(C-04가 보이는 상태)
+# 데이터: 읽기만 한다([완료]가 막히는 것까지만 보고 가입하지 않는다). 다시 돌려도 결과가 같다.
+# 확인 못 함: 체크리스트 6(갤러리에서 프로필 사진 고르기)은 사진 선택 창이라 수동이다.
+appId: host.exp.exponent
+env:
+  SHORT_NICKNAME: "가"
+  LONG_NICKNAME: "가나다라마바사아자차카타파"
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: '어떻게 시작할까요\?'
+# 4: [학생] → [다음] → C-05
+- tapOn: "학생"
+- tapOn: "다음"
+- extendedWaitUntil:
+    visible: "프로필을 만들어 주세요"
+    timeout: 10000
+- assertVisible: "프로필 설정"
+- assertVisible: "나중에 내 정보에서 고칠 수 있어요."
+- assertVisible: "사진은 고르지 않아도 돼요."
+# 닉네임을 비우면 [완료]를 누를 수 없다
+- assertVisible:
+    text: "완료"
+    enabled: false
+- takeScreenshot: signup/04-C-05-profile
+# 5: 너무 짧은 닉네임(1자) → 오류 안내, 다음으로 넘어가지 않는다
+# 닉네임 입력칸은 읽기 이름이 "닉네임"이라 위의 라벨 글자와 같다. 두 번째(입력칸)를 누른다
+- tapOn:
+    text: "닉네임"
+    index: 1
+- inputText: ${SHORT_NICKNAME}
+- hideKeyboard
+- tapOn: "완료"
+- assertVisible: "닉네임은 2~12자로 입력해 주세요."
+- assertVisible: "프로필을 만들어 주세요"
+- takeScreenshot: signup/05-C-05-nickname-too-short
+# 5: 너무 긴 닉네임(13자) → 오류 안내, 다음으로 넘어가지 않는다
+- tapOn:
+    text: "닉네임"
+    index: 1
+- eraseText
+- inputText: ${LONG_NICKNAME}
+- hideKeyboard
+- tapOn: "완료"
+- assertVisible: "닉네임은 2~12자로 입력해 주세요."
+- assertVisible: "13/12"
+- assertVisible: "프로필을 만들어 주세요"
+- takeScreenshot: signup/05-C-05-nickname-too-long

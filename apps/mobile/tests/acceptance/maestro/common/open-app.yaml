@@ -1,0 +1,14 @@
+# 공통 하위 흐름(#107): Expo Go를 멈추고 APP_URL(start:tunnel이 보여 주는 exp://… 주소)로 앱을 처음부터 연 뒤
+# 첫 화면 문구를 기다린다. 단독으로 돌리지 않는다(common/은 시나리오 폴더가 아니다).
+# - Expo Go 안에서 도는 앱이라 launchApp(appId)을 쓰지 않고 openLink로 연다(docs.maestro.dev React Native, Expo Go).
+# - stopApp은 Expo Go(appId host.exp.exponent)를 멈추기만 한다. 로그인 세션은 남는다.
+#   clearState·clearKeychain은 카카오 로그인까지 지우므로 쓰지 않는다(문구 검사 테스트가 막는다).
+# 받는 값: APP_URL(필수), WAIT_FOR(첫 화면에 보일 문구)
+appId: host.exp.exponent
+---
+- stopApp
+- openLink: ${APP_URL}
+# tunnel로 번들을 받는 첫 실행은 오래 걸릴 수 있어 넉넉히 기다린다
+- extendedWaitUntil:
+    visible: ${WAIT_FOR}
+    timeout: 120000

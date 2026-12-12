@@ -1,0 +1,54 @@
+# 체크리스트: 36, 39, 41
+# 화면: S-17 채팅 목록 → 단체 채팅방(CHAT-01, CHAT-05, CHAT-08)
+# 모드: supabase/test-project/dummy-data.sql (학생 모드). #84 마이그레이션이 수강권마다 트레이너 단체 채팅방을 만든다
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다
+# 데이터: 메시지는 보내지 않는다(공백만·1000자 넘는 글은 [보내기]가 막힌다). 알림 끄기는 켰다가 다시 켜서 원래대로 둔다.
+#   중간에 멈추면 방 알림이 꺼진 채 남을 수 있다. 그때는 앱에서 방 메뉴 → [알림 켜기]로 되돌린 뒤 다시 돌린다.
+# 확인 못 함: 메시지 길게 눌러 신고는 상대가 보낸 메시지가 있어야 해서 수동이다(체크리스트 41 뒷부분, 37·38과 함께 폰 두 대로).
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "해야 할 숙제"
+# 36: 채팅 탭에 수강 중인 트레이너의 단체 채팅방이 보인다
+- tapOn: "채팅"
+- extendedWaitUntil:
+    visible: ".*한소리.*"
+    timeout: 15000
+- assertVisible: ".*윤가람.*"
+- assertVisible: ".*단체.*"
+- takeScreenshot: student/36-S-17-chat-list
+- tapOn: ".*한소리.*"
+- extendedWaitUntil:
+    visible: "메시지를 써 주세요"
+    timeout: 15000
+- assertVisible: "단체 · 참여자 .*"
+- takeScreenshot: student/36-chat-room
+# 39: 공백만 쓰면 [보내기]가 막힌다
+- tapOn: "메시지"
+- inputText: "   "
+- assertVisible:
+    text: "보내기"
+    enabled: false
+- takeScreenshot: student/39-chat-blank
+# 39: 1000자를 넘기면 안내가 나오고 [보내기]가 막힌다
+- eraseText
+- evalScript: ${output.longBody = '가'.repeat(1001)}
+- inputText: ${output.longBody}
+- hideKeyboard
+- assertVisible: "1,000자까지 보낼 수 있어요."
+- assertVisible:
+    text: "보내기"
+    enabled: false
+- takeScreenshot: student/39-chat-too-long
+# 41: 방 메뉴에서 알림 끄기 → 저장 안내 → 다시 켜기(원래대로)
+- tapOn: "채팅방 메뉴"
+- tapOn: "알림 끄기"
+- assertVisible: "알림을 껐어요"
+- assertVisible: "알림 끔"
+- takeScreenshot: student/41-chat-muted
+- tapOn: "채팅방 메뉴"
+- tapOn: "알림 켜기"
+- assertVisible: "알림을 켰어요"

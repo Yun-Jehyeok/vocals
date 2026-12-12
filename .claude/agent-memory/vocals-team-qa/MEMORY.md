@@ -107,3 +107,7 @@
 - notifications.created_at 기본값 now() 때문에 seed·fixture 알림이 모두 10분 창 안에 든다. 푸시 테스트는 created_at을 먼저 과거로 옮긴다(85-fixture ageNotifications).
 - 앱 화면 버그 판정: /tmp 복사본에서 앱 파일 하나만 `git checkout <수정 전 커밋> -- <파일>`로 되돌려 돌리면 새 테스트가 결함을 잡는지 확인할 수 있다. (#105)
 - /tmp 복사본을 rm -rf로 지우면 마이그레이션 훅이 막는다. 다시 시도하지 않는다. (#105)
+- qa.scope는 apps/mobile/.maestro/를 막는다. Maestro 흐름은 apps/mobile/tests/acceptance/maestro/에 두고 바꿀 때 Acceptance: qa (#107)
+- Maestro 2.13에는 기기 없이 도는 `maestro check-syntax <file>…`가 있다 (#107)
+- 앱 테스트(tsc)는 noUncheckedIndexedAccess라 배열 인덱스에 ?.·?? 필요 (#107)
+- Maestro 흐름을 고칠 때는 모드 SQL이 넣는 실제 행(요일·시각 등)을 읽고, 앱의 저장 버튼 활성 조건(같은 값이면 막힘)과 맞는지 함께 본다 (#107)

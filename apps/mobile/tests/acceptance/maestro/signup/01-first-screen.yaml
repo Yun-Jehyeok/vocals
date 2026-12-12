@@ -1,0 +1,22 @@
+# 체크리스트: 2
+# 화면: C-04 역할 선택(첫 화면 분기, AUTH-02)
+# 모드: 없음(가입 중). 넣었던 모드가 있으면 그 cleanup 파일만 적용한다(supabase/README.md "모드 바꾸는 순서")
+# 전제: Expo Go에서 카카오 로그인을 한 번 마쳤다(C-04가 보이는 상태). 카카오 로그인 자체는 자동화하지 않는다(체크리스트 1, 수동)
+# 데이터: 읽기만 한다. 다시 돌려도 결과가 같다.
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: '어떻게 시작할까요\?'
+# users 행이 없으면 C-04로 온다
+- assertVisible: "가입"
+- assertVisible: "학생"
+- assertVisible: "트레이너로 가입 신청"
+- assertVisible: "로그아웃"
+# 역할을 고르기 전에는 [다음]을 누를 수 없다
+- assertVisible:
+    text: "다음"
+    enabled: false
+- takeScreenshot: signup/02-C-04-role-select

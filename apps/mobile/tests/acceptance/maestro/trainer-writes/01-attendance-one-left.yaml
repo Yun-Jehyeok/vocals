@@ -1,0 +1,45 @@
+# 체크리스트: 20
+# 화면: T-06 홈(출결 체크가 필요한 회차) → T-13 출결 체크 → T-08 학생 상세(ATT-01, ATT-02)
+# 모드: supabase/test-project/trainer-mode.sql (트레이너 모드). 테스트학생6은 4회 중 2회 남은 수강권과 지난 미체크 회차가 있다
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다. 서버 함수 check-attendance가 배포되어 있다
+# 데이터: 바꾼다. 테스트학생6의 미체크 회차를 출석으로 저장해 남은 횟수가 2회 → 1회가 된다(1회 남음 알림 행이 생긴다).
+#   다시 돌리면 그 회차가 이미 기록돼 있어 실패한다.
+# 되돌리기: trainer-mode-cleanup.sql을 적용한 뒤 trainer-mode.sql을 다시 넣는다(출결 저장은 더미 행만 바꾼다).
+# 확인 못 함: 1회 남음 알림은 가짜 학생(로그인 불가)에게 가서 앱에서 볼 수 없다. 필요하면 대시보드에서 notifications 표를 본다.
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "오늘의 레슨"
+- scrollUntilVisible:
+    element: "테스트학생6 · 1:1"
+    direction: DOWN
+- tapOn:
+    text: "출결 체크"
+    below: "테스트학생6 · 1:1"
+- extendedWaitUntil:
+    visible: "모든 학생의 출결을 골라 주세요."
+    timeout: 15000
+- assertVisible: "테스트학생6"
+- assertVisible:
+    text: "출결 저장"
+    enabled: false
+- tapOn: "출석"
+- tapOn: "출결 저장"
+- extendedWaitUntil:
+    visible: "출결을 모두 기록했어요"
+    timeout: 20000
+- takeScreenshot: trainer-writes/20-T-13-saved
+- back
+- tapOn: "학생"
+- extendedWaitUntil:
+    visible: ".*테스트학생6.*"
+    timeout: 15000
+- tapOn: ".*테스트학생6.*"
+- extendedWaitUntil:
+    visible: "본인인증 정보"
+    timeout: 15000
+- assertVisible: "남은 1회 / 4회 · .*"
+- takeScreenshot: trainer-writes/20-T-08-one-left

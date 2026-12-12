@@ -1,0 +1,43 @@
+# 체크리스트: 19
+# 화면: T-06 트레이너 홈 → T-12 회차 상세 → T-13 출결 체크(ATT-01, SCH-09)
+# 모드: supabase/test-project/trainer-mode.sql (트레이너 모드)
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다.
+#   오늘 끝난 1:1 회차(테스트학생1)는 모드 파일을 넣은 때 기준 "이번 정시 2시간 전"이다. 밤 22시 이후·새벽 3시 전에 넣었거나
+#   날짜가 바뀌었으면 홈의 오늘의 레슨에 없으니 모드 파일을 다시 넣는다(supabase/README.md "트레이너 모드").
+# 데이터: 읽기만 한다(출결은 저장하지 않는다). 다시 돌려도 결과가 같다.
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "오늘의 레슨"
+- assertVisible: "안녕하세요, .*트레이너님"
+- assertVisible: "출결 체크가 필요한 회차"
+- takeScreenshot: trainer/19-T-06-home
+# 긴 화면: 마지막 섹션까지 내려 하단 탭에 가리지 않는지 본다(#105)
+- scrollUntilVisible:
+    element: "새 숙제 제출"
+    direction: DOWN
+- takeScreenshot: trainer/19-T-06-home-bottom
+- scrollUntilVisible:
+    element: "오늘의 레슨"
+    direction: UP
+# 오늘 끝난 1:1 회차(미체크) → T-12
+- tapOn: "테스트학생1"
+- extendedWaitUntil:
+    visible: "레슨 회차"
+    timeout: 15000
+- assertVisible: "이 회차 숙제"
+- takeScreenshot: trainer/19-T-12-session
+- tapOn: "출결 체크"
+- extendedWaitUntil:
+    visible: "모든 학생의 출결을 골라 주세요."
+    timeout: 15000
+# 모두 고르기 전에는 저장할 수 없다(체크리스트 20 앞부분)
+- assertVisible:
+    text: "출결 저장"
+    enabled: false
+- assertVisible: "출석"
+- assertVisible: "결석"
+- takeScreenshot: trainer/19-T-13-attendance

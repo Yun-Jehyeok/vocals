@@ -1,0 +1,40 @@
+# 체크리스트: 8
+# 화면: C-04 → C-05(트레이너 1/2) → T-01 트레이너 가입 신청(AUTH-02, AUTH-04)
+# 모드: 없음(가입 중)
+# 전제: Expo Go에서 카카오 로그인을 한 번 마쳤다(C-04가 보이는 상태)
+# 데이터: 읽기만 한다. T-01 화면까지 가서 계좌 칸이 없는지만 보고 [신청하기]는 누르지 않는다.
+#   실제 신청과 T-02 확인은 signup-trainer/ 폴더(데이터를 바꾼다)에 있다.
+appId: host.exp.exponent
+env:
+  NICKNAME: "메이스트로트레이너"
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: '어떻게 시작할까요\?'
+- tapOn: "트레이너로 가입 신청"
+- tapOn: "다음"
+- extendedWaitUntil:
+    visible: "트레이너 가입 1/2 · 프로필"
+    timeout: 10000
+- tapOn:
+    text: "닉네임"
+    index: 1
+- eraseText
+- inputText: ${NICKNAME}
+- hideKeyboard
+- tapOn: "다음"
+- extendedWaitUntil:
+    visible: "사업자 유형을 골라 주세요"
+    timeout: 10000
+- assertVisible: "트레이너 가입 신청"
+- assertVisible: "트레이너 가입 2/2 · 가입 신청"
+- assertVisible: "개인"
+- assertVisible: "개인사업자"
+- assertVisible: "법인"
+- tapOn: "개인사업자"
+- assertVisible: "사업자등록번호"
+# 파일럿에는 계좌 입력 칸이 없다
+- assertNotVisible: ".*계좌.*"
+- takeScreenshot: signup/08-T-01-trainer-apply

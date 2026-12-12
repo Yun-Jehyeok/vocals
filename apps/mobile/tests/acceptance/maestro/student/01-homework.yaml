@@ -1,0 +1,61 @@
+# 체크리스트: 26
+# 화면: S-04 홈 → S-13 숙제 목록(레슨 탭) → S-14 숙제 상세(HW-11, HW-12)
+# 모드: supabase/test-project/dummy-data.sql (학생 모드)
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다
+# 데이터: 읽기만 한다. 다시 돌려도 결과가 같다(숙제 마감 시각은 모드 파일을 넣은 때 기준이라 며칠 지나면 다시 넣는다).
+# 확인 못 함: 예시 영상 재생은 더미 영상(가짜 재생 키)이라 되지 않는다. 재생은 체크리스트 25·30(수동)에서 본다.
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "해야 할 숙제"
+- assertVisible: "안녕하세요, 노래하는 고래님"
+- takeScreenshot: student/26-S-04-home
+# 긴 화면: 마지막 섹션까지 내려 하단 탭에 가리지 않는지 본다(#105)
+- scrollUntilVisible:
+    element: "새로 온 피드백"
+    direction: DOWN
+- takeScreenshot: student/26-S-04-home-bottom
+- tapOn: "레슨"
+- extendedWaitUntil:
+    visible: "미제출"
+    timeout: 15000
+- assertVisible: "숙제"
+- assertVisible: "고음 브릿지 구간 — 립트릴로 3회"
+- takeScreenshot: student/26-S-13-homework-list
+- scrollUntilVisible:
+    element: "스케일 1옥타브 — 느리게"
+    direction: DOWN
+- takeScreenshot: student/26-S-13-homework-list-bottom
+# 마감 임박·예시 영상 있는 숙제의 상세: 설명, 마감일, 예시 영상, [제출하기]
+- scrollUntilVisible:
+    element: "고음 브릿지 구간 — 립트릴로 3회"
+    direction: UP
+- tapOn: "고음 브릿지 구간 — 립트릴로 3회"
+- extendedWaitUntil:
+    visible: "제출하기"
+    timeout: 15000
+- assertVisible: "설명"
+- assertVisible: "예시 영상"
+- assertVisible: ".*까지"
+- takeScreenshot: student/26-S-14-homework-detail
+- scrollUntilVisible:
+    element: "아직 제출한 영상이 없어요"
+    direction: DOWN
+- takeScreenshot: student/26-S-14-homework-detail-bottom
+- back
+# 제출한 숙제의 상세: 제출 기록이 끝까지 보인다
+- scrollUntilVisible:
+    element: "스케일 1옥타브 — 느리게"
+    direction: DOWN
+- tapOn: "스케일 1옥타브 — 느리게"
+- extendedWaitUntil:
+    visible: "내 제출 기록"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "여러 번 제출할 수 있어요. 제출할 때마다 기록이 남아요."
+    direction: DOWN
+- assertVisible: "2번째 제출"
+- takeScreenshot: student/26-S-14-submitted-bottom

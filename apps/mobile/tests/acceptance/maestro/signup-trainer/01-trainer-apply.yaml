@@ -1,0 +1,42 @@
+# 체크리스트: 8
+# 화면: C-04 → C-05(트레이너 1/2) → T-01 가입 신청 → T-02 승인 대기(AUTH-02, AUTH-04)
+# 모드: 없음(가입 중)
+# 전제: Expo Go에서 카카오 로그인을 한 번 마쳤다(C-04가 보이는 상태). 서버 함수 complete-signup과 #79 마이그레이션이 올라가 있다
+# 데이터: 바꾼다. PM 계정이 승인 대기(pending) 트레이너로 가입된다. 한 번 돌리면 다시 돌릴 수 없다(C-04가 나오지 않는다).
+# 되돌리기: supabase/test-project/app-signup-cleanup.sql을 적용하면 가입 중(C-04)으로 돌아간다(supabase/README.md "앱에서 가입한 뒤 되돌리기").
+appId: host.exp.exponent
+env:
+  NICKNAME: "메이스트로트레이너"
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: '어떻게 시작할까요\?'
+- tapOn: "트레이너로 가입 신청"
+- tapOn: "다음"
+- extendedWaitUntil:
+    visible: "트레이너 가입 1/2 · 프로필"
+    timeout: 10000
+- tapOn:
+    text: "닉네임"
+    index: 1
+- eraseText
+- inputText: ${NICKNAME}
+- hideKeyboard
+- tapOn: "다음"
+- extendedWaitUntil:
+    visible: "사업자 유형을 골라 주세요"
+    timeout: 10000
+- tapOn: "개인"
+- assertNotVisible: ".*계좌.*"
+- tapOn: "신청하기"
+# 신청 뒤 T-02 승인 대기
+- extendedWaitUntil:
+    visible: "가입 신청을 받았어요"
+    timeout: 30000
+- assertVisible: "운영자 확인 중"
+- assertVisible: "프로필 편집"
+# 승인 전에는 레슨 상품(T-04)으로 가는 버튼이 없다
+- assertNotVisible: "레슨 상품"
+- takeScreenshot: signup-trainer/08-T-02-pending

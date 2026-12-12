@@ -11,6 +11,7 @@
 --     남은 횟수 2회·1회인 1:1 수강권 학생 각 1명(#73: T-13으로 기록해 1회 남음 알림·횟수 소진을 본다).
 --     가짜 학생에게는 명백한 가짜 본인인증 값(이름 '테스트학생n', 전화 010-0000-000n)을 넣는다(팀장 결정 8)
 --   - 회차: 지난 체크됨·지난 미체크·오늘 끝난 미체크·오늘 남은·다가오는·취소. 시각은 적용한 때(now()) 기준
+--   - 1:1 active 학생1의 고정 일정 요일·시각 1줄(#107, T-08 [일정 수정])
 --   - 차감된 참여 행의 회차 금액(session_amount)은 packages/shared sessionAmount로 계산한 값이다(#73, STL-02).
 --     수강권마다 차감 행 수 = total_sessions − remaining_sessions
 --   - 숙제: 그룹 숙제 1개(한 명 제출·피드백 없음 = 새 숙제 제출, 두 명 미제출), 1:1 숙제 1개(미제출)
@@ -170,6 +171,21 @@ begin
     (fs_four, tk6, null, (today - interval '14 days')::date, null),
     (fs_three, tk7, null, (today - interval '14 days')::date, null)
   on conflict (id) do nothing;
+
+  -- 학생1 1:1 고정 일정의 요일·시각(#107). 있으면 T-08 버튼이 [일정 수정]이 되고 T-09가 지금 일정을 채워 연다(SCH-04).
+  -- 요일은 다가오는 회차(오늘+2일, 오후 7시)의 요일(Asia/Seoul, 0 = 일요일). 그날이 수요일이면 목요일로 둔다
+  -- (Maestro trainer-writes/05-schedule-change.yaml이 수요일로 바꾸므로 같은 값이면 [수정 저장]이 눌리지 않는다).
+  -- 다시 적용하면 요일을 다시 맞춘다.
+  insert into public.fixed_schedule_slots (id, fixed_schedule_id, weekday, start_time)
+  values (
+    pg_temp.dummy71_id(13, 1), fs_private,
+    case extract(dow from (today + interval '2 days') at time zone 'Asia/Seoul')::integer
+      when 3 then 4
+      else extract(dow from (today + interval '2 days') at time zone 'Asia/Seoul')::integer
+    end,
+    '19:00'
+  )
+  on conflict (id) do update set weekday = excluded.weekday, start_time = excluded.start_time;
 
   -- -------------------------------------------------------------------------
   -- 회차(SCH-09, ATT-03). 오늘 끝난 회차는 이번 정시 2시간 전, 오늘 남은 회차는 2시간 뒤에 둔다
