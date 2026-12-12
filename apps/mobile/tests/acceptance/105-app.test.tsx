@@ -1076,3 +1076,61 @@ describe("#105 T-18 하단 고정 코멘트 입력: 아래 padding에 insets.bot
     expect(await expectScrollGap(app)).toBeLessThan(SPACE8 + INSETS.bottom);
   });
 });
+
+// ===========================================================================
+// 개발이 추가로 고친 화면: T-16 영상 보관함(T-15 위에 덮어 그린다. 이때 T-15의 하단 바는 숨는다).
+// 근거: 이슈 #105 완료 조건 2·3, docs/design.md 13장, docs/screens.md T-15·T-16(HW-05).
+//   T-16 목록은 하단 바 없이 끝나므로 아래 여백에 insets.bottom을 더한다.
+//   보관함을 닫은 T-15는 하단 [등록] 바가 더하므로 스크롤에 다시 더하지 않는다.
+// ===========================================================================
+
+const T15 = (sid: string) =>
+  route("(coach)/session/[id]/new-homework.tsx", `/session/${sid}/new-homework`);
+const LIBRARY_TILE = "영상 보관함";
+const LIBRARY_INTRO = /숙제에 붙일 예시 영상을 골라 주세요/;
+
+/** 트레이너(나)의 예시 영상 하나가 보관함에 있는 세계 */
+async function loginToTrainerHomeWithLibrary() {
+  const tables = buildTrainerWorld();
+  (tables.videos as Row[]).push({
+    id: id(502),
+    owner_id: ME,
+    purpose: "example",
+    storage_key: "qa105-dummy-502",
+    duration_sec: 42,
+    upload_status: "ready",
+    visibility: "private",
+    hidden_in_library: false,
+    ticket_id: null,
+    purge_after: null,
+    purge_notified_at: null,
+    created_at: kst("2026-11-20T12:00:00"),
+  });
+  const app = await login(tables);
+  await app.screen.findByText(new RegExp(ME_NAME), {}, { timeout: 3000 });
+  await app.screen.findByText(T06_TODAY, {}, { timeout: 3000 });
+  await settle(app);
+  return app;
+}
+
+describe("#105 T-16 영상 보관함(T-15 위): 하단 바 없이 끝나는 목록은 insets.bottom을 더하고, T-15는 다시 더하지 않는다 — HW-05, NFR-01", () => {
+  it("HW-05 T-16 영상 보관함 목록: 아래 여백이 space8 + insets.bottom 이상", async () => {
+    const app = await loginToTrainerHomeWithLibrary();
+    await open(app, T15(SS.PAST_S1));
+    await press(
+      app,
+      await app.screen.findByRole("button", { name: new RegExp(LIBRARY_TILE) }, { timeout: 3000 }),
+    );
+    await app.screen.findByText(LIBRARY_INTRO, {}, { timeout: 3000 });
+    await settle(app);
+    expect(await expectScrollGap(app)).toBeGreaterThanOrEqual(SPACE8 + INSETS.bottom);
+  });
+
+  it("HW-05 T-15 숙제 등록(하단 [등록] 바 있음, 보관함 닫힘): 스크롤 아래 여백 < space8 + insets.bottom", async () => {
+    const app = await loginToTrainerHomeWithLibrary();
+    await open(app, T15(SS.PAST_S1));
+    await app.screen.findByRole("button", { name: new RegExp(LIBRARY_TILE) }, { timeout: 3000 });
+    expect(app.screen.queryByText(LIBRARY_INTRO)).toBeNull();
+    expect(await expectScrollGap(app)).toBeLessThan(SPACE8 + INSETS.bottom);
+  });
+});
