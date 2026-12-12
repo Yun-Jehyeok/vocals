@@ -1,0 +1,50 @@
+# 체크리스트: 32
+# 화면: T-11 일정 → T-12 회차 상세 → T-17 제출 현황 → T-18 제출 영상 피드백(HW-11, HW-10)
+# 모드: supabase/test-project/trainer-mode.sql (트레이너 모드). 그룹 숙제 "화음 파트 연습"에 테스트학생2가 제출했다
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다
+# 데이터: 읽기만 한다. 다시 돌려도 결과가 같다(trainer-writes/03-text-comment.yaml을 돌린 뒤에는 "아직 단 코멘트가 없어요"가 없어 실패한다).
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "오늘의 레슨"
+- tapOn: "일정"
+- extendedWaitUntil:
+    visible: "다가오는 레슨"
+    timeout: 15000
+- takeScreenshot: trainer/32-T-11-schedule
+- scrollUntilVisible:
+    element: "지난 레슨"
+    direction: DOWN
+# 지난 그룹 회차(5일 전, 숙제 회차)
+- tapOn:
+    text: "더미 저녁반 · 3명"
+    below: "지난 레슨"
+- extendedWaitUntil:
+    visible: "레슨 회차"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "화음 파트 연습"
+    direction: DOWN
+- takeScreenshot: trainer/32-T-12-session-homework
+- tapOn: "화음 파트 연습"
+- extendedWaitUntil:
+    visible: "제출 현황"
+    timeout: 15000
+- assertVisible: "3명 중 1명 제출"
+- assertVisible: "제출됨"
+- assertVisible: "미제출"
+- takeScreenshot: trainer/32-T-17-status
+- tapOn: "테스트학생2"
+- extendedWaitUntil:
+    visible: "제출 영상 피드백"
+    timeout: 15000
+- assertVisible: "학생 질문"
+- assertVisible: "더미 질문: 높은 음에서 흔들려요"
+- takeScreenshot: trainer/32-T-18-feedback
+- scrollUntilVisible:
+    element: "아직 단 코멘트가 없어요"
+    direction: DOWN
+- takeScreenshot: trainer/32-T-18-feedback-bottom

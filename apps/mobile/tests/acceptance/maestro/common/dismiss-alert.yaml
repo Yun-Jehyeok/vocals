@@ -1,0 +1,6 @@
+# 공통 하위 흐름(#107): 떠 있는 Android 대화상자(React Native Alert, 날짜·시각 선택 창)의 확인 버튼을 누른다.
+# 버튼 글자는 앱 문구가 아니라 시스템 문구다. React Native Alert 기본 버튼은 "OK",
+# 앱이 버튼을 준 Alert와 한국어 시스템의 날짜·시각 선택 창은 "확인"이다.
+appId: host.exp.exponent
+---
+- tapOn: "OK|확인"

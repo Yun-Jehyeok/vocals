@@ -1,0 +1,18 @@
+# 체크리스트: 10
+# 화면: T-02 거절 상태(AUTH-04)
+# 모드: supabase/test-project/trainer-rejected-mode.sql (rejected 트레이너 모드)
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다. 앱 .env에 EXPO_PUBLIC_SUPPORT_EMAIL이 있다
+# 데이터: 읽기만 한다. 다시 돌려도 결과가 같다.
+# 확인 못 함: 메일 버튼을 누르면 메일 앱이 열리는지는 앱 밖이라 수동이다(체크리스트 10의 뒷부분).
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "가입 신청이 승인되지 않았어요"
+- assertVisible: "궁금한 점은 아래 이메일로 문의해 주세요."
+# 문의 이메일 버튼(읽기 이름 "<이메일>로 메일 보내기")
+- assertVisible: ".*로 메일 보내기"
+- assertVisible: "로그아웃"
+- takeScreenshot: trainer-rejected/10-T-02-rejected

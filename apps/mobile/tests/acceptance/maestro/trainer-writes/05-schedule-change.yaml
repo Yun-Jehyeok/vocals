@@ -1,0 +1,41 @@
+# 체크리스트: 17
+# 화면: T-08 학생 상세 → T-09 일정 수정(SCH-01, SCH-04)
+# 모드: supabase/test-project/trainer-mode.sql (트레이너 모드). 테스트학생1은 진행 중 1:1 수강권이 있다
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다. 서버 함수 set-fixed-schedule이 배포되어 있다
+# 데이터: 바꾼다. 고정 일정(수요일 오후 7:00)을 저장하고 적용일 뒤 아직 하지 않은 회차를 다시 만든다.
+#   다시 돌리면 이미 같은 요일·시각이라 결과가 달라질 수 있다.
+# 되돌리기: 지금은 SQL로 깨끗이 되돌릴 수 없다. 앱이 만든 회차·참여 행은 id가 더미가 아니라 trainer-mode-cleanup.sql이
+#   FK 오류로 멈출 수 있다(supabase/README.md "트레이너 모드"). 되돌리는 파일이 생기기 전에는 마지막에 돌린다.
+# 참고: trainer-mode.sql에는 고정 일정의 요일·시각(fixed_schedule_slots)이 없어 T-08 버튼이 [일정 수정]이 아니라
+#   [일정 입력]으로 보일 수 있다. 둘 다 같은 T-09 수정 화면을 연다.
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "오늘의 레슨"
+- tapOn: "학생"
+- extendedWaitUntil:
+    visible: ".*테스트학생1.*"
+    timeout: 15000
+- tapOn: ".*테스트학생1.*"
+- extendedWaitUntil:
+    visible: "본인인증 정보"
+    timeout: 15000
+- tapOn: "일정 수정|일정 입력"
+# 수정 화면: 적용일 이후 회차만 바뀐다는 안내
+- extendedWaitUntil:
+    visible: "적용일 이후 아직 하지 않은 회차만 바뀌어요. 지난 회차·사전 취소·보강 회차는 그대로예요."
+    timeout: 15000
+- assertVisible: "이날부터 새 요일·시각으로 바뀌어요."
+- takeScreenshot: trainer-writes/17-T-09-change
+- tapOn: "수"
+- tapOn: "시각을 골라 주세요"
+# Android 시각 선택 창: 처음 값(오후 7:00) 그대로 확인
+- runFlow: ../common/dismiss-alert.yaml
+- tapOn: "수정 저장"
+- extendedWaitUntil:
+    visible: "일정을 바꿨어요"
+    timeout: 20000
+- takeScreenshot: trainer-writes/17-T-08-after-change

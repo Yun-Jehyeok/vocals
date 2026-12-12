@@ -1,0 +1,45 @@
+# 체크리스트: 9
+# 화면: T-02 승인 대기 → T-03 프로필 편집 → T-02(AUTH-04, TRN-01)
+# 모드: supabase/test-project/trainer-pending-mode.sql (pending 트레이너 모드)
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다
+# 데이터: 바꾼다. 트레이너 이름(display_name)을 저장한다. 다시 돌려도 같은 이름으로 덮어써 결과는 같다.
+# 되돌리기: trainer-pending-mode-cleanup.sql을 적용한 뒤 trainer-pending-mode.sql을 다시 넣는다.
+appId: host.exp.exponent
+env:
+  DISPLAY_NAME: "메이스트로 테스트"
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "가입 신청을 받았어요"
+- assertVisible: "운영자 확인 중"
+- assertVisible: "내 프로필"
+# 승인 전에는 레슨 상품(T-04)으로 가는 버튼이 없다
+- assertNotVisible: "레슨 상품"
+- takeScreenshot: trainer-pending/09-T-02-pending
+- tapOn: "프로필 편집"
+- extendedWaitUntil:
+    visible: "학생에게 보이는 이름이에요."
+    timeout: 15000
+- takeScreenshot: trainer-pending/09-T-03-profile-edit
+# 이름 입력칸은 읽기 이름이 "이름"이라 위의 라벨 글자와 같다. 두 번째(입력칸)를 누른다
+- tapOn:
+    text: "이름"
+    index: 1
+- eraseText
+- inputText: ${DISPLAY_NAME}
+- hideKeyboard
+# 긴 화면: 마지막 칸까지 내려가 하단 바에 가리지 않는지 본다
+- scrollUntilVisible:
+    element: "트레이너 찾기 목록에 보이기"
+    direction: DOWN
+- takeScreenshot: trainer-pending/09-T-03-bottom
+- tapOn: "저장"
+- assertVisible: "저장했어요"
+- back
+- extendedWaitUntil:
+    visible: "가입 신청을 받았어요"
+    timeout: 10000
+- assertVisible: ${DISPLAY_NAME}
+- takeScreenshot: trainer-pending/09-T-02-after-save

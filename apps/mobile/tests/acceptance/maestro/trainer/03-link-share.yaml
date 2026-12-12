@@ -1,0 +1,28 @@
+# 체크리스트: 11
+# 화면: T-23 내 정보 → T-05 링크 공유(PLT-01)
+# 모드: supabase/test-project/trainer-mode.sql (트레이너 모드, 고정 더미 링크 dummy71-trainer)
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다
+# 데이터: 읽기만 한다(클립보드만 바뀐다). 다시 돌려도 결과가 같다.
+# 확인 못 함: [공유하기]가 여는 OS 공유 창은 앱 밖이라 수동이다(체크리스트 11 뒷부분).
+#   체크리스트의 준비는 "파일럿 트레이너"지만 트레이너 모드는 파일럿이 아니다. 링크·복사 화면은 같다.
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "오늘의 레슨"
+- tapOn: "내 정보"
+- extendedWaitUntil:
+    visible: "링크 공유"
+    timeout: 15000
+- takeScreenshot: trainer/11-T-23-my-info
+- tapOn: "링크 공유"
+- extendedWaitUntil:
+    visible: "내 프로필 링크"
+    timeout: 15000
+- assertVisible: ".*dummy71-trainer.*"
+- assertVisible: "공유하기"
+- tapOn: "링크 복사"
+- assertVisible: "링크를 복사했어요"
+- takeScreenshot: trainer/11-T-05-link-copied

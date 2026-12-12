@@ -1,0 +1,49 @@
+# 체크리스트: 34
+# 화면: T-11 일정 → T-12 → T-17 → T-18 제출 영상 피드백(HW-10)
+# 모드: supabase/test-project/trainer-mode.sql (트레이너 모드). 그룹 숙제 "화음 파트 연습"에 테스트학생2가 제출했다
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다
+# 데이터: 바꾼다. 시점 없는 코멘트 1개가 저장되고 가짜 학생에게 피드백 알림 행이 생긴다. 다시 돌리면 코멘트가 하나 더 생긴다.
+# 되돌리기: trainer-mode-cleanup.sql을 적용한 뒤 trainer-mode.sql을 다시 넣는다(더미 제출의 코멘트는 cleanup이 지운다).
+# 확인 못 함: 재생 중 멈추고 시점을 붙이는 코멘트(체크리스트 33)와 키보드 가림은 더미 영상이 재생되지 않고
+#   눈으로 볼 일이라 수동이다. 이 흐름은 영상을 재생하지 않으므로 코멘트가 시점 없이 저장된다.
+appId: host.exp.exponent
+env:
+  COMMENT: "Maestro 자동 테스트 코멘트"
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "오늘의 레슨"
+- tapOn: "일정"
+- extendedWaitUntil:
+    visible: "다가오는 레슨"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "지난 레슨"
+    direction: DOWN
+- tapOn:
+    text: "더미 저녁반 · 3명"
+    below: "지난 레슨"
+- extendedWaitUntil:
+    visible: "레슨 회차"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "화음 파트 연습"
+    direction: DOWN
+- tapOn: "화음 파트 연습"
+- extendedWaitUntil:
+    visible: "제출 현황"
+    timeout: 15000
+- tapOn: "테스트학생2"
+- extendedWaitUntil:
+    visible: "제출 영상 피드백"
+    timeout: 15000
+- tapOn: "피드백 코멘트"
+- inputText: ${COMMENT}
+- hideKeyboard
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: ${COMMENT}
+    timeout: 20000
+- takeScreenshot: trainer-writes/34-T-18-text-comment

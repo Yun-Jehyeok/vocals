@@ -1,0 +1,11 @@
+# 폴더 실행 설정(#107, docs.maestro.dev Workspace configuration). 흐름이 아니다.
+# 되돌릴 수 있는 흐름(출결·코멘트)을 먼저, cleanup으로 깨끗이 되돌릴 수 없는 흐름(숙제 등록·일정 수정)을 마지막에 돌린다.
+# 하나가 실패하면 멈춘다(앞 흐름이 바꾼 데이터에 뒤 흐름이 기대기 때문).
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - 01-attendance-one-left
+    - 02-attendance-used-up
+    - 03-text-comment
+    - 04-homework-register
+    - 05-schedule-change

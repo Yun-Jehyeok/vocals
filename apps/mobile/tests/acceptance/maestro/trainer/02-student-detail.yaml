@@ -1,0 +1,45 @@
+# 체크리스트: 22, 23
+# 화면: T-07 학생 목록 → T-08 학생 상세(SCH-09, ATT-03, #105 하단 잘림)
+# 모드: supabase/test-project/trainer-mode.sql (트레이너 모드)
+# 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다
+# 데이터: 읽기만 한다. 다시 돌려도 결과가 같다.
+# 확인 못 함: 마지막 카드가 Android 하단 바에 "가렸는지"는 화면 모양이라 assert로 다 잡히지 않는다. 스크린샷
+#   trainer/22-T-08-bottom.png를 사람이 한 번 본다(#105).
+appId: host.exp.exponent
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: "오늘의 레슨"
+- tapOn: "학생"
+- extendedWaitUntil:
+    visible: ".*테스트학생1.*"
+    timeout: 15000
+- assertVisible: "수강 중 .*명"
+- takeScreenshot: trainer/22-T-07-students
+- tapOn: ".*테스트학생1.*"
+- extendedWaitUntil:
+    visible: "본인인증 정보"
+    timeout: 15000
+- assertVisible: "진행 중"
+- assertVisible: "남은 7회 / 8회 · .*"
+- takeScreenshot: trainer/22-T-08-top
+# 23: [보강 만들기]·[환불 처리]는 "준비 중" 안내만 나온다(파일럿 범위 밖)
+- scrollUntilVisible:
+    element: "보강 만들기"
+    direction: DOWN
+- tapOn: "보강 만들기"
+- assertVisible: "준비 중이에요"
+- takeScreenshot: trainer/23-T-08-makeup-preparing
+- runFlow: ../common/dismiss-alert.yaml
+- tapOn: "환불 처리"
+- assertVisible: "준비 중이에요"
+- takeScreenshot: trainer/23-T-08-refund-preparing
+- runFlow: ../common/dismiss-alert.yaml
+# 22: 끝까지 내려 마지막 카드(숙제)가 보인다
+- scrollUntilVisible:
+    element: "호흡 — 4초 들숨, 8초 날숨"
+    direction: DOWN
+- assertVisible: "미제출"
+- takeScreenshot: trainer/22-T-08-bottom

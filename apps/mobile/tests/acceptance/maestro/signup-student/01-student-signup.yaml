@@ -1,0 +1,36 @@
+# 체크리스트: 7
+# 화면: C-04 → C-05 → S-05 첫 홈(AUTH-02, AUTH-06)
+# 모드: 없음(가입 중)
+# 전제: Expo Go에서 카카오 로그인을 한 번 마쳤다(C-04가 보이는 상태)
+# 데이터: 바꾼다. PM 계정이 학생으로 가입된다(users 행이 생긴다). 한 번 돌리면 다시 돌릴 수 없다(C-04가 나오지 않는다).
+# 되돌리기: 앱에서 가입한 학생은 dummy-data-cleanup.sql만으로 지워지지 않는다(더미 트레이너와의 수강 관계로 PM을 찾는다).
+#   dummy-data.sql을 넣은 뒤 dummy-data-cleanup.sql을 적용하면 가입 중(C-04)으로 돌아간다.
+appId: host.exp.exponent
+env:
+  NICKNAME: "메이스트로학생"
+---
+- runFlow:
+    file: ../common/open-app.yaml
+    env:
+      APP_URL: ${APP_URL}
+      WAIT_FOR: '어떻게 시작할까요\?'
+- tapOn: "학생"
+- tapOn: "다음"
+- extendedWaitUntil:
+    visible: "프로필을 만들어 주세요"
+    timeout: 10000
+- tapOn:
+    text: "닉네임"
+    index: 1
+- eraseText
+- inputText: ${NICKNAME}
+- hideKeyboard
+- tapOn: "완료"
+# 수강 중인 트레이너가 없는 첫 홈(S-05): 링크 붙여 넣는 칸이 보인다
+- extendedWaitUntil:
+    visible: "아직 수강 중인 트레이너가 없어요."
+    timeout: 30000
+- assertVisible: "트레이너에게 받은 링크가 있나요\\?"
+- assertVisible: "트레이너 링크"
+- assertVisible: "링크 열기"
+- takeScreenshot: signup-student/07-S-05-first-home
