@@ -133,8 +133,8 @@ function parseFlow(path: string): { header: Record<string, unknown>; commands: C
   if (docs.length !== 2)
     throw new Error(`${rel(path)}: 머리와 명령 목록 두 문서여야 한다(지금 ${docs.length})`);
   return {
-    header: (docs[0].toJSON() ?? {}) as Record<string, unknown>,
-    commands: (docs[1].toJSON() ?? []) as Command[],
+    header: (docs[0]?.toJSON() ?? {}) as Record<string, unknown>,
+    commands: (docs[1]?.toJSON() ?? []) as Command[],
   };
 }
 
@@ -150,7 +150,7 @@ function eachCommand(commands: Command[], visit: (name: string, arg: unknown) =>
       visit(`<명령 하나가 아님: ${keys.join(",")}>`, undefined);
       continue;
     }
-    const [name] = keys;
+    const name = keys[0] ?? "";
     const arg = command[name];
     visit(name, arg);
     if (arg && typeof arg === "object" && Array.isArray((arg as { commands?: unknown }).commands)) {
@@ -235,7 +235,7 @@ function literalPieces(pattern: string): { pieces: string[]; problems: string[] 
       cut();
       continue;
     }
-    if (SPECIAL.has(c)) {
+    if (c !== undefined && SPECIAL.has(c)) {
       problems.push(`이스케이프하지 않은 "${c}"`);
       cut();
       continue;
@@ -257,7 +257,7 @@ const modeSql = modeFiles.map(read).join("\n");
 function dummyValues(): string[] {
   const values = new Set<string>();
   for (const m of modeSql.matchAll(/(E?)'((?:[^']|'')*)'/g)) {
-    const raw = m[2].replace(/''/g, "'");
+    const raw = (m[2] ?? "").replace(/''/g, "'");
     for (const v of m[1] ? raw.split("\\n") : [raw]) if (v.trim().length >= 2) values.add(v.trim());
   }
   return [...values].sort((a, b) => b.length - a.length);
@@ -325,8 +325,8 @@ describe("#107 Maestro 실기기 시나리오 — NFR-01", () => {
     for (const path of yamlFiles.filter(isConfig)) {
       const docs = YAML.parseAllDocuments(read(path));
       expect(docs).toHaveLength(1);
-      expect(docs[0].errors).toEqual([]);
-      const config = docs[0].toJSON() as { executionOrder?: { flowsOrder?: string[] } };
+      expect(docs[0]?.errors).toEqual([]);
+      const config = docs[0]?.toJSON() as { executionOrder?: { flowsOrder?: string[] } };
       for (const name of config.executionOrder?.flowsOrder ?? []) {
         expect(
           [`${name}.yaml`, `${name}.yml`].some((f) => existsSync(join(dirname(path), f))),
@@ -397,7 +397,7 @@ describe("#107 Maestro 실기기 시나리오 — NFR-01", () => {
     const rows = readme
       .split("\n")
       .map((line) => line.split("|").map((c) => c.trim()))
-      .filter((cells) => cells.length > 6 && /^\d+$/.test(cells[1]));
+      .filter((cells) => cells.length > 6 && /^\d+$/.test(cells[1] ?? ""));
     const numbers = rows.map((c) => Number(c[1]));
     expect([...numbers].sort((a, b) => a - b)).toEqual(Array.from({ length: 48 }, (_, i) => i + 1));
     for (const c of rows) expect(["자동", "일부 자동", "수동"]).toContain(c[4]);
@@ -410,8 +410,8 @@ describe("#107 Maestro 실기기 시나리오 — NFR-01", () => {
     expect([...covered].sort((a, b) => a - b)).toEqual([...automated].sort((a, b) => a - b));
     // 표가 가리키는 시나리오 파일이 있다
     for (const c of rows) {
-      for (const m of c[5].matchAll(/`([\w-]+\/[\w-]+\.yaml)`/g)) {
-        expect(existsSync(join(FLOW_DIR, m[1]))).toBe(true);
+      for (const m of (c[5] ?? "").matchAll(/`([\w-]+\/[\w-]+\.yaml)`/g)) {
+        expect(existsSync(join(FLOW_DIR, m[1] ?? ""))).toBe(true);
       }
     }
   });
