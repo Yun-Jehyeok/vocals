@@ -120,3 +120,4 @@
 - RN 키보드 테스트: Platform.OS는 startApp 뒤 app.rn.Platform에 바꾸고, 이벤트는 app.rn.DeviceEventEmitter.emit("keyboardDidShow")로 보낸다. KAV는 조상에 layout 이벤트를 줘야 반응한다(#116).
 - jest 앱 인수 테스트에서 setAndroid는 공유 Platform을 되돌리지 않는다. iOS 판정은 setIos처럼 플랫폼을 명시해 순서에 기대지 않는다(#116).
 - 센서 확인용 /tmp 복사본은 rm -rf가 훅에 막히므로 지우지 않고 둔다(#116).
+- Maestro에서 넓은 "읽지 않음, .*" 같은 확인은 다른 flow가 만든 데이터(trainer-writes/04의 숙제 알림)에 걸린다. 읽음 확인은 대상 알림 문구까지 넣은 레이블 한 줄로 좁힌다(#118).
