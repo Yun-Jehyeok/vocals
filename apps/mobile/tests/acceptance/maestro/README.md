@@ -168,6 +168,7 @@ maestro test -e APP_URL=<APP_URL> --test-output-dir maestro-results apps/mobile/
 - Maestro 명령은 공식 문서(https://docs.maestro.dev/reference/commands-available)에 있는 것만 쓴다. 테스트가 모르는 명령 이름을 막는다.
 - 글자 찾기는 정규식이다. `?`·`(`·`)`·`[`·`]`·`+`·`*`는 `\`로 이스케이프한다(YAML은 작은따옴표 `'…\?'`). 테스트가 이스케이프하지 않은 것을 막는다.
 - 입력칸은 읽기 이름이 라벨 글자와 같아 `text` + `index: 1`로 두 번째(입력칸)를 누른다.
+- `tapOn`은 스크롤하지 않고, `below`·`above`도 기준 글자와 대상이 둘 다 화면에 있을 때만 맞는다. 누를 행이 기준 글자에서 멀면 먼저 `scrollUntilVisible`로 그 행을 화면에 올린다. 같은 글자의 행이 여러 개면(예: T-11 "더미 저녁반 · 3명"은 다가오는 2개·지난 1개) 목록 끝까지 `scroll`한 뒤 `direction: UP`으로 찾아 끝에서 가까운 행을 누른다(`trainer/04-submission-open.yaml`, #109).
 - 시나리오가 직접 입력한 값을 다시 찾을 때는 머리 `env`의 변수(`${NICKNAME}` 등)로 쓴다. 문구 검사는 `${…}`를 건너뛴다.
 - 모드 파일의 더미 값(이름·숙제 제목 등)은 앱 소스가 아니라 `supabase/test-project/*.sql`에 있으면 통과한다.
 - `launchApp`·`clearState`·`clearKeychain`은 쓰지 않는다(Expo Go는 openLink로 열고, 로그인을 지우면 안 된다).

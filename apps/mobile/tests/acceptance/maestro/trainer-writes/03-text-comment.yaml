@@ -22,9 +22,18 @@ env:
 - scrollUntilVisible:
     element: "지난 레슨"
     direction: DOWN
-- tapOn:
-    text: "더미 저녁반 · 3명"
-    below: "지난 레슨"
+# 지난 그룹 회차(5일 전, 숙제 회차). 지난 레슨은 최근 순이라 앞에 5개 회차가 있어
+# "지난 레슨" 머리 아래만 보면 화면 밖이다(#109). tapOn은 스크롤하지 않으므로
+# 목록 끝(10일 전)까지 내린 뒤 위로 올리며 처음 보이는 그룹 행을 찾는다. 끝에서 4개 행 위라
+# 다가오는 레슨의 그룹 행(2시간 뒤, 7일 뒤)은 그때 화면 밖이다. 맞는 회차인지는 다음 화면의 "화음 파트 연습"으로 확인된다.
+- repeat:
+    times: 10
+    commands:
+      - scroll
+- scrollUntilVisible:
+    element: "더미 저녁반 · 3명"
+    direction: UP
+- tapOn: "더미 저녁반 · 3명"
 - extendedWaitUntil:
     visible: "레슨 회차"
     timeout: 15000
