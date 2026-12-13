@@ -97,3 +97,5 @@
 - Android(Expo SDK 58 edge-to-edge)에서 KeyboardAvoidingView는 behavior="padding"이 필요하다. undefined면 아무것도 안 한다(#116).
 - Android에는 keyboardWill* 이벤트가 없으니 keyboardDid*만 듣는다(#116).
 - 키보드 위에 붙는 하단 입력은 useComposerBottomPadding(Layout.tsx)을 쓰고 insets.bottom을 직접 더하지 않는다(#116).
+- (#120) docs/ 경로 문자열과 npx를 한 heredoc에 같이 쓰면 developer.opaque-write 훅이 막는다. 파일은 Write 도구로 쓰고 테스트는 따로 돌린다.
+- (#120) Android TextInput 한 줄 칸은 lineHeight가 안내 문구를 위로 밀어 잘린다. inputTextStyle(multiline)을 style 배열 맨 뒤에 붙이고 Android에서만 lineHeight를 뺀다(iOS는 그대로).
