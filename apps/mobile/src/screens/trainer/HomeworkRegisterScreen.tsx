@@ -17,6 +17,7 @@ import { useTrainer } from "../../account/AccountProvider";
 import { useAuth } from "../../auth/AuthProvider";
 import { AppBar } from "../../components/AppBar";
 import { Button } from "../../components/Button";
+import { inputTextStyle } from "../../components/inputText";
 import { DateTimePickerField } from "../../components/DueDatePicker";
 import { Icon } from "../../components/Icon";
 import { InlineAlert } from "../../components/Form";
@@ -365,6 +366,7 @@ function RegisterForm({
                 styles.input,
                 description.length > 0 && styles.inputFilled,
                 locked && styles.inputDisabled,
+                inputTextStyle(true),
               ]}
             />
             <Text style={ts.meta}>첫 줄이 학생에게 숙제 제목으로 보여요.</Text>

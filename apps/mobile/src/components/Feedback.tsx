@@ -23,6 +23,7 @@ import { duration } from "../lib/format";
 import { colors, radii, shadows, sizes, spacing, typography, withWeight } from "../theme";
 import { InlineAlert } from "./Form";
 import { Icon } from "./Icon";
+import { inputTextStyle } from "./inputText";
 import { Card, SectionHeader, useComposerBottomPadding } from "./Layout";
 
 /** 초 → "0:52" (시점 표시. 초 내림) */
@@ -316,6 +317,7 @@ export function FeedbackComposer({
             value.length > 0 && styles.inputFilled,
             over && styles.inputOver,
             readOnly && styles.inputReadOnly,
+            inputTextStyle(true),
           ]}
         />
         <Pressable
