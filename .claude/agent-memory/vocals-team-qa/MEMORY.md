@@ -112,3 +112,5 @@
 - 앱 테스트(tsc)는 noUncheckedIndexedAccess라 배열 인덱스에 ?.·?? 필요 (#107)
 - Maestro 흐름을 고칠 때는 모드 SQL이 넣는 실제 행(요일·시각 등)을 읽고, 앱의 저장 버튼 활성 조건(같은 값이면 막힘)과 맞는지 함께 본다 (#107)
 - Maestro tapOn은 스크롤하지 않고 below/above도 화면 안 요소끼리만 맞는다. 같은 글자 행이 여러 개면 목록 끝까지 scroll 뒤 scrollUntilVisible(direction: UP)으로 찾는다(#109).
+- Maestro 저장 확인: 저장 뒤 화면을 떠나는지 앱 소스(onDone, back, dismissTo, showToast)에서 먼저 본다. "저장 버튼 notVisible → 오류 문구 assertNotVisible → 돌아간 화면 문구" 순서로 쓴다(#111).
+- Maestro로 입력한 글을 저장 확인에 쓰면 입력칸 글이 먼저 맞아 바로 통과한다. above:로 좁히거나 입력 화면이 사라진 뒤 찾는다(#111).
