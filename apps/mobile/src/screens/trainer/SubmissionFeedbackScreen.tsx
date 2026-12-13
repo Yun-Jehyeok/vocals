@@ -18,7 +18,6 @@ import {
   AccessibilityInfo,
   Alert,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -274,11 +273,9 @@ function Feedback({
   const canSend = body !== null && !sending;
   const draftSec = time.kind === "attached" ? time.seconds : null;
 
+  // iOS·Android 모두 padding(#116): Android edge-to-edge는 키보드가 떠도 창이 줄지 않아 직접 올려야 한다
   return (
-    <KeyboardAvoidingView
-      style={ts.detailScreen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <KeyboardAvoidingView style={ts.detailScreen} behavior="padding">
       <AppBar title="제출 영상 피드백" onBack={onBack} />
       <ScrollView ref={scroll} style={ts.fill} keyboardShouldPersistTaps="handled">
         <VideoPlayer videoId={submission.video_id} handleRef={player} events={events} />

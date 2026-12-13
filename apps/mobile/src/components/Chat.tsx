@@ -29,6 +29,7 @@ import { Button } from "./Button";
 import { InlineAlert } from "./Form";
 import type { IconName } from "./Icon";
 import { Icon } from "./Icon";
+import { useComposerBottomPadding } from "./Layout";
 import { Avatar } from "./Media";
 import { StatusBadge } from "./StatusBadge";
 
@@ -326,12 +327,13 @@ export function ChatComposer({
   inactive?: boolean;
   onSend: () => void;
 }) {
-  const insets = useSafeAreaInsets();
+  // 하단 고정 입력: 아래 padding에 안전 영역을 더하되, Android 키보드가 떠 있으면 더하지 않는다(#105·#116)
+  const bottomPadding = useComposerBottomPadding(spacing.space3);
   const length = codePointLength(value.trim());
   const over = length > MAX_MESSAGE_BODY_LENGTH;
   const disabled = !canSend || sending || inactive;
   return (
-    <View style={[styles.composer, { paddingBottom: spacing.space3 + insets.bottom }]}>
+    <View style={[styles.composer, bottomPadding]}>
       {error ? <InlineAlert text={error} /> : null}
       <View style={styles.inputRow}>
         <TextInput

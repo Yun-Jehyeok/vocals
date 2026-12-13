@@ -94,3 +94,6 @@
 - RNTL 14에서는 render·screen 조회가 async다(`await render`). UNSAFE_root가 없으니 host 트리는 `screen.container.queryAll(...)`로 찾는다. (#105)
 - test-project 머리말에 "테스트 프로젝트 전용"과 "운영 금지"가 둘 다 있으면 63·71 인수 테스트가 모드 파일로 세어 "정확히 1개" 판정이 깨진다. 모드가 아닌 정리 파일은 두 글자를 함께 쓰지 않는다 (#107)
 - 더미 cleanup은 접두어 id만 보면 앱이 만든 행 때문에 FK 오류가 난다. 사람 단위로 묶음을 찾아 FK 순서대로 지운다 (#107)
+- Android(Expo SDK 58 edge-to-edge)에서 KeyboardAvoidingView는 behavior="padding"이 필요하다. undefined면 아무것도 안 한다(#116).
+- Android에는 keyboardWill* 이벤트가 없으니 keyboardDid*만 듣는다(#116).
+- 키보드 위에 붙는 하단 입력은 useComposerBottomPadding(Layout.tsx)을 쓰고 insets.bottom을 직접 더하지 않는다(#116).

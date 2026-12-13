@@ -1,7 +1,8 @@
 // 화면 안 공통 묶음(docs/design.md 3장 Card·ListItem, 5장 오류 한 줄, 13장 safe area).
 import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radii, sizes, spacing, typography } from "../theme";
 import { Icon } from "./Icon";
@@ -25,6 +26,37 @@ export function useSafeBottomPadding(
 ): { paddingBottom: number } {
   const insets = useSafeAreaInsets();
   return { paddingBottom: safeBottomPadding(base, insets.bottom, hasBottomBar) };
+}
+
+/**
+ * Android에서 키보드가 떠 있는가(#116, NFR-01). iOS는 늘 false라 iOS 동작은 그대로다.
+ * Android(edge-to-edge)는 keyboardWill*을 보내지 않으므로 keyboardDidShow·keyboardDidHide를 듣는다.
+ * 높이 0인 keyboardDidShow(떠 있는 키보드 등)는 아래를 덮지 않으므로 떠 있지 않은 것으로 본다.
+ */
+export function useAndroidKeyboardShown(): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== "android") return undefined;
+    const subs = [
+      Keyboard.addListener("keyboardDidShow", (e) =>
+        setShown((e?.endCoordinates?.height ?? 0) > 0),
+      ),
+      Keyboard.addListener("keyboardDidHide", () => setShown(false)),
+    ];
+    return () => subs.forEach((s) => s.remove());
+  }, []);
+  return shown;
+}
+
+/**
+ * 키보드 위에 붙는 하단 고정 입력(ChatComposer·FeedbackComposer)의 아래 padding(#105·#116).
+ * 평소에는 base + insets.bottom. Android에서 키보드가 떠 있으면 KeyboardAvoidingView가 키보드(+ 내비게이션 바)
+ * 높이만큼 이미 올려 주므로 안전 영역을 다시 더하지 않고 base만 둔다. 키보드가 내려가면 원래대로 돌아온다.
+ */
+export function useComposerBottomPadding(base: number): { paddingBottom: number } {
+  const insets = useSafeAreaInsets();
+  const keyboardShown = useAndroidKeyboardShown();
+  return { paddingBottom: safeBottomPadding(base, insets.bottom, keyboardShown) };
 }
 
 /** Card: 바탕 surface, 테두리 1 line, 모서리 16, 안 여백 16, 줄 묶음 사이 12. 그림자 없음 */
