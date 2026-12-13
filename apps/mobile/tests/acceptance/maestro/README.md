@@ -29,6 +29,7 @@ PM 실기기 체크리스트(48항목) 중 사람 판단·두 번째 폰·개발
 같은 결과를 보려면 데이터를 처음 상태로 돌린다: 지금 모드의 cleanup 파일을 적용한 뒤 모드 파일을 다시 넣는다(`supabase/README.md` "모드 바꾸는 순서"). 카카오 로그인은 남아 있어 다시 할 필요가 없다.
 
 - `student/03-notifications.yaml`: `dummy-data.sql`만 다시 넣으면 된다(알림이 읽지 않음으로 돌아간다).
+  - 읽음 확인은 피드백 알림 한 줄(`연습 영상에 피드백이 달렸어요, …`)만 본다. trainer-writes/04를 돌려 생긴 다른 읽지 않은 알림이 있어도 통과한다(#118).
 - `signup-student/`, `signup-trainer/`: `app-signup-cleanup.sql`을 적용하면 가입 중(C-04)으로 돌아간다(`supabase/README.md` "앱에서 가입한 뒤 되돌리기"). 모드 파일이 들어 있으면 그 cleanup 파일 이름을 알려 주며 멈추니 그 파일을 먼저 적용한다.
 - `trainer-writes/`(01~05 모두): `trainer-mode-cleanup.sql` → `trainer-mode.sql`. cleanup이 앱에서 기록한 출결·코멘트·숙제, 일정 수정이 만든 고정 일정·회차까지 지운다.
 
