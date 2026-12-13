@@ -1205,3 +1205,94 @@ describe("#116 CHAT-05 채팅방(Android): 키보드가 떠 있는 동안 #105 �
     },
   );
 });
+
+// ===========================================================================
+// #116 경계(판정 단계 QA 추가): iOS 동작 그대로, 높이 0 keyboardDidShow, 방을 나가면 키보드 리스너 해제
+// ===========================================================================
+
+/** 플랫폼을 iOS로 되돌린다(setAndroid가 공유 Platform을 바꾸므로 순서에 기대지 않는다) */
+function setIos(app: App) {
+  const platform = app.rn.Platform as unknown as Record<string, unknown>;
+  platform.OS = "ios";
+  platform.select = (spec: Record<string, unknown>) =>
+    "ios" in spec ? spec.ios : "native" in spec ? spec.native : spec.default;
+}
+
+/** 높이 0인 keyboardDidShow(떠 있는 키보드·하드웨어 키보드처럼 아래를 덮지 않는 경우) */
+async function emitZeroHeightShow(app: App) {
+  await app.lib.act(async () => {
+    app.rn.DeviceEventEmitter.emit("keyboardDidShow", {
+      endCoordinates: { screenX: 0, screenY: SCREEN.height, width: SCREEN.width, height: 0 },
+      easing: "keyboard",
+      duration: 0,
+    });
+  });
+  await flush(app);
+}
+
+const KEYBOARD_EVENTS = ["keyboardDidShow", "keyboardDidHide"] as const;
+function keyboardListenerCounts(app: App): number[] {
+  const emitter = app.rn.DeviceEventEmitter as unknown as {
+    listenerCount: (event: string) => number;
+  };
+  return KEYBOARD_EVENTS.map((e) => emitter.listenerCount(e));
+}
+
+describe("#116 NFR-01 경계: iOS 하단 입력 여백은 바뀌지 않는다(훅은 Android에서만 켜진다)", () => {
+  it("CHAT-05 S-18 학생 단체 방(iOS): Android 키보드 이벤트가 와도 입력칸 하단 여백은 space3 + insets.bottom 그대로", async () => {
+    const app = await login(ME);
+    setIos(app);
+    await openRoom(app, NAME.TRAINER, M.r6);
+    await app.lib.waitFor(() => expect(messageInput(app)).toBeDefined(), { timeout: 3000 });
+    const input = messageInput(app) as Node;
+    await layoutAncestors(app, input);
+    const before = inputLift(app, messageInput(app) as Node);
+    expect(before).toBe(SPACE3 + INSETS.bottom);
+    await emitKeyboard(app, "keyboardDidShow");
+    expect(inputLift(app, messageInput(app) as Node)).toBe(before);
+    await emitKeyboard(app, "keyboardDidHide");
+    expect(inputLift(app, messageInput(app) as Node)).toBe(before);
+  });
+});
+
+describe("#116 NFR-01 경계: Android 높이 0 keyboardDidShow는 키보드가 없는 것으로 본다", () => {
+  it.each(ROOMS)(
+    "CHAT-05 %s(%s): 높이 0 keyboardDidShow 뒤에도 하단 여백 space3 + insets.bottom 그대로(틈·겹침 없음)",
+    async (_label, who, room, anchor) => {
+      const app = await openRoomOnAndroid(userOf(who), room(), anchor);
+      const before = inputLift(app, messageInput(app) as Node);
+      expect(before).toBe(SPACE3 + INSETS.bottom);
+      await emitZeroHeightShow(app);
+      expect(inputLift(app, messageInput(app) as Node)).toBe(before);
+    },
+  );
+
+  it("CHAT-05 S-18 학생 단체 방: 높이 300 → 높이 0 keyboardDidShow로 바뀌면 여백이 원래대로 돌아온다", async () => {
+    const app = await openRoomOnAndroid(ME, NAME.TRAINER, M.r6);
+    const before = inputLift(app, messageInput(app) as Node);
+    await emitKeyboard(app, "keyboardDidShow");
+    expect(inputLift(app, messageInput(app) as Node)).toBeGreaterThanOrEqual(KB_COVER);
+    await emitZeroHeightShow(app);
+    expect(inputLift(app, messageInput(app) as Node)).toBe(before);
+  });
+});
+
+describe("#116 NFR-01 경계: 채팅방을 나가면 키보드 리스너가 모두 해제된다", () => {
+  it("CHAT-05 S-18 학생 단체 방(Android): 방을 열면 keyboardDidShow·Hide 리스너가 늘고, 뒤로 가면 열기 전 수로 돌아온다", async () => {
+    const app = await login(ME);
+    setAndroid(app);
+    await openChatTab(app);
+    const before = keyboardListenerCounts(app);
+    await openRoom(app, NAME.TRAINER, M.r6);
+    await app.lib.waitFor(() => expect(messageInput(app)).toBeDefined(), { timeout: 3000 });
+    const inRoom = keyboardListenerCounts(app);
+    inRoom.forEach((n, i) => expect(n).toBeGreaterThan(before[i] as number));
+    await openChatTab(app);
+    await app.lib.waitFor(() => expect(keyboardListenerCounts(app)).toEqual(before), {
+      timeout: 3000,
+    });
+    // 나간 뒤 키보드 이벤트가 와도 오류 없이 지나간다(해제된 setState를 부르지 않는다)
+    await emitKeyboard(app, "keyboardDidShow");
+    await emitKeyboard(app, "keyboardDidHide");
+  });
+});
