@@ -8,15 +8,7 @@ import { isSameSeoulDay, normalizeMessageBody } from "@vocals/shared";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
-import {
-  Alert,
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, FlatList, KeyboardAvoidingView, StyleSheet, Text, View } from "react-native";
 import type { Me } from "../../account/AccountProvider";
 import { useAccount } from "../../account/AccountProvider";
 import { useAuth } from "../../auth/AuthProvider";
@@ -499,11 +491,9 @@ function RoomContent({
     );
   };
 
+  // iOS·Android 모두 padding(#116): Android edge-to-edge는 키보드가 떠도 창이 줄지 않아 직접 올려야 한다
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <KeyboardAvoidingView style={styles.screen} behavior="padding">
       <ChatAppBar
         title={title}
         subtitle={subtitle}
