@@ -114,3 +114,4 @@
 - Maestro tapOn은 스크롤하지 않고 below/above도 화면 안 요소끼리만 맞는다. 같은 글자 행이 여러 개면 목록 끝까지 scroll 뒤 scrollUntilVisible(direction: UP)으로 찾는다(#109).
 - Maestro 저장 확인: 저장 뒤 화면을 떠나는지 앱 소스(onDone, back, dismissTo, showToast)에서 먼저 본다. "저장 버튼 notVisible → 오류 문구 assertNotVisible → 돌아간 화면 문구" 순서로 쓴다(#111).
 - Maestro로 입력한 글을 저장 확인에 쓰면 입력칸 글이 먼저 맞아 바로 통과한다. above:로 좁히거나 입력 화면이 사라진 뒤 찾는다(#111).
+- Maestro: Pressable에 accessibilityLabel이 있으면 안 글자가 아니라 그 이름으로 찾는다. 요일 칩은 "수요일", HomeworkRow는 "제목, 메타, 상태"라 "제목, .*"로 찾는다(#113).

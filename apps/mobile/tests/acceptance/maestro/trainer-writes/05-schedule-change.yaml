@@ -29,7 +29,12 @@ appId: host.exp.exponent
 - assertVisible: "이날부터 새 요일·시각으로 바뀌어요."
 - takeScreenshot: trainer-writes/17-T-09-change
 # T-09는 지금 일정(요일 하나·오후 7:00)으로 채워져 열린다. 요일만 수요일로 바꾸고 시각은 그대로 둔다
-- tapOn: "수"
+# 요일 칩은 읽기 이름이 "수요일"이다(Schedule.tsx WeekdayPicker accessibilityLabel). 칩 안 글자 "수"로는 못 찾는다(#113)
+- tapOn: "수요일"
+# 눌린 칩은 accessibilityState selected라 선택됨으로 잡힌다
+- assertVisible:
+    text: "수요일"
+    selected: true
 - tapOn: "수정 저장"
 # 저장하면 T-08로 돌아가(ScheduleInputScreen send → onLeave=back, #111) T-08을 다시 불러오고, 화면 아래쪽에
 # 토스트 "일정을 바꿨어요"가 2초 보인다(Alert 아님, docs/design.md #82 T-09 저장 흐름).

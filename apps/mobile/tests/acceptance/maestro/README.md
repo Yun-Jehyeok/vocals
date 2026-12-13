@@ -167,6 +167,7 @@ maestro test -e APP_URL=<APP_URL> --test-output-dir maestro-results apps/mobile/
 - 고친 뒤 Maestro 문법 검사(기기 없이 된다): `maestro check-syntax apps/mobile/tests/acceptance/maestro/student/01-homework.yaml` (파일 여러 개를 줄 수 있다, Maestro 2.13.0에서 확인).
 - Maestro 명령은 공식 문서(https://docs.maestro.dev/reference/commands-available)에 있는 것만 쓴다. 테스트가 모르는 명령 이름을 막는다.
 - 글자 찾기는 정규식이다. `?`·`(`·`)`·`[`·`]`·`+`·`*`는 `\`로 이스케이프한다(YAML은 작은따옴표 `'…\?'`). 테스트가 이스케이프하지 않은 것을 막는다.
+- 요소에 `accessibilityLabel`이 있으면 Maestro는 그 이름으로 찾는다(안의 글자는 따로 잡히지 않는다). 예: 요일 칩은 "수"가 아니라 "수요일", 숙제 행은 "제목, 메타, 상태"라 `"제목, .*"`로 찾는다(#113).
 - 입력칸은 읽기 이름이 라벨 글자와 같아 `text` + `index: 1`로 두 번째(입력칸)를 누른다.
 - `tapOn`은 스크롤하지 않고, `below`·`above`도 기준 글자와 대상이 둘 다 화면에 있을 때만 맞는다. 누를 행이 기준 글자에서 멀면 먼저 `scrollUntilVisible`로 그 행을 화면에 올린다. 같은 글자의 행이 여러 개면(예: T-11 "더미 저녁반 · 3명"은 다가오는 2개·지난 1개) 목록 끝까지 `scroll`한 뒤 `direction: UP`으로 찾아 끝에서 가까운 행을 누른다(`trainer/04-submission-open.yaml`, #109).
 - 시나리오가 직접 입력한 값을 다시 찾을 때는 머리 `env`의 변수(`${NICKNAME}` 등)로 쓴다. 문구 검사는 `${…}`를 건너뛴다.
