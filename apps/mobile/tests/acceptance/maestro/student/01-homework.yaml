@@ -18,22 +18,23 @@ appId: host.exp.exponent
     element: "새로 온 피드백"
     direction: DOWN
 - takeScreenshot: student/26-S-04-home-bottom
+# 숙제 행은 읽기 이름이 "제목, 메타, 상태"다(HomeScreen.tsx HomeworkRow accessibilityLabel). 제목 뒤에 ", .*"를 붙여 찾는다(#113)
 - tapOn: "레슨"
 - extendedWaitUntil:
     visible: "미제출"
     timeout: 15000
 - assertVisible: "숙제"
-- assertVisible: "고음 브릿지 구간 — 립트릴로 3회"
+- assertVisible: "고음 브릿지 구간 — 립트릴로 3회, .*"
 - takeScreenshot: student/26-S-13-homework-list
 - scrollUntilVisible:
-    element: "스케일 1옥타브 — 느리게"
+    element: "스케일 1옥타브 — 느리게, .*"
     direction: DOWN
 - takeScreenshot: student/26-S-13-homework-list-bottom
 # 마감 임박·예시 영상 있는 숙제의 상세: 설명, 마감일, 예시 영상, [제출하기]
 - scrollUntilVisible:
-    element: "고음 브릿지 구간 — 립트릴로 3회"
+    element: "고음 브릿지 구간 — 립트릴로 3회, .*"
     direction: UP
-- tapOn: "고음 브릿지 구간 — 립트릴로 3회"
+- tapOn: "고음 브릿지 구간 — 립트릴로 3회, .*"
 - extendedWaitUntil:
     visible: "제출하기"
     timeout: 15000
@@ -48,9 +49,9 @@ appId: host.exp.exponent
 - back
 # 제출한 숙제의 상세: 제출 기록이 끝까지 보인다
 - scrollUntilVisible:
-    element: "스케일 1옥타브 — 느리게"
+    element: "스케일 1옥타브 — 느리게, .*"
     direction: DOWN
-- tapOn: "스케일 1옥타브 — 느리게"
+- tapOn: "스케일 1옥타브 — 느리게, .*"
 - extendedWaitUntil:
     visible: "내 제출 기록"
     timeout: 15000
