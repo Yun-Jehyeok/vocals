@@ -30,6 +30,11 @@ appId: host.exp.exponent
 - takeScreenshot: trainer-writes/17-T-09-change
 # T-09는 지금 일정(요일 하나·오후 7:00)으로 채워져 열린다. 요일만 수요일로 바꾸고 시각은 그대로 둔다
 # 요일 칩은 읽기 이름이 "수요일"이다(Schedule.tsx WeekdayPicker accessibilityLabel). 칩 안 글자 "수"로는 못 찾는다(#113)
+# 칩 줄은 첫 화면 밖·하단 고정 [수정 저장] 바 뒤에 있고 tapOn은 스크롤하지 않으므로 먼저 가운데로 내린다(#113)
+- scrollUntilVisible:
+    element: "수요일"
+    direction: DOWN
+    centerElement: true
 - tapOn: "수요일"
 # 눌린 칩은 accessibilityState selected라 선택됨으로 잡힌다
 - assertVisible:
