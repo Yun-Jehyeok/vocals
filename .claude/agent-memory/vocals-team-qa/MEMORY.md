@@ -111,3 +111,4 @@
 - Maestro 2.13에는 기기 없이 도는 `maestro check-syntax <file>…`가 있다 (#107)
 - 앱 테스트(tsc)는 noUncheckedIndexedAccess라 배열 인덱스에 ?.·?? 필요 (#107)
 - Maestro 흐름을 고칠 때는 모드 SQL이 넣는 실제 행(요일·시각 등)을 읽고, 앱의 저장 버튼 활성 조건(같은 값이면 막힘)과 맞는지 함께 본다 (#107)
+- Maestro tapOn은 스크롤하지 않고 below/above도 화면 안 요소끼리만 맞는다. 같은 글자 행이 여러 개면 목록 끝까지 scroll 뒤 scrollUntilVisible(direction: UP)으로 찾는다(#109).
