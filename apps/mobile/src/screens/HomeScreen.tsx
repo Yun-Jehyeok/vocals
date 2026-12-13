@@ -25,6 +25,7 @@ import { useStudent } from "../account/AccountProvider";
 import { useAuth } from "../auth/AuthProvider";
 import { Button } from "../components/Button";
 import { Icon } from "../components/Icon";
+import { inputTextStyle } from "../components/inputText";
 import { Card, EmptyLine, SectionError, SectionHeader } from "../components/Layout";
 import { Skeleton, SkeletonBlock } from "../components/Skeleton";
 import { StateView } from "../components/StateView";
@@ -605,6 +606,7 @@ function FirstHome({ nickname }: { nickname: string }) {
               styles.input,
               link ? styles.inputFilled : null,
               error ? styles.inputError : null,
+              inputTextStyle(false),
             ]}
           />
           {error ? (

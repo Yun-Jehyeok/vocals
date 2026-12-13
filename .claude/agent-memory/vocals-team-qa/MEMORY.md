@@ -121,3 +121,7 @@
 - jest 앱 인수 테스트에서 setAndroid는 공유 Platform을 되돌리지 않는다. iOS 판정은 setIos처럼 플랫폼을 명시해 순서에 기대지 않는다(#116).
 - 센서 확인용 /tmp 복사본은 rm -rf가 훅에 막히므로 지우지 않고 둔다(#116).
 - Maestro에서 넓은 "읽지 않음, .*" 같은 확인은 다른 flow가 만든 데이터(trainer-writes/04의 숙제 알림)에 걸린다. 읽음 확인은 대상 알림 문구까지 넣은 레이블 한 줄로 좁힌다(#118).
+- (#120) 앱 렌더 테스트에서 jest.resetModules() 뒤에는 react-native Platform 게터가 모듈을 다시 불러온다. Platform.OS는 reset 뒤에 바꿔야 앱이 읽는 인스턴스에 적용된다.
+- (#120) 이 저장소에서는 gh issue view·gh pr view가 GraphQL 403으로 막힌다. gh api repos/Yun-Jehyeok/vocals/... REST를 쓰고(draft 여부는 pulls/N -q .draft), 리뷰 코멘트는 pulls/<n>/reviews -f event=COMMENT -F body=@file로 단다.
+- (#120) jest --verbose는 테스트 이름이 경고 출력에 묻힌다. --json --outputFile=/tmp/x.json으로 받아 node로 이름과 통과 수를 뽑는다.
+- (#120) 렌더 테스트는 스타일 값만 본다. 글자가 실제로 놓이는 위치·잘림은 실기기 남은 확인으로 적는다.

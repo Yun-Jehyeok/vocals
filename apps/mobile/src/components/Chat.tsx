@@ -29,6 +29,7 @@ import { Button } from "./Button";
 import { InlineAlert } from "./Form";
 import type { IconName } from "./Icon";
 import { Icon } from "./Icon";
+import { inputTextStyle } from "./inputText";
 import { useComposerBottomPadding } from "./Layout";
 import { Avatar } from "./Media";
 import { StatusBadge } from "./StatusBadge";
@@ -349,6 +350,7 @@ export function ChatComposer({
             value.length > 0 && styles.inputFilled,
             over && styles.inputOver,
             inactive && styles.inputReadOnly,
+            inputTextStyle(true),
           ]}
         />
         <Pressable
@@ -611,7 +613,11 @@ export function ReportForm({
             maxLength={OTHER_MAX}
             value={other}
             onChangeText={onOther}
-            style={[styles.otherInput, other.length > 0 && styles.inputFilled]}
+            style={[
+              styles.otherInput,
+              other.length > 0 && styles.inputFilled,
+              inputTextStyle(true),
+            ]}
           />
           <Text style={styles.caption}>기타를 고르면 내용을 꼭 써 주세요.</Text>
         </View>

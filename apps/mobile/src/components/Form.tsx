@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radii, shadows, spacing, typography, withWeight } from "../theme";
 import type { IconName } from "./Icon";
 import { Icon } from "./Icon";
+import { inputTextStyle } from "./inputText";
 
 /** 글자 수 "7/12", 천 단위 쉼표(“37/1,000”) */
 function counterText(length: number, max: number): string {
@@ -76,6 +77,7 @@ export function TextField({
         error ? styles.inputError : null,
         !editable && styles.inputDisabled,
         unit ? styles.inputWithUnit : null,
+        inputTextStyle(multiline),
       ]}
     />
   );
