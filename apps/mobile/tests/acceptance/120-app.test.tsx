@@ -9,8 +9,9 @@
 //   - T-15 숙제 등록(screens/trainer/HomeworkRegisterScreen.tsx) "설명" 여러 줄 입력(화면의 첫 TextInput, #71 계약).
 //
 // 방법: #71 하네스(71-app.test.tsx: 63-postgrest-fake 대역, 카카오 로그인, 트레이너 세계)를 그대로 복사해 쓴다.
-//   Platform은 앱을 켜기 전에 바꾼다(앱 모듈이 StyleSheet.create·Platform.select를 읽을 때 정해지는 구현도 잡는다).
-//   공유 react-native 인스턴스를 바꾸므로 테스트마다 android·ios를 명시하고, 끝나면 ios로 되돌린다.
+//   Platform은 startApp 안에서 jest.resetModules 뒤, 앱 모듈을 읽기 전에 바꾼다(앱 모듈이 StyleSheet.create·
+//   Platform.select·Platform.OS를 읽을 때 정해지는 구현도 잡는다). react-native의 Platform 게터는 지금 레지스트리에서
+//   새로 읽으므로 resetModules 앞에서 바꾸면 앱에 닿지 않는다. 테스트마다 android·ios를 명시하고, 끝나면 ios로 되돌린다.
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import * as routerTesting from "expo-router/testing-library";
@@ -683,13 +684,27 @@ for (const name of SHARED_LIBRARIES) {
 }
 const sharedRN = sharedLibs.get("react-native") as ReactNative;
 let current: App | null = null;
+/** 다음 startApp이 앱을 켤 플랫폼(테스트가 setAppPlatform으로 정한다) */
+let appPlatform: "android" | "ios" = "ios";
 let alertSpies: jest.SpyInstance[] = [];
 
 async function startApp() {
   await stopApp();
   jest.resetModules();
   for (const [name, mod] of sharedLibs) jest.doMock(name, () => mod);
+  // 플랫폼은 resetModules 뒤, 앱 모듈을 읽기 전에 정한다. react-native의 Platform은 게터가 지금 모듈 레지스트리에서
+  //   새로 읽으므로 resetModules 앞에서 바꾼 값은 앱이 읽는 인스턴스에 닿지 않는다(#120 개발 질문).
+  setPlatform(sharedRN, appPlatform);
   await routerTesting.renderRouter("./app", { initialUrl: "/" });
+  // 하네스 자체 확인: 앱이 쓰는 react-native(공유 인스턴스, 지금 레지스트리)의 Platform이 정한 값인지
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const appRN = require("react-native") as ReactNative;
+  if (
+    appRN.Platform.OS !== appPlatform ||
+    appRN.Platform.select({ android: "android", ios: "ios" }) !== appPlatform
+  ) {
+    throw new Error(`하네스: 앱이 읽는 Platform이 ${appPlatform}가 아니다(${appRN.Platform.OS})`);
+  }
   // react-native의 Alert는 게터라 앱을 켠 뒤의 인스턴스에 스파이를 건다(#63)
   alertSpies.push(jest.spyOn(sharedRN.Alert, "alert").mockImplementation(() => undefined));
   current = { lib: routerTesting, rn: sharedRN, screen: routerTesting.screen };
@@ -845,11 +860,14 @@ afterEach(async () => {
 // #120 화면 안 입력: S-05 트레이너 링크(한 줄) · T-15 숙제 설명(여러 줄)
 // ===========================================================================
 
-/** 앱을 켜기 전에 플랫폼을 정한다(공유 인스턴스) */
+/** 다음에 켤 앱의 플랫폼을 정한다. 실제 적용은 startApp이 resetModules 뒤, 앱 모듈을 읽기 전에 한다 */
 function setAppPlatform(os: "android" | "ios") {
-  setPlatform(sharedRN, os);
+  appPlatform = os;
 }
-afterEach(() => setPlatform(sharedRN, "ios"));
+afterEach(() => {
+  appPlatform = "ios";
+  setPlatform(sharedRN, "ios");
+});
 
 const LINK_PLACEHOLDER = "링크를 붙여 넣어 주세요";
 
