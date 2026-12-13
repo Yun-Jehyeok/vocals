@@ -1,5 +1,5 @@
 # 체크리스트: 17
-# 화면: T-08 학생 상세 → T-09 일정 수정(SCH-01, SCH-04)
+# 화면: T-08 학생 상세 → T-09 일정 수정 → (저장하면) T-08 + 토스트(SCH-01, SCH-04)
 # 모드: supabase/test-project/trainer-mode.sql (트레이너 모드). 테스트학생1은 진행 중 1:1 수강권과 고정 일정 1줄
 #   (다가오는 회차의 요일, 그날이 수요일이면 목요일 · 오후 7:00)이 있어 T-08에 [일정 수정]이 보인다
 # 전제: 모드 파일을 넣은 뒤 Expo Go에서 카카오 로그인을 한 번 마쳤다. 서버 함수 set-fixed-schedule이 배포되어 있다
@@ -31,7 +31,16 @@ appId: host.exp.exponent
 # T-09는 지금 일정(요일 하나·오후 7:00)으로 채워져 열린다. 요일만 수요일로 바꾸고 시각은 그대로 둔다
 - tapOn: "수"
 - tapOn: "수정 저장"
+# 저장하면 T-08로 돌아가(ScheduleInputScreen send → onLeave=back, #111) T-08을 다시 불러오고, 화면 아래쪽에
+# 토스트 "일정을 바꿨어요"가 2초 보인다(Alert 아님, docs/design.md #82 T-09 저장 흐름).
+# 서버가 이미 바뀐 일정이라고 답하면(stale) 토스트 없이 돌아가므로 이 기다리기가 실패한다.
+# 저장이 실패하면 T-09에 남아 맨 위에 오류 문구가 보인다.
 - extendedWaitUntil:
     visible: "일정을 바꿨어요"
     timeout: 20000
 - takeScreenshot: trainer-writes/17-T-08-after-change
+- assertNotVisible: "일정을 저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."
+- extendedWaitUntil:
+    visible: "본인인증 정보"
+    timeout: 15000
+- assertNotVisible: "수정 저장"

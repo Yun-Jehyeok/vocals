@@ -52,7 +52,13 @@ env:
 - inputText: ${COMMENT}
 - hideKeyboard
 - tapOn: "보내기"
+# 보내면 T-18에 그대로 남고(화면 이동·Alert 없음) 입력칸이 비워진 뒤 피드백 목록에 새 줄이 생기고 그 줄로 스크롤된다
+# (SubmissionFeedbackScreen send, #111). 보내기 전·보내는 중에는 입력칸에도 같은 글이 있으므로
+# 입력칸("피드백 코멘트") 위에 있는 글(목록의 줄)을 기다린다.
 - extendedWaitUntil:
-    visible: ${COMMENT}
+    visible:
+      text: ${COMMENT}
+      above: "피드백 코멘트"
     timeout: 20000
+- assertNotVisible: "코멘트를 보내지 못했어요. 쓴 글은 그대로 있어요. 다시 보내 주세요."
 - takeScreenshot: trainer-writes/34-T-18-text-comment
