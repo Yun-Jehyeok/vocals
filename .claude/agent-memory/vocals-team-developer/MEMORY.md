@@ -102,3 +102,5 @@
 - (#122) supabase/test-project/에 머리말 단 새 SQL을 더하면 63·71 인수 테스트의 파일 찾기(정확히 1개)가 깨진다. 새 파일을 만들 때 QA에게 제외 목록을 먼저 묻는다.
 - AbortSignal.timeout이 던지는 메시지 "Signal timed out."에는 timeout 낱말이 없다. 시간 초과는 error.name(TimeoutError)으로 판정한다(#126).
 - docs PR이 합쳐진 뒤에도 인수 테스트의 docs 문구 판정(정규식)은 옛 결정을 인용한 글자에 걸릴 수 있다. 합친 직후 그 판정만 따로 돌려 본다(#129).
+- 작업 브랜치가 메인 체크아웃에 checkout돼 있으면 worktree add가 실패한다. 같은 커밋에서 --detach로 만들고 git push origin HEAD:<브랜치>로 올린다(#132).
+- mux-webhook의 console.error는 #126(Mux API 실패)이 정확히 한 번으로 판정한다. 다른 로그는 warn이나 info로 남긴다(#132).
