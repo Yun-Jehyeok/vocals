@@ -100,3 +100,4 @@
 - (#120) docs/ 경로 문자열과 npx를 한 heredoc에 같이 쓰면 developer.opaque-write 훅이 막는다. 파일은 Write 도구로 쓰고 테스트는 따로 돌린다.
 - (#120) Android TextInput 한 줄 칸은 lineHeight가 안내 문구를 위로 밀어 잘린다. inputTextStyle(multiline)을 style 배열 맨 뒤에 붙이고 Android에서만 lineHeight를 뺀다(iOS는 그대로).
 - (#122) supabase/test-project/에 머리말 단 새 SQL을 더하면 63·71 인수 테스트의 파일 찾기(정확히 1개)가 깨진다. 새 파일을 만들 때 QA에게 제외 목록을 먼저 묻는다.
+- AbortSignal.timeout이 던지는 메시지 "Signal timed out."에는 timeout 낱말이 없다. 시간 초과는 error.name(TimeoutError)으로 판정한다(#126).
