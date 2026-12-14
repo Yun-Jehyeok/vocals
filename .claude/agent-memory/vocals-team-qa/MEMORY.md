@@ -133,3 +133,7 @@
 - docs/decisions.md는 기존 줄을 지우지 않는 로그라 "옛 값이 없다"로 판정하지 않는다. "새 결정 줄(이슈 링크 + 새 값)이 있다"로 판정한다(#129).
 - vitest 테스트 이름에 "#숫자"를 넣으면 NaN으로 바뀌어 보인다. "이슈 129"처럼 쓴다(#129).
 - Mux direct upload의 max_resolution_tier 허용 값은 1080p·1440p·2160p뿐이고 cors_origin은 필수다(#129).
+- RNTL 14 fireEvent.press는 async act다. 연속 누름은 pressNoWait로 하나씩 차례로 한다(#124).
+- 새 supabase/test-project/*.sql 파일은 63·71 파일 탐색 테스트에 걸린다. NOT_63·D3_79에 이름으로 넣는다(#124).
+- PGlite에서 $1을 uuid와 $1::text로 같이 쓰면 타입 추론 오류가 난다. 파라미터를 둘로 나눈다(#124).
+- 웹훅·서버 함수 로그 판정은 형식을 고정하지 말고 이유 낱말이 든 줄 수와 금지 글자 목록으로 본다(#132).
