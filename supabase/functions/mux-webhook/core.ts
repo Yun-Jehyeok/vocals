@@ -12,8 +12,14 @@
 // - 모르는 passthrough(uuid 모양이 아닌 것 포함)·다루지 않는 이벤트는 바꾸지 않고 { ok: true }(Mux가 다시 보내지 않게).
 // - 자산 삭제는 행을 바꾸는 트랜잭션 안에서 한다. 삭제가 실패하거나(upstream_failed) MUX_TOKEN_ID·MUX_TOKEN_SECRET이
 //   없으면(not_configured) 행을 되돌려 Mux가 웹훅을 다시 보낼 때 다시 처리한다.
-// - 로그는 자산 삭제(Mux API)가 실패했을 때 원인 한 줄만 console.error로 남긴다(이슈 #126): HTTP 상태 코드와 Mux error.type,
-//   또는 timeout·network. 토큰·Authorization 헤더·웹훅 비밀값·자산/영상/사용자 id·이메일은 남기지 않는다(CLAUDE.md 보안, NFR-04).
+// - 로그(CLAUDE.md 보안, NFR-04: 토큰·인증 헤더·웹훅 비밀값·서명·영상/자산/재생/업로드/사용자 id·passthrough·이메일은 남기지 않는다)
+//   - 이 이벤트로 uploading → failed가 확정되면(트랜잭션이 끝난 뒤) 이유 종류 한 줄을 console.warn으로 남긴다(이슈 #132):
+//     asset_errored <Mux data.errors.type, _shared/mux.ts shortMuxType 규칙, 없거나 이상하면 unknown>(errors.messages는 남기지 않는다),
+//     upload_errored, upload_cancelled(취소·시간 초과), duration_out_of_range <반올림한 정수 초, 길이가 없으면 unknown>,
+//     no_signed_playback_id. 길이와 재생 ID가 함께 문제면 duration_out_of_range 하나만 남긴다.
+//     이미 끝난 행이거나 자산 삭제가 실패해 되돌리면 남기지 않는다(다시 보낸 웹훅에서 남긴다).
+//   - 자산 삭제(Mux API)가 실패하면 원인 한 줄을 console.error로 남긴다(이슈 #126): HTTP 상태 코드와 Mux error.type,
+//     또는 timeout·network.
 import { allowedVideoDurationSec } from "@vocals/shared";
 import {
   MUX_API,
@@ -26,6 +32,7 @@ import {
   logMuxHttpFailure,
   muxBasicAuth,
   requireEnv,
+  shortMuxType,
 } from "../_shared/mux.ts";
 import type { FetchLike, MuxEnv, VideoDb, VideoSql } from "../_shared/mux.ts";
 
@@ -94,7 +101,7 @@ type Handled =
       duration: unknown;
       playbackIds: unknown;
     }
-  | { kind: "failed"; videoId: string };
+  | { kind: "failed"; videoId: string; reason: string };
 
 /** 다루는 이벤트면 대상 영상 id와 할 일. 아니면 null */
 function classify(event: Record<string, unknown>): Handled | null {
@@ -114,11 +121,20 @@ function classify(event: Record<string, unknown>): Handled | null {
         duration: data.duration,
         playbackIds: data.playback_ids,
       };
-    case "video.asset.errored":
-      return isUuid(assetPassthrough) ? { kind: "failed", videoId: assetPassthrough } : null;
+    case "video.asset.errored": {
+      if (!isUuid(assetPassthrough)) return null;
+      // NFR-04: error type만 짧게 남긴다. errors.messages는 남기지 않는다.
+      const type = shortMuxType(isObject(data.errors) ? data.errors.type : undefined);
+      return { kind: "failed", videoId: assetPassthrough, reason: `asset_errored ${type}` };
+    }
     case "video.upload.errored":
+      return isUuid(uploadPassthrough)
+        ? { kind: "failed", videoId: uploadPassthrough, reason: "upload_errored" }
+        : null;
     case "video.upload.cancelled":
-      return isUuid(uploadPassthrough) ? { kind: "failed", videoId: uploadPassthrough } : null;
+      return isUuid(uploadPassthrough)
+        ? { kind: "failed", videoId: uploadPassthrough, reason: "upload_cancelled" }
+        : null;
     default:
       return null;
   }
@@ -165,11 +181,23 @@ async function markFailed(tx: VideoSql, videoId: string): Promise<boolean> {
   return r.rows.length > 0;
 }
 
-async function apply(tx: VideoSql, deps: { env: MuxEnv; fetch: FetchLike }, h: Handled) {
-  if (h.kind === "failed") {
-    await markFailed(tx, h.videoId);
-    return;
-  }
+/** 길이를 반올림한 정수 초(로그용). 숫자가 아니면 unknown */
+function roundedSec(duration: unknown): string {
+  return typeof duration === "number" && Number.isFinite(duration)
+    ? `${Math.round(duration)}s`
+    : "unknown";
+}
+
+/**
+ * 이벤트를 행에 적용한다. 이번 이벤트로 uploading → failed가 됐으면 로그에 남길 이유를 돌려준다(아니면 null).
+ * 이유에는 id·passthrough·Mux 메시지를 넣지 않는다(NFR-04).
+ */
+async function apply(
+  tx: VideoSql,
+  deps: { env: MuxEnv; fetch: FetchLike },
+  h: Handled,
+): Promise<string | null> {
+  if (h.kind === "failed") return (await markFailed(tx, h.videoId)) ? h.reason : null;
   const durationSec = typeof h.duration === "number" ? allowedVideoDurationSec(h.duration) : null;
   const playbackId = signedPlaybackId(h.playbackIds);
   if (durationSec !== null && playbackId !== null) {
@@ -179,12 +207,16 @@ async function apply(tx: VideoSql, deps: { env: MuxEnv; fetch: FetchLike }, h: H
         where id = $1::uuid and upload_status = 'uploading'`,
       [h.videoId, durationSec, playbackId],
     );
-    return;
+    return null;
   }
   // HW-08: 길이가 벗어났거나(또는 볼 수 있는 재생 ID가 없으면) failed로 두고 자산을 지운다.
   // 이번 이벤트로 uploading → failed가 된 때만 지운다(이미 끝난 행에는 손대지 않는다).
   const changed = await markFailed(tx, h.videoId);
-  if (changed && h.assetId) await deleteAsset(deps.fetch, deps.env, h.assetId);
+  if (!changed) return null;
+  if (h.assetId) await deleteAsset(deps.fetch, deps.env, h.assetId);
+  return durationSec === null
+    ? `duration_out_of_range ${roundedSec(h.duration)}`
+    : "no_signed_playback_id";
 }
 
 /** Mux 웹훅 (이슈 #76 완료 조건 6~10) */
@@ -212,7 +244,9 @@ export async function muxWebhook(
   if (!handled) return { ok: true };
 
   try {
-    await deps.db.transaction((tx) => apply(tx, deps, handled));
+    const failedReason = await deps.db.transaction((tx) => apply(tx, deps, handled));
+    // 이슈 #132: 트랜잭션이 끝난 뒤(failed 확정) 이유 한 줄. 자산 삭제 실패(#126 console.error)와 섞이지 않게 warn으로 남긴다.
+    if (failedReason !== null) console.warn(`[mux] webhook video failed: ${failedReason}`);
     return { ok: true };
   } catch (error) {
     if (error instanceof Rejected) return { ok: false, error: error.code };

@@ -41,10 +41,18 @@ export const MUX_TIMEOUT_MS = 10_000;
 /** 로그에 적는 Mux 호출 이름. 주소·id는 적지 않는다 */
 export type MuxCallName = "create_upload" | "delete_asset";
 
-/** Mux error.type은 짧은 영문 소문자·숫자·밑줄만 적는다(값이 이상하면 unknown) */
-function shortMuxErrorType(payload: unknown): string {
-  const type = isObject(payload) && isObject(payload.error) ? payload.error.type : undefined;
+/**
+ * Mux가 준 error type은 짧은 영문 소문자·숫자·밑줄(1~40자)일 때만 그대로 적는다. 아니면(없음·줄바꿈·긴 값 등) unknown.
+ * API 응답의 error.type(이슈 #126)과 웹훅 자산의 data.errors.type(이슈 #132)에 함께 쓴다.
+ */
+export function shortMuxType(type: unknown): string {
   return typeof type === "string" && /^[a-z0-9_]{1,40}$/.test(type) ? type : "unknown";
+}
+
+function shortMuxErrorType(payload: unknown): string {
+  return shortMuxType(
+    isObject(payload) && isObject(payload.error) ? payload.error.type : undefined,
+  );
 }
 
 /**

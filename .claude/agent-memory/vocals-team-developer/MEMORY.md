@@ -105,3 +105,5 @@
 - 앱 렌더 테스트에서 fireEvent.press(RNTL 14, async act)를 기다리지 않고 겹쳐 부르면 act 깊이가 남아 같은 파일 뒤 테스트가 모두 화면 갱신을 못 받는다. 증상은 "overlapping act() calls"(#124).
 - jest에서 Feather 아이콘은 글리프 글자로 렌더된다. alert 글자를 정확히 비교해야 하면 InlineAlert roleOn="text"를 쓴다(#124).
 - 개발 역할 훅은 불투명 쓰기 명령(python heredoc 등) 안에 "docs/" 글자가 있으면 막는다. 그런 README 수정은 Edit 도구로 한다(#124).
+- 작업 브랜치가 메인 체크아웃에 checkout돼 있으면 worktree add가 실패한다. 같은 커밋에서 --detach로 만들고 git push origin HEAD:<브랜치>로 올린다(#132).
+- mux-webhook의 console.error는 #126(Mux API 실패)이 정확히 한 번으로 판정한다. 다른 로그는 warn이나 info로 남긴다(#132).
