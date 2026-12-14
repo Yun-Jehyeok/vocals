@@ -236,7 +236,7 @@ describe("#76 1 HW-04 approved·suspended 트레이너는 예시 영상 업로�
     );
   });
 
-  it("NFR-04 Mux 업로드 요청: Basic 인증(MUX_TOKEN_ID:MUX_TOKEN_SECRET), 재생 정책 signed만, 화질 basic·최대 720p(tech-stack 3.3)", async () => {
+  it("NFR-04 Mux 업로드 요청: Basic 인증(MUX_TOKEN_ID:MUX_TOKEN_SECRET), 재생 정책 signed만, 화질 basic·최대 해상도 1080p·cors_origin 별표(이슈 129, tech-stack 3.3)", async () => {
     await world(async (ctx) => {
       const result = await ctx.call(U.T1, EXAMPLE);
       expect(result.ok).toBe(true);
@@ -247,7 +247,10 @@ describe("#76 1 HW-04 approved·suspended 트레이너는 예시 영상 업로�
       const s = settingsOf(ctx.mux);
       expect(policies(s)).toEqual(["signed"]);
       expect(s.video_quality).toBe("basic");
-      expect(s.max_resolution_tier).toBe("720p");
+      expect(s.max_resolution_tier).toBe("1080p");
+      expect((uploadCalls(ctx.mux)[0]?.body as { cors_origin?: unknown } | null)?.cors_origin).toBe(
+        "*",
+      );
     });
   });
 

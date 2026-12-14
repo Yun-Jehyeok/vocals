@@ -21,3 +21,5 @@
 - 문서(erd)에만 있는 새 컬럼은 ERD 드리프트 검사가 실패시키고, 새 테이블은 "미구현"으로 출력만 한다. 코드보다 먼저 여는 docs PR에서 기존 테이블에 컬럼을 더하면 CI가 깨진다(#85).
 - 클라이언트가 쓰고 트리거가 알림 행을 만드는 경우 쓴 사람은 RLS로 받는 사람 알림 id를 못 본다. 푸시는 "보내지 않은 최근 알림" 방식(send-pending-pushes)으로 보낸다(#85).
 - (#122) 테스트 프로젝트에서 "앱으로 가입한 PM"을 대상으로 하는 SQL은 app-signup-* 이름을 쓴다. 모드 파일 상태면 그 모드의 cleanup 이름을 알려 주며 멈추고, 되돌리기는 app-signup-cleanup.sql이 맡는다. 승인 SQL은 운영 승인 규칙을 따르되 이미 approved면 오류 없이 끝낸다.
+- 이 세션의 gh issue/gh pr은 GraphQL 403으로 막힌다. gh api REST로 이슈·PR을 다룬다(#129).
+- join-trainer-link: 볼 수 없는 트레이너는 link_unavailable, approved인데 is_pilot=false면 not_pilot. 파일럿 지정 전 합류는 not_pilot으로 쓴다(#124).
