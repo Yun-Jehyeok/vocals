@@ -406,3 +406,127 @@ describe("132 1 NFR-04 no_signed_playback_id: 길이는 맞지만 signed 재생 
     expectNoSecrets(VID.EX, sent.signature);
   });
 });
+
+// ===========================================================================
+// QA 판정 추가(개발 뒤): 경계값
+//   - Mux가 준 길이가 숫자가 아니면(문자열·null·없음) 그래도 duration_out_of_range 한 줄이고, 그 값을 그대로 적지 않는다.
+//   - 길이 300.4초(반올림 300, 허용 안)는 ready이고 이유 낱말이 든 줄이 없다(실패가 아닌데 실패 로그를 남기지 않는다).
+//   - 자산 삭제가 실패해 행을 되돌리면(uploading 그대로) 이유 줄이 없고, 삭제 실패 원인 console.error 한 줄만 남는다.
+//   - 이미 failed·ready인 행에 다시 실패 이벤트가 오면(uploading → failed가 아니다) 이유 줄이 없고 상태는 그대로다.
+// ===========================================================================
+
+describe("132 1 HW-08 QA 경계값: Mux가 준 길이가 숫자가 아니어도 duration_out_of_range 한 줄", () => {
+  it.each<[string, unknown]>([
+    ["문자열 312.75", "312.75"],
+    ["null", null],
+    ["없음", undefined],
+  ])(
+    "HW-08 길이 %s → ok, 행 failed, 자산 삭제 한 번, duration_out_of_range 한 줄",
+    async (_l, d) => {
+      const sent = await send(assetReady(VID.EX, d), VID.EX);
+      expect(sent.result).toEqual({ ok: true });
+      expect(sent.status).toBe("failed");
+      expect(sent.deletes).toHaveLength(1);
+      const line = expectReasonLine("duration_out_of_range");
+      expect(line).not.toContain("312.75");
+      expectNoSecrets(VID.EX, sent.signature);
+    },
+  );
+});
+
+describe("132 3 HW-08 QA 경계값: 길이 300.4초(반올림 300)는 ready이고 이유 줄이 없다", () => {
+  it("HW-08 길이 300.4초 → ready, 자산 삭제 없음, 이유 낱말 줄 없음", async () => {
+    const sent = await send(assetReady(VID.PR, 300.4), VID.PR);
+    expect(sent.result).toEqual({ ok: true });
+    expect(sent.status).toBe("ready");
+    expect(sent.deletes).toHaveLength(0);
+    expect(reasonLines()).toHaveLength(0);
+  });
+});
+
+describe("132 1·3 NFR-04 HW-08 QA 경계값: 자산 삭제가 실패해 되돌리면 이유 줄 없이 삭제 실패 한 줄만", () => {
+  it.each<[string, unknown, Reason]>([
+    ["길이 312.75초", 312.75, "duration_out_of_range"],
+    ["public 재생 ID만", 41.6, "no_signed_playback_id"],
+  ])(
+    "HW-08 %s + 자산 삭제 500 → upstream_failed, 행 uploading, 이유 줄 없음, console.error 한 줄",
+    async (_l, d, _r) => {
+      const extra = d === 41.6 ? { playback_ids: [{ id: PUBLIC_PB, policy: "public" }] } : {};
+      const sent = await send(
+        assetReady(VID.EX, d, extra),
+        VID.EX,
+        muxDouble({ failDeletes: true }),
+      );
+      expect(sent.result).toEqual({ ok: false, error: "upstream_failed" });
+      expect(sent.status).toBe("uploading");
+      expect(reasonLines()).toHaveLength(0);
+      expect(logs.filter((l) => l.level === "error")).toHaveLength(1);
+      expectNoSecrets(VID.EX, sent.signature);
+    },
+  );
+});
+
+/** 같은 트랜잭션에서 첫 이벤트로 행을 끝낸 뒤 로그를 비우고 두 번째 이벤트를 보낸다 */
+async function sendAfter(first: unknown, second: unknown, videoId: string) {
+  const muxWebhook = await loadMuxWebhook();
+  return inTx(
+    db,
+    async (tx: Transaction) => {
+      const mux = muxDouble();
+      const deps = { db: savepointDb(tx), env: ENV, fetch: mux.fetch };
+      const firstBody = JSON.stringify(first);
+      await muxWebhook(deps, {
+        rawBody: firstBody,
+        signature: signWebhook(firstBody, NOW),
+        now: NOW,
+      });
+      logs = [];
+      const callsBefore = mux.calls.length;
+      const rawBody = JSON.stringify(second);
+      const signature = signWebhook(rawBody, NOW);
+      const result = await muxWebhook(deps, { rawBody, signature, now: NOW });
+      await asService(tx);
+      const status = (
+        await tx.query<{ s: string }>(
+          `select upload_status::text as s from public.videos where id = $1`,
+          [videoId],
+        )
+      ).rows[0]?.s;
+      return { result, status, calls: mux.calls.length - callsBefore, signature };
+    },
+    setupUploading,
+  );
+}
+
+describe("132 1·3 HW-09 QA 경계값: 이미 끝난 행에 다시 온 실패 이벤트는 이유 줄을 남기지 않는다", () => {
+  it.each<[string, unknown, unknown, string]>([
+    [
+      "failed 뒤 asset.errored",
+      uploadEvent("video.upload.cancelled", VID.PR, "cancelled"),
+      assetErrored(VID.PR, { type: "invalid_input", messages: [ERROR_MESSAGE] }),
+      "failed",
+    ],
+    [
+      "failed 뒤 길이 312.75초 asset.ready",
+      assetErrored(VID.PR, undefined),
+      assetReady(VID.PR, 312.75),
+      "failed",
+    ],
+    [
+      "ready 뒤 upload.errored",
+      assetReady(VID.PR, 41.6),
+      uploadEvent("video.upload.errored", VID.PR, "errored"),
+      "ready",
+    ],
+  ])(
+    "HW-09 %s → ok, 상태 그대로, Mux 호출 없음, 이유 줄 없음",
+    async (_l, first, second, after) => {
+      const sent = await sendAfter(first, second, VID.PR);
+      expect(sent.result).toEqual({ ok: true });
+      expect(sent.status).toBe(after);
+      expect(sent.calls).toBe(0);
+      expect(reasonLines()).toHaveLength(0);
+      expectNoSecrets(VID.PR, sent.signature, [ERROR_MESSAGE]);
+    },
+  );
+});
