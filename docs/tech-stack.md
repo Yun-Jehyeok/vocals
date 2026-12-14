@@ -205,6 +205,13 @@ docs/
   | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (`sb_publishable_…`) |
   | `EXPO_PUBLIC_SUPPORT_EMAIL` | 앱 안 문의처 이메일. 값은 PM이 정한다(PM 결정 2026-12-09, #77, `docs/idea.md` 파일럿). 처음 쓰는 이슈가 `.env.example`에 키 이름을 더한다 |
   | `EXPO_PUBLIC_EAS_PROJECT_ID` | EAS 프로젝트 ID(푸시 토큰 받기, 3.6). 값은 PM이 EAS 프로젝트를 만든 뒤 넣는다. 비어 있으면 앱은 기기 토큰을 등록하지 않는다. #85가 `.env.example`에 키 이름을 더한다 |
+  | `EXPO_PUBLIC_DEV_EMAIL_LOGIN` | 테스트 전용 이메일 로그인 켜기(C-02, #124). 앞뒤 공백을 지우고 정확히 `true`이고 개발 모드(`__DEV__`)일 때만 C-02에 이메일·비밀번호 입력이 보인다. 테스트 프로젝트로 Expo Go를 쓰는 PM의 `.env`에만 `true`로 둔다. 비밀번호·이메일 값은 앱 설정 값으로 두지 않는다. #124가 `.env.example`에 키 이름을 더한다 |
+
+- **테스트 전용 이메일 로그인이 출시 앱에 나오지 않는 근거** (팀장 결정 2026-12-14, #124)
+  - 앱 코드가 `__DEV__ && 값 === "true"`로만 켠다. 출시·미리보기 빌드와 EAS Update 번들은 개발 모드가 아니어서(`__DEV__ = false`) 값이 실수로 들어가도 보이지 않는다.
+  - `.env`는 커밋하지 않으므로(`.gitignore`) EAS 클라우드 빌드에 올라가지 않는다.
+  - 지금은 `eas.json`이 없다. 개발용 빌드 이슈에서 `eas.json`을 만들 때 production 프로필 `env`에 이 이름을 넣지 않는다.
+  - 테스트 프로젝트 대시보드에서 Email 공급자를 켜되 "Confirm email"은 켠 채 둔다(테스트 계정은 Add user의 Auto Confirm으로 만든다). 운영 프로젝트(생기면)에는 Email 공급자를 켜지 않는다.
 
 - **`.env` 다루기**: 키 이름은 `.env.example`에만 적고, 값이 든 `apps/mobile/.env`는 사람이 만든다(CLAUDE.md 보안). 값이 없으면 앱은 대체 값 없이 설정 오류 화면을 보여 준다.
 - **로그인과 `users` 행**: 로그인·세션은 Supabase Auth만 쓴다. `users` 행은 본인인증(C-03) 뒤에 만든다(`docs/erd.md` 2장).
