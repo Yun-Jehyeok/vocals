@@ -1,4 +1,4 @@
-// 앱 설정 값(docs/tech-stack.md 3.12). 공개 값(Supabase 두 개 + 문의처 이메일 #79 + EAS 프로젝트 ID #85)만 읽는다. 없으면 대체 값 없이 null(CLAUDE.md: mock 금지).
+// 앱 설정 값(docs/tech-stack.md 3.12). 공개 값(Supabase 두 개 + 문의처 이메일 #79 + EAS 프로젝트 ID #85 + 테스트 전용 로그인 켜기 #124)만 읽는다. 없으면 대체 값 없이 null(CLAUDE.md: mock 금지).
 // Expo는 `process.env.EXPO_PUBLIC_…`를 점 표기로 직접 쓴 곳만 빌드 때 값으로 바꾸므로 구조 분해하지 않는다.
 
 export interface SupabaseConfig {
@@ -27,6 +27,15 @@ export function readSupportEmail(): string | null {
 export function readEasProjectId(): string | null {
   const id = process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim();
   return id ? id : null;
+}
+
+/**
+ * C-02 테스트 전용 이메일 로그인(#124, AUTH-01은 그대로). 개발 모드(__DEV__)이고 값이 앞뒤 공백을 지우고 정확히
+ * "true"일 때만 켠다. 출시·미리보기 빌드는 __DEV__ = false라 값이 있어도 꺼진다. 이메일·비밀번호는 설정 값으로 두지 않는다.
+ */
+export function readDevEmailLogin(): boolean {
+  if (!__DEV__) return false;
+  return process.env.EXPO_PUBLIC_DEV_EMAIL_LOGIN?.trim() === "true";
 }
 
 /** 앱 scheme과 로그인 뒤 돌아오는 경로(결정 5: vocals://auth/callback) */
