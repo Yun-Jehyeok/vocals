@@ -34,7 +34,7 @@
 //      body: { purpose: "example" } | { purpose: "practice"; homework_id: uuid }. 다른 키(owner_id·ticket_id·upload_status 등)는 쓰지 않는다.
 //      - Mux 호출: POST https://api.mux.com/video/v1/uploads, Basic 인증(MUX_TOKEN_ID:MUX_TOKEN_SECRET), JSON 본문
 //        { new_asset_settings: { playback_policies: ["signed"] (또는 옛 이름 playback_policy), passthrough: <videos.id>,
-//          video_quality: "basic", max_resolution_tier: "720p" }, cors_origin?: … }. 응답 data.url이 upload_url이다.
+//          video_quality: "basic", max_resolution_tier: "1080p" }, cors_origin: "*" } (이슈 #129). 응답 data.url이 upload_url이다.
 //      - 오류 코드: unauthenticated(callerId 없음), forbidden(역할·상태가 안 됨), not_found(숙제가 없거나 대상이 아님),
 //        invalid_request(body 모양), not_configured(MUX_TOKEN_ID·MUX_TOKEN_SECRET 없음), upstream_failed(Mux 오류).
 //        거절 판정은 이 목록 안의 코드면 된다(forbidden·not_found 중 무엇을 쓰는지는 개발이 고른다).
