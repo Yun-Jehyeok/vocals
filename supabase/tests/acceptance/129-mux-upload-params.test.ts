@@ -13,7 +13,8 @@
 //   - 최상위 cors_origin이 "*"다.
 //   - 응답은 그대로 { ok: true, video_id, upload_url }(upload_url = Mux data.url)이고 videos 행은 uploading이다.
 //   - core.ts 머리말에 "최대 720p"가 남지 않는다.
-//   - docs(tech-stack 3.3, prd 결정 필요 6, decisions #76 줄)에 "최대 720p"·"최대 해상도 720p"가 남지 않는다.
+//   - docs(tech-stack 3.3, prd 결정 필요 6)에 "최대 720p"·"최대 해상도 720p"가 남지 않는다.
+//   - docs/decisions.md는 기존 줄을 지우지 않는 로그라 720p 유무가 아니라 #129 결정 줄(1080p, cors_origin)이 있는지 본다.
 //     docs는 기획이 다른 브랜치에서 고친다. 이 판정은 기획 브랜치가 합쳐진 뒤에 통과한다.
 //     (Mux 요금 표의 "0.0024달러(720p)" 같은 가격 표기는 결정이 아니라 판정하지 않는다.)
 // 지금 코드는 max_resolution_tier "720p"를 보내고 cors_origin이 없어 요청 판정이 실패한다.
@@ -174,10 +175,27 @@ describe('#129 4 "최대 720p" 표현이 남지 않는다', () => {
   });
 
   // 기획 브랜치(docs 수정)가 합쳐진 뒤에 통과한다
-  it.each([["docs/tech-stack.md"], ["docs/prd.md"], ["docs/decisions.md"]])(
+  it.each([["docs/tech-stack.md"], ["docs/prd.md"]])(
     "NFR-04 %s (기획 브랜치가 합쳐진 뒤 통과)",
     (file) => {
       expect(linesWith720(readFileSync(join(REPO_DIR, file), "utf8"))).toEqual([]);
     },
   );
+});
+
+// docs/decisions.md는 "바꿔도 기존 줄은 지우지 않는다" 로그다. 옛 #76 줄의 "최대 720p"와
+// 새 #129 줄이 옛 결정을 인용한 글자는 남는 것이 맞다(팀장 결정, 2026-12-14).
+// 그래서 "720p가 없다"가 아니라 "#129 결정 줄(1080p, cors_origin)이 있다"로 판정한다.
+describe("#129 5 docs/decisions.md에 #129 결정 줄이 있다", () => {
+  it("NFR-04 decisions.md: #129 링크가 있는 줄에 max_resolution_tier 1080p와 cors_origin이 있다", () => {
+    const text = readFileSync(join(REPO_DIR, "docs", "decisions.md"), "utf8");
+    const rows = text.split("\n").filter((line) => /\/issues\/129\)/.test(line));
+    expect(rows.length).toBeGreaterThan(0);
+    expect(
+      rows.some(
+        (line) =>
+          /max_resolution_tier/.test(line) && /1080p/.test(line) && /cors_origin/.test(line),
+      ),
+    ).toBe(true);
+  });
 });
