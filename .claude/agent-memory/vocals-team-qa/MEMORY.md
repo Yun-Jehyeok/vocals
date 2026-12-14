@@ -125,3 +125,6 @@
 - (#120) 이 저장소에서는 gh issue view·gh pr view가 GraphQL 403으로 막힌다. gh api repos/Yun-Jehyeok/vocals/... REST를 쓰고(draft 여부는 pulls/N -q .draft), 리뷰 코멘트는 pulls/<n>/reviews -f event=COMMENT -F body=@file로 단다.
 - (#120) jest --verbose는 테스트 이름이 경고 출력에 묻힌다. --json --outputFile=/tmp/x.json으로 받아 node로 이름과 통과 수를 뽑는다.
 - (#120) 렌더 테스트는 스타일 값만 본다. 글자가 실제로 놓이는 위치·잘림은 실기기 남은 확인으로 적는다.
+- (#122) 머리말("테스트 프로젝트 전용"·"운영 금지")이 붙은 새 test-project .sql이 생기면 63·71의 머리말 기반 파일 찾기에 걸린다. 인수 테스트를 쓸 때 63(NOT_63)·71(D3_79) 제외 목록에 그 파일 이름을 같이 더한다.
+- (#122) 테스트 파일이 없어서 나는 오류도 "오류로 멈춤" 판정을 통과시킨다. 멈춤 판정 헬퍼에서는 파일을 errorOf 밖에서 먼저 읽는다.
+- (#107) 기존 test-project cleanup 테스트는 acceptance가 아니라 supabase/tests/test-project-cleanup.test.ts에 있다.
