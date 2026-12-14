@@ -12,7 +12,8 @@
 // - 모르는 passthrough(uuid 모양이 아닌 것 포함)·다루지 않는 이벤트는 바꾸지 않고 { ok: true }(Mux가 다시 보내지 않게).
 // - 자산 삭제는 행을 바꾸는 트랜잭션 안에서 한다. 삭제가 실패하거나(upstream_failed) MUX_TOKEN_ID·MUX_TOKEN_SECRET이
 //   없으면(not_configured) 행을 되돌려 Mux가 웹훅을 다시 보낼 때 다시 처리한다.
-// - 로그를 남기지 않는다(CLAUDE.md 보안).
+// - 로그는 자산 삭제(Mux API)가 실패했을 때 원인 한 줄만 console.error로 남긴다(이슈 #126): HTTP 상태 코드와 Mux error.type,
+//   또는 timeout·network. 토큰·Authorization 헤더·웹훅 비밀값·자산/영상/사용자 id·이메일은 남기지 않는다(CLAUDE.md 보안, NFR-04).
 import { allowedVideoDurationSec } from "@vocals/shared";
 import {
   MUX_API,
@@ -21,6 +22,8 @@ import {
   hmacSha256Hex,
   isObject,
   isUuid,
+  logMuxFetchFailure,
+  logMuxHttpFailure,
   muxBasicAuth,
   requireEnv,
 } from "../_shared/mux.ts";
@@ -142,10 +145,14 @@ async function deleteAsset(fetchFn: FetchLike, env: MuxEnv, assetId: string): Pr
       signal: AbortSignal.timeout(MUX_TIMEOUT_MS),
       headers: { Authorization: muxBasicAuth(auth.MUX_TOKEN_ID, auth.MUX_TOKEN_SECRET) },
     });
-  } catch {
+  } catch (error) {
+    logMuxFetchFailure("delete_asset", error);
     throw new Rejected("upstream_failed");
   }
-  if (!response.ok && response.status !== 404) throw new Rejected("upstream_failed");
+  if (!response.ok && response.status !== 404) {
+    await logMuxHttpFailure("delete_asset", response);
+    throw new Rejected("upstream_failed");
+  }
 }
 
 async function markFailed(tx: VideoSql, videoId: string): Promise<boolean> {

@@ -11,14 +11,20 @@
 //   숙제가 없거나 대상이 아니면 모두 같은 결과(not_found)로 끝내 숙제가 있는지 드러내지 않는다(HW-12).
 // - profile(TRN-07)은 #76 범위가 아니라 만들지 않는다(invalid_request).
 // - 한 트랜잭션에서 videos 행(uploading)을 만든 뒤 Mux direct upload를 만든다. Mux가 실패하면 행을 되돌린다(upstream_failed).
-//   Mux 업로드 설정: 재생 정책 signed만, passthrough = videos.id(웹훅이 행을 찾는다), 화질 basic, 최대 720p.
+//   Mux 업로드 설정: 재생 정책 signed만, passthrough = videos.id(웹훅이 행을 찾는다), 화질 basic,
+//   max_resolution_tier 1080p(Mux 허용 값 중 가장 낮은 값, 이슈 #129), 요청 최상위 cors_origin "*"(Mux 필수).
 // - MUX_TOKEN_ID·MUX_TOKEN_SECRET이 없으면 not_configured이고 행을 만들지 않는다. 대역(mock)을 두지 않는다(NFR-04).
-// - 로그를 남기지 않는다(사용자 id·숙제 id를 다루지 않게, CLAUDE.md 보안).
+// - 로그는 Mux 호출이 실패했을 때 원인 한 줄만 console.error로 남긴다(이슈 #126): HTTP 상태 코드와 Mux error.type,
+//   또는 timeout·network. 토큰·Authorization 헤더·업로드 주소·사용자 id·숙제 id·이메일은 남기지 않는다(CLAUDE.md 보안, NFR-04).
+//   성공하면 아무것도 남기지 않는다.
 import {
   MUX_API,
   MUX_TIMEOUT_MS,
   isObject,
   isUuid,
+  logMuxFetchFailure,
+  logMuxHttpFailure,
+  logMuxInvalidResponse,
   muxBasicAuth,
   requireEnv,
 } from "../_shared/mux.ts";
@@ -125,21 +131,29 @@ async function createMuxUpload(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
+        cors_origin: "*",
         new_asset_settings: {
           playback_policies: ["signed"],
           passthrough: videoId,
           video_quality: "basic",
-          max_resolution_tier: "720p",
+          max_resolution_tier: "1080p",
         },
       }),
     });
-  } catch {
+  } catch (error) {
+    logMuxFetchFailure("create_upload", error);
     throw new Rejected("upstream_failed");
   }
-  if (!response.ok) throw new Rejected("upstream_failed");
+  if (!response.ok) {
+    await logMuxHttpFailure("create_upload", response);
+    throw new Rejected("upstream_failed");
+  }
   const payload = (await response.json().catch(() => null)) as { data?: { url?: unknown } } | null;
   const url = payload?.data?.url;
-  if (typeof url !== "string" || !url.startsWith("https://")) throw new Rejected("upstream_failed");
+  if (typeof url !== "string" || !url.startsWith("https://")) {
+    logMuxInvalidResponse("create_upload", response.status);
+    throw new Rejected("upstream_failed");
+  }
   return url;
 }
 

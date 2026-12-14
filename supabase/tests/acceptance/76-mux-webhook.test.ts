@@ -133,7 +133,7 @@ const assetReady = (videoId: string, duration: number, extra: Record<string, unk
     upload_id: `qa76up-${videoId.slice(-4)}`,
     playback_ids: [{ id: pid, policy: "signed" }],
     video_quality: "basic",
-    max_resolution_tier: "720p",
+    max_resolution_tier: "1080p",
     ...extra,
   });
 };
