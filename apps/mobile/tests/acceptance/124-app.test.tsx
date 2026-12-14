@@ -958,10 +958,10 @@ describe("#124 [이메일로 로그인] 활성 조건과 signInWithPassword 호�
     await fill(app, FAKE_EMAIL_RAW, FAKE_PASSWORD);
     d().passwordHold = deferred();
     const button = emailButton(app);
-    void app.lib.fireEvent.press(button as never);
-    void app.lib.fireEvent.press(button as never);
-    for (let i = 0; i < 20; i++) await Promise.resolve();
-    await flush(app);
+    // RNTL 14의 fireEvent는 async act라 두 번을 동시에 띄우면 act가 겹쳐 같은 파일 뒤 테스트가 깨진다.
+    // 첫 누름의 act가 끝난 뒤(응답은 붙잡아 둔 채) 같은 노드를 다시 누르고, 다시 찾은 버튼도 누른다.
+    await pressNoWait(app, button);
+    await pressNoWait(app, button);
     const again = emailButton(app);
     if (again) await pressNoWait(app, again);
     expect(d().passwordCalls).toHaveLength(1);
