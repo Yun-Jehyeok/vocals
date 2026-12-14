@@ -354,3 +354,265 @@ describe("#126 1·2·3 NFR-04 HW-08 mux-webhook: 자산 삭제 실패 원인을 
     },
   );
 });
+
+// ===========================================================================
+// QA 판정 추가(개발 뒤): 경계값
+//   - Mux가 502·503·504로 답해도 상태 코드가 그대로 적히고 응답은 upstream_failed 그대로다.
+//   - error.type이 이상한 값(대문자·공백·줄바꿈·41자·숫자·없음·JSON 아님)이면 "unknown"으로 적고 그 값은 적지 않는다.
+//   - error.messages에 비밀값·이메일·주소가 섞여도 로그에 나오지 않는다(범위: 비밀이 아닌 짧은 설명만).
+//   - fetch가 AbortError를 던지면 timeout이다.
+//   - Mux가 2xx로 답했지만 업로드 주소가 없거나 https가 아니면 "invalid response (http <상태>)" 한 줄, 응답·되돌림 그대로.
+//   - 자산 삭제가 404면(이미 없음) 실패가 아니라 로그를 남기지 않는다(#76 계약).
+//   - 함수의 HTTP 상태 표(upstream_failed 502, not_configured 503)는 바뀌지 않았다.
+// ===========================================================================
+
+type Respond = () => Response;
+
+function customMux(
+  respond: Respond,
+  target: (method: string, path: string) => boolean,
+): MuxDouble & { failed: number } {
+  const base = muxDouble();
+  const double = {
+    calls: base.calls,
+    uploadUrls: base.uploadUrls,
+    failed: 0,
+    fetch: async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      const url = input instanceof Request ? input.url : String(input);
+      const method = (
+        init?.method ?? (input instanceof Request ? input.method : "GET")
+      ).toUpperCase();
+      const path = new URL(url).pathname;
+      if (!target(method, path)) return base.fetch(input, init);
+      double.failed += 1;
+      return respond();
+    },
+  };
+  return double;
+}
+
+async function callUploadWith(respond: Respond, callerId: string, body: unknown) {
+  const createVideoUpload = await loadCreateVideoUpload();
+  return inTx(db, async (tx: Transaction) => {
+    const mux = customMux(respond, isUploadCreate);
+    const before = await snapshot(tx);
+    const result = await createVideoUpload(
+      { db: savepointDb(tx), env: ENV, fetch: mux.fetch },
+      { callerId, body },
+    );
+    await asService(tx);
+    const same = JSON.stringify(await snapshot(tx)) === JSON.stringify(before);
+    return { result, same, failed: mux.failed };
+  });
+}
+
+const muxError = (status: number, error: unknown) =>
+  new Response(JSON.stringify({ error }), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+
+describe("#126 1 NFR-04 QA 경계값: Mux 5xx 게이트웨이 상태 코드도 그대로 적는다", () => {
+  it.each([502, 503, 504])(
+    "NFR-04 Mux %i → 로그에 그 상태 코드, 응답 upstream_failed·표 그대로",
+    async (status) => {
+      const { result, same, failed } = await callUploadWith(
+        () => muxError(status, { type: "service_unavailable", messages: ["try later"] }),
+        U.T1,
+        EXAMPLE,
+      );
+      expect(failed).toBe(1);
+      expect(result).toEqual({ ok: false, error: "upstream_failed" });
+      expect(same).toBe(true);
+      const lines = errorLines();
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain(`http ${status}`);
+      expect(lines[0]).toContain("service_unavailable");
+      expectNoSecrets();
+    },
+  );
+});
+
+const ODD_TYPES: [string, unknown][] = [
+  ["대문자", "Unauthorized"],
+  ["공백·Bearer", "Bearer abc"],
+  ["줄바꿈 주입", "unauthorized\n[mux] create_upload ok"],
+  ["41자", "a".repeat(41)],
+  ["이메일", "t1@example.com"],
+  ["숫자", 401],
+  ["없음", undefined],
+];
+
+describe("#126 1·3 NFR-04 QA 경계값: error.type이 이상한 값이면 unknown으로 적는다", () => {
+  it.each(ODD_TYPES)(
+    "NFR-04 error.type %s → 한 줄 http 401 unknown, 그 값은 로그에 없음",
+    async (_label, type) => {
+      const { result } = await callUploadWith(
+        () => muxError(401, { type, messages: ["x"] }),
+        U.T1,
+        EXAMPLE,
+      );
+      expect(result).toEqual({ ok: false, error: "upstream_failed" });
+      const lines = errorLines();
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).not.toMatch(/[\r\n]/);
+      expect(lines[0]).toContain("http 401 unknown");
+      if (typeof type === "string") expect(lines[0]).not.toContain(type);
+      expectNoSecrets();
+    },
+  );
+
+  it("NFR-04 본문이 JSON이 아님(HTML) → http 500 unknown 한 줄", async () => {
+    const { result } = await callUploadWith(
+      () => new Response("<html>Bad Gateway</html>", { status: 500 }),
+      U.T1,
+      EXAMPLE,
+    );
+    expect(result).toEqual({ ok: false, error: "upstream_failed" });
+    expect(errorLines()).toEqual([expect.stringContaining("http 500 unknown")]);
+    expect(errorLines()[0]).not.toContain("html");
+  });
+
+  it("NFR-04 error 자체가 없음({}) → http 403 unknown 한 줄", async () => {
+    await callUploadWith(
+      () => new Response("{}", { status: 403, headers: { "content-type": "application/json" } }),
+      U.T1,
+      EXAMPLE,
+    );
+    expect(errorLines()).toEqual([expect.stringContaining("http 403 unknown")]);
+  });
+});
+
+describe("#126 3 NFR-04 QA 경계값: error.messages에 비밀값·이메일·주소가 섞여도 로그에 없다", () => {
+  it("NFR-04 messages에 토큰·Basic·이메일·업로드 주소 → 로그에 없음", async () => {
+    const basic = Buffer.from(`${ENV.MUX_TOKEN_ID}:${ENV.MUX_TOKEN_SECRET}`).toString("base64");
+    const leaky = [
+      `token ${ENV.MUX_TOKEN_ID} secret ${ENV.MUX_TOKEN_SECRET}`,
+      `Authorization: Basic ${basic}`,
+      `user ${emails[0] ?? "t1@example.com"} id ${U.T1}`,
+      "https://storage.googleapis.com/video-storage/abc?upload_id=qa126",
+    ];
+    await callUploadWith(
+      () => muxError(400, { type: "invalid_parameters", messages: leaky }),
+      U.T1,
+      EXAMPLE,
+    );
+    expect(errorLines()).toHaveLength(1);
+    expect(errorLines()[0]).toContain("http 400 invalid_parameters");
+    expectNoSecrets(["qa126", "video-storage", "t1@example.com"]);
+  });
+});
+
+describe("#126 2 NFR-04 QA 경계값: AbortError도 timeout으로 적는다", () => {
+  it("NFR-04 fetch가 AbortError → 한 줄 timeout(network 아님), upstream_failed·표 그대로", async () => {
+    const { result, same } = await callUploadWith(
+      () => {
+        throw new DOMException("This operation was aborted", "AbortError");
+      },
+      U.SA,
+      PRACTICE,
+    );
+    expect(result).toEqual({ ok: false, error: "upstream_failed" });
+    expect(same).toBe(true);
+    expectCauseLine({ kind: "timeout" }, [TK.A]);
+  });
+
+  it("NFR-04 fetch가 메시지에 주소·토큰을 담은 TypeError → network 한 줄, 메시지는 적지 않음", async () => {
+    await callUploadWith(
+      () => {
+        throw new TypeError(
+          `fetch failed https://api.mux.com/video/v1/uploads ${ENV.MUX_TOKEN_SECRET}`,
+        );
+      },
+      U.T1,
+      EXAMPLE,
+    );
+    expectCauseLine({ kind: "network" }, ["api.mux.com"]);
+  });
+});
+
+describe("#126 1·3 NFR-04 QA 경계값: Mux가 2xx지만 쓸 수 없는 응답이면 invalid response 한 줄", () => {
+  const INVALID: [string, Respond][] = [
+    [
+      "201 data.url 없음",
+      () => new Response(JSON.stringify({ data: { id: "qa126up" } }), { status: 201 }),
+    ],
+    [
+      "201 http:// 주소",
+      () =>
+        new Response(
+          JSON.stringify({ data: { url: "http://storage.googleapis.com/x?upload_id=qa126" } }),
+          { status: 201 },
+        ),
+    ],
+    ["200 JSON 아님", () => new Response("ok", { status: 200 })],
+  ];
+  it.each(INVALID)(
+    "NFR-04 %s → upstream_failed·표 그대로, 'invalid response (http 상태)' 한 줄, 본문 없음",
+    async (_label, respond) => {
+      const status = respond().status;
+      const { result, same } = await callUploadWith(respond, U.T1, EXAMPLE);
+      expect(result).toEqual({ ok: false, error: "upstream_failed" });
+      expect(same).toBe(true);
+      const lines = errorLines();
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain(`invalid response (http ${status})`);
+      expectNoSecrets(["qa126"]);
+    },
+  );
+});
+
+describe("#126 1 HW-08 QA 경계값: 자산 삭제 404(이미 없음)는 실패가 아니라 로그를 남기지 않는다", () => {
+  it("HW-08 DELETE 404 → console.error 없음, 결과 ok", async () => {
+    const muxWebhook = await loadMuxWebhook();
+    const out = await inTx(
+      db,
+      async (tx: Transaction) => {
+        const mux = customMux(
+          () => muxError(404, { type: "not_found", messages: ["not found"] }),
+          isAssetDelete,
+        );
+        const rawBody = JSON.stringify(tooLongReady);
+        const result = await muxWebhook(
+          { db: savepointDb(tx), env: ENV, fetch: mux.fetch },
+          { rawBody, signature: signWebhook(rawBody, NOW), now: NOW },
+        );
+        return { result, failed: mux.failed };
+      },
+      setupUploading,
+    );
+    expect(out.failed).toBe(1);
+    expect(out.result).toMatchObject({ ok: true });
+    expect(errorLines()).toEqual([]);
+    expectNoSecrets();
+  });
+
+  it("HW-08 DELETE 503 + error.type 이상한 값 → http 503 unknown 한 줄, upstream_failed", async () => {
+    const muxWebhook = await loadMuxWebhook();
+    const out = await inTx(
+      db,
+      async (tx: Transaction) => {
+        const mux = customMux(() => muxError(503, { type: "Service Down" }), isAssetDelete);
+        const rawBody = JSON.stringify(tooLongReady);
+        return muxWebhook(
+          { db: savepointDb(tx), env: ENV, fetch: mux.fetch },
+          { rawBody, signature: signWebhook(rawBody, NOW), now: NOW },
+        );
+      },
+      setupUploading,
+    );
+    expect(out).toEqual({ ok: false, error: "upstream_failed" });
+    expect(errorLines()).toEqual([expect.stringContaining("http 503 unknown")]);
+    expect(errorLines()[0]).not.toContain("Service Down");
+    expectNoSecrets();
+  });
+});
+
+describe("#126 1 NFR-04 QA: 함수 HTTP 상태 표는 그대로다(upstream_failed 502, not_configured 503)", () => {
+  it.each(["create-video-upload", "mux-webhook"])("NFR-04 %s/index.ts", async (fn) => {
+    const { readFile } = await import("node:fs/promises");
+    const src = await readFile(new URL(`../../functions/${fn}/index.ts`, import.meta.url), "utf8");
+    expect(src).toMatch(/upstream_failed:\s*502/);
+    expect(src).toMatch(/not_configured:\s*503/);
+  });
+});
