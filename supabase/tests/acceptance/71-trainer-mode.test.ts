@@ -60,12 +60,14 @@ function sqlFiles(dir = SUPABASE_DIR): string[] {
 const head = (sql: string) => sql.split("\n").slice(0, 20).join("\n");
 const hasInsert = (sql: string) => /\binsert\s+into\b/i.test(sql);
 type SqlFile = { path: string; sql: string };
-/** #79 D3 pending·rejected 트레이너 모드 파일(머리말에 "트레이너 모드"가 있지만 이 이슈의 파일이 아니다) */
+/** #79 D3 pending·rejected 트레이너 모드 파일(머리말에 "트레이너 모드"가 있지만 이 이슈의 파일이 아니다), #122 승인 파일 */
 const D3_79 = new Set([
   "trainer-pending-mode.sql",
   "trainer-pending-mode-cleanup.sql",
   "trainer-rejected-mode.sql",
   "trainer-rejected-mode-cleanup.sql",
+  // #122 앱 가입 트레이너 승인 파일(머리말이 같고 insert가 없다, 이 이슈의 파일이 아니다)
+  "app-signup-trainer-approve.sql",
 ]);
 function headerFiles(): SqlFile[] {
   return sqlFiles()
