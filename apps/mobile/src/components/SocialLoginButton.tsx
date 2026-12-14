@@ -12,15 +12,23 @@ interface SocialLoginButtonProps {
   provider: keyof typeof PROVIDERS;
   onPress: () => void;
   loading?: boolean;
+  /** 다른 로그인이 진행 중일 때 누를 수 없음(#124 C-02 테스트 전용 로그인 중) */
+  disabled?: boolean;
 }
 
-export function SocialLoginButton({ provider, onPress, loading = false }: SocialLoginButtonProps) {
+export function SocialLoginButton({
+  provider,
+  onPress,
+  loading = false,
+  disabled = false,
+}: SocialLoginButtonProps) {
   const { label, background, ink } = PROVIDERS[provider];
+  const off = loading || disabled;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ busy: loading, disabled: loading }}
-      disabled={loading}
+      accessibilityState={{ busy: loading, disabled: off }}
+      disabled={off}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,

@@ -1,34 +1,59 @@
 // C-02 로그인(docs/design.md C-02 아트보드: 기본·로딩·오류). 카카오 버튼만(결정 3).
 // 약관 두 낱말은 링크 모양, 누르면 "준비 중" 안내(결정 4). 카카오 창을 닫으면 오류 없이 기본 상태(결정 8).
+// 개발 모드 + EXPO_PUBLIC_DEV_EMAIL_LOGIN이면 약관 줄 아래에 테스트 전용 이메일 로그인 상자(#124, screens C-02).
 import { useRef, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth/AuthProvider";
+import { Button } from "../components/Button";
+import { InlineAlert, TextField } from "../components/Form";
 import { Icon } from "../components/Icon";
 import { SocialLoginButton } from "../components/SocialLoginButton";
+import { readDevEmailLogin } from "../config";
 import { colors, fontFamilies, radii, spacing, typography } from "../theme";
 
 type Phase = "idle" | "loading" | "error";
+
+const DEV_EMAIL_FAILURE = "이메일 로그인에 실패했어요. 이메일과 비밀번호를 확인해 주세요.";
 
 function showPreparing(document: string) {
   Alert.alert("준비 중이에요", `${document} 문서는 준비 중이에요.`);
 }
 
 export function LoginScreen() {
-  const { signInWithKakao } = useAuth();
+  const { signInWithKakao, signInWithEmail } = useAuth();
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<Phase>("idle");
-  // 상태 반영 전에 다시 눌러도 두 번 부르지 않는다
+  const [devOn] = useState(readDevEmailLogin);
+  const [emailPhase, setEmailPhase] = useState<Phase>("idle");
+  // 입력 칸 값은 이 화면 상태에만 둔다(로그·저장소·안내에 쓰지 않는다, #124 정한 것 6)
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  // 상태 반영 전에 다시 눌러도 두 번 부르지 않는다(카카오·이메일 로그인이 서로 막는다)
   const busy = useRef(false);
+  const anyLoading = phase === "loading" || emailPhase === "loading";
 
   const onKakao = async () => {
     if (busy.current) return;
     busy.current = true;
     setPhase("loading");
+    setEmailPhase("idle");
     const result = await signInWithKakao();
     busy.current = false;
     // success면 로그인 상태가 바뀌어 이 화면이 내려간다
     setPhase(result === "error" ? "error" : "idle");
+  };
+
+  const canSubmitEmail = email.trim().length > 0 && password.length > 0 && !anyLoading;
+  const onEmail = async () => {
+    if (busy.current || email.trim().length === 0 || password.length === 0) return;
+    busy.current = true;
+    setEmailPhase("loading");
+    setPhase("idle");
+    const result = await signInWithEmail(email, password);
+    busy.current = false;
+    // success면 로그인 상태가 바뀌어 이 화면이 내려간다. 실패하면 입력값은 그대로 둔다
+    setEmailPhase(result === "error" ? "error" : "idle");
   };
 
   return (
@@ -53,7 +78,12 @@ export function LoginScreen() {
             <Text style={styles.alertText}>로그인하지 못했어요. 다시 시도해 주세요.</Text>
           </View>
         ) : null}
-        <SocialLoginButton provider="kakao" loading={phase === "loading"} onPress={onKakao} />
+        <SocialLoginButton
+          provider="kakao"
+          loading={phase === "loading"}
+          disabled={emailPhase === "loading"}
+          onPress={onKakao}
+        />
         <Text style={styles.terms}>
           시작하면{" "}
           <Text
@@ -73,6 +103,36 @@ export function LoginScreen() {
           </Text>
           에 동의하게 돼요.
         </Text>
+        {devOn ? (
+          <View style={styles.devBox}>
+            {emailPhase === "error" ? <InlineAlert text={DEV_EMAIL_FAILURE} roleOn="text" /> : null}
+            <Text style={styles.devCaption}>테스트 전용 로그인(개발 모드)</Text>
+            <TextField
+              label="이메일"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <TextField
+              label="비밀번호"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Button
+              label={emailPhase === "loading" ? "로그인하는 중" : "이메일로 로그인"}
+              variant="secondary"
+              size="md"
+              disabled={!canSubmitEmail}
+              busy={emailPhase === "loading"}
+              onPress={onEmail}
+            />
+          </View>
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -115,4 +175,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.space1,
   },
   link: { color: colors.ink, textDecorationLine: "underline" },
+  // 테스트 전용 로그인 상자(screens C-02 #124): surface-sunken, 모서리 10, 여백 16, 사이 12
+  devBox: {
+    backgroundColor: colors.surfaceSunken,
+    borderRadius: radii.radiusMd,
+    padding: spacing.space4,
+    gap: spacing.space3,
+  },
+  devCaption: { ...typography.caption, color: colors.inkMuted },
 });

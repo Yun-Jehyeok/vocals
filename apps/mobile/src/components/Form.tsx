@@ -1,6 +1,6 @@
 // 입력 화면 부품(docs/design.md 3장, #79): TextField · ChoiceCard · InlineAlert · SwitchRow · AvatarPicker · BottomActions.
 import type { ReactNode } from "react";
-import type { KeyboardTypeOptions } from "react-native";
+import type { KeyboardTypeOptions, TextInputProps } from "react-native";
 import {
   ActivityIndicator,
   Image,
@@ -39,6 +39,9 @@ export function TextField({
   multiline = false,
   editable = true,
   keyboardType,
+  secureTextEntry,
+  autoCapitalize,
+  autoCorrect,
   unit,
 }: {
   label: string;
@@ -53,6 +56,12 @@ export function TextField({
   multiline?: boolean;
   editable?: boolean;
   keyboardType?: KeyboardTypeOptions;
+  /** 가림 입력(#124 C-02 비밀번호) */
+  secureTextEntry?: boolean;
+  /** 자동 대문자(#124 C-02 이메일 "none") */
+  autoCapitalize?: TextInputProps["autoCapitalize"];
+  /** 자동 수정(#124 C-02 이메일 false) */
+  autoCorrect?: boolean;
   /** 상자 오른쪽 단위 글자(ink-muted, #82 T-09 “회”·“분”). 읽기 이름에는 넣지 않는다 */
   unit?: string;
 }) {
@@ -69,6 +78,9 @@ export function TextField({
       multiline={multiline}
       editable={editable}
       keyboardType={keyboardType}
+      secureTextEntry={secureTextEntry}
+      autoCapitalize={autoCapitalize}
+      autoCorrect={autoCorrect}
       textAlignVertical={multiline ? "top" : "center"}
       style={[
         styles.input,
@@ -156,8 +168,24 @@ export function ChoiceCard({
   );
 }
 
-/** InlineAlert: 입력 화면 위쪽 실패 안내. danger-soft, 모서리 10, 여백 12/16, alert 20 + body danger-ink */
-export function InlineAlert({ text }: { text: string }) {
+/**
+ * InlineAlert: 입력 화면 위쪽 실패 안내. danger-soft, 모서리 10, 여백 12/16, alert 20 + body danger-ink.
+ * roleOn "text"면 alert 역할을 글자에만 둔다(장식 아이콘을 뺀 글자만 안내로 읽힘, #124 C-02 테스트 전용 로그인).
+ */
+export function InlineAlert({ text, roleOn = "box" }: { text: string; roleOn?: "box" | "text" }) {
+  if (roleOn === "text")
+    return (
+      <View style={styles.alert}>
+        <Icon name="alert-circle" size={20} color={colors.dangerInk} />
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="assertive"
+          style={styles.alertText}
+        >
+          {text}
+        </Text>
+      </View>
+    );
   return (
     <View
       accessible

@@ -7,6 +7,7 @@
 // 파일 찾기 (이름은 개발이 정한다, D1)
 //   (#71부터: 첫 20줄에 "트레이너 모드"가 있는 파일은 #71 트레이너 모드 파일이라 빼고 찾는다)
 //   (#122부터: app-signup-trainer-approve.sql은 #122 파일이라 이름으로 빼고 찾는다)
+//   (#124부터: trainer-pilot-on.sql은 #124 파일이라 이름으로 빼고 찾는다)
 //   더미 파일 = supabase/ 아래 .sql 중 migrations/·seed.sql·tests/ 밖에 있고, 첫 20줄 안에
 //     "테스트 프로젝트 전용"과 "운영 금지"가 있으며, `insert into`가 있는 파일. 정확히 1개여야 한다.
 //   지우는 방법(D8) = 위 머리말이 있고 `insert into`가 없는 .sql 파일 하나, 또는
@@ -51,7 +52,11 @@ const BYSTANDER = { id: "00000000-0000-4000-8063-00000000d009", nickname: "큐�
 
 const SKIP = new Set(["node_modules", ".pglite", ".temp", "migrations", "tests"]);
 /** 머리말("테스트 프로젝트 전용"·"운영 금지")이 같지만 #63 파일이 아닌 것(이름으로 뺀다) */
-const NOT_63 = new Set(["app-signup-trainer-approve.sql"]);
+const NOT_63 = new Set([
+  "app-signup-trainer-approve.sql",
+  // #124 테스트 프로젝트 파일럿 지정(머리말이 같을 수 있고 insert가 없다)
+  "trainer-pilot-on.sql",
+]);
 
 function sqlFilesUnderSupabase(dir = SUPABASE_DIR): string[] {
   const out: string[] = [];
