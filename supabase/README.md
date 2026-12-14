@@ -248,6 +248,7 @@ supabase functions list --project-ref lzymeasuarakudsbsvpt                     #
 - rejected 트레이너 모드(#79): 넣는 파일 `supabase/test-project/trainer-rejected-mode.sql`, 지우는 파일 `supabase/test-project/trainer-rejected-mode-cleanup.sql` (아래 "가입 심사 모드")
 - 가입 중(#79): 어느 모드도 넣지 않은 상태다(auth 사용자·카카오 로그인만 있고 `users` 행이 없음). 앱은 로그인 뒤 C-04(역할 선택)로 간다. 넣었던 모드의 cleanup 파일을 적용하면 이 상태로 돌아간다.
 - 앱에서 가입한 뒤 되돌리기(#107): 모드 파일 없이 앱에서 학생·트레이너로 가입했으면 `supabase/test-project/app-signup-cleanup.sql`로 가입 중으로 돌아간다 (아래 "앱에서 가입한 뒤 되돌리기")
+- 앱에서 가입한 트레이너 승인(#122): 앱에서 트레이너로 가입하고 T-03에서 이름·지역을 채운 PM을 `supabase/test-project/app-signup-trainer-approve.sql`로 승인한다 (아래 "앱에서 가입한 트레이너 승인하기")
 - PM 카카오 계정은 **한 번에 한 역할**이다(AUTH-02, 팀장 결정 2026-12-08). 모드는 cleanup 파일로 오간다.
 - "원격에 seed는 넣지 않는다"(2026-11-23)는 `seed.sql`에 대해 그대로다. **원격에 넣는 더미는 이 모드 파일들뿐이다.** `seed.sql`은 넣지 않는다.
 
@@ -363,18 +364,38 @@ psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/te
 psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/app-signup-cleanup.sql
 ```
 
+### 앱에서 가입한 트레이너 승인하기 (#122)
+
+실기기에서 학생 없는 트레이너 홈(T-06)과 링크 공유(T-05)를 볼 때, 앱에서 트레이너로 가입 신청한 PM 계정(T-02 "운영자 확인 중")을 승인한다. 운영 승인 파일(`supabase/ops/trainer-approve.sql`)은 테스트 프로젝트에 적용하지 않는다. 승인 규칙은 그 파일과 같다.
+
+1. 앱(Expo Go)에서 카카오로 로그인하고 트레이너로 가입 신청한다(C-04 → T-01). T-02 "운영자 확인 중"이 보인다. 모드 파일은 넣지 않는다(가입 중에서 시작한다).
+2. T-03(프로필 편집)에서 이름(활동명)과 지역을 채워 저장한다. 비어 있으면 승인하지 않는다.
+3. `supabase/test-project/app-signup-trainer-approve.sql`을 적용한다. 적용 전 확인·SQL 편집기·psql·카카오 사용자 2명일 때(`set local` 한 줄)는 학생 모드와 같고, 파일 이름만 바꾼다.
+4. 앱을 다시 켜면(또는 로그아웃 뒤 다시 로그인) 학생 없는 트레이너 홈(T-06)이 보인다.
+
+```sh
+psql "<연결 문자열>" -v ON_ERROR_STOP=1 --single-transaction -f supabase/test-project/app-signup-trainer-approve.sql
+```
+
+- 바꾸는 것: PM의 승인 상태 `pending` → `approved`뿐이다. `approved_at`은 DB 트리거가 넣는다. 링크·프로필 내용·`listed`·사업자 정보·`users` 행은 그대로다. 수강 관계·수강권·상품은 만들지 않는다.
+- 파일럿 지정(`is_pilot`)은 켜지 않는다. 학생이 링크로 합류하는 흐름은 이 파일로 볼 수 없다.
+- 이미 `approved`면 아무것도 바꾸지 않고 끝난다. 다시 적용해도 된다.
+- 멈춤(아무것도 바뀌지 않음): 카카오 사용자 0명·2명 이상(`set local` 줄 없을 때), 가입 중(`users` 행 없음), 학생·운영자, 탈퇴, `rejected`·`suspended`, 이름·지역이 비어 있음. 모드 파일이 들어간 상태(학생·트레이너·pending·rejected 모드)면 그 모드의 cleanup 파일 이름을 알려 준다. 모드 파일의 고정 더미 트레이너는 승인하지 않는다.
+- 되돌리기: 따로 파일이 없다. `app-signup-cleanup.sql`이 가입 중(C-04)으로 되돌린다. 다시 pending을 보려면 그 뒤 앱에서 다시 가입한다.
+
 ### 모드 바꾸는 순서
 
 지금 모드의 cleanup 파일을 먼저 적용하고(가입 중으로 돌아간다) 바꿀 모드의 넣는 파일을 적용한다.
 
-| 지금 모드              | 먼저 적용하는 cleanup               | 그다음 바꿀 모드의 넣는 파일                                                                  |
-| ---------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------- |
-| 학생(#63)              | `dummy-data-cleanup.sql`            | `trainer-mode.sql`, `trainer-pending-mode.sql`, `trainer-rejected-mode.sql` 중 하나           |
-| 트레이너(#71)          | `trainer-mode-cleanup.sql`          | `dummy-data.sql`, `trainer-pending-mode.sql`, `trainer-rejected-mode.sql` 중 하나             |
-| pending 트레이너(#79)  | `trainer-pending-mode-cleanup.sql`  | `dummy-data.sql`, `trainer-mode.sql`, `trainer-rejected-mode.sql` 중 하나                     |
-| rejected 트레이너(#79) | `trainer-rejected-mode-cleanup.sql` | `dummy-data.sql`, `trainer-mode.sql`, `trainer-pending-mode.sql` 중 하나                      |
-| 앱에서 가입함(#107)    | `app-signup-cleanup.sql`            | 아무 모드나 하나                                                                              |
-| 가입 중                | 없음                                | 아무 모드나 바로 적용한다. 앱에서 직접 가입해 볼 때는 아무것도 적용하지 않는다(C-04부터 한다) |
+| 지금 모드                  | 먼저 적용하는 cleanup               | 그다음 바꿀 모드의 넣는 파일                                                                  |
+| -------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| 학생(#63)                  | `dummy-data-cleanup.sql`            | `trainer-mode.sql`, `trainer-pending-mode.sql`, `trainer-rejected-mode.sql` 중 하나           |
+| 트레이너(#71)              | `trainer-mode-cleanup.sql`          | `dummy-data.sql`, `trainer-pending-mode.sql`, `trainer-rejected-mode.sql` 중 하나             |
+| pending 트레이너(#79)      | `trainer-pending-mode-cleanup.sql`  | `dummy-data.sql`, `trainer-mode.sql`, `trainer-rejected-mode.sql` 중 하나                     |
+| rejected 트레이너(#79)     | `trainer-rejected-mode-cleanup.sql` | `dummy-data.sql`, `trainer-mode.sql`, `trainer-pending-mode.sql` 중 하나                      |
+| 앱에서 가입함(#107)        | `app-signup-cleanup.sql`            | 아무 모드나 하나                                                                              |
+| 앱에서 가입해 승인함(#122) | `app-signup-cleanup.sql`            | 아무 모드나 하나                                                                              |
+| 가입 중                    | 없음                                | 아무 모드나 바로 적용한다. 앱에서 직접 가입해 볼 때는 아무것도 적용하지 않는다(C-04부터 한다) |
 
 ### 하지 말 것
 
