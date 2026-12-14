@@ -128,3 +128,5 @@
 - (#122) 머리말("테스트 프로젝트 전용"·"운영 금지")이 붙은 새 test-project .sql이 생기면 63·71의 머리말 기반 파일 찾기에 걸린다. 인수 테스트를 쓸 때 63(NOT_63)·71(D3_79) 제외 목록에 그 파일 이름을 같이 더한다.
 - (#122) 테스트 파일이 없어서 나는 오류도 "오류로 멈춤" 판정을 통과시킨다. 멈춤 판정 헬퍼에서는 파일을 errorOf 밖에서 먼저 읽는다.
 - (#107) 기존 test-project cleanup 테스트는 acceptance가 아니라 supabase/tests/test-project-cleanup.test.ts에 있다.
+- Mux 로그 판정은 error.messages·fetch 오류 메시지에 비밀값을 일부러 넣어 새는지 본다. AbortError와 TimeoutError 둘 다 timeout인지 확인한다(#126).
+- 로그 테스트는 console 5단계(log/info/warn/error/debug)를 모두 spy하고, 시간 초과는 DOMException("Signal timed out.", "TimeoutError")로 흉내 낸다(#126).
