@@ -13,12 +13,17 @@
 // - 한 트랜잭션에서 videos 행(uploading)을 만든 뒤 Mux direct upload를 만든다. Mux가 실패하면 행을 되돌린다(upstream_failed).
 //   Mux 업로드 설정: 재생 정책 signed만, passthrough = videos.id(웹훅이 행을 찾는다), 화질 basic, 최대 720p.
 // - MUX_TOKEN_ID·MUX_TOKEN_SECRET이 없으면 not_configured이고 행을 만들지 않는다. 대역(mock)을 두지 않는다(NFR-04).
-// - 로그를 남기지 않는다(사용자 id·숙제 id를 다루지 않게, CLAUDE.md 보안).
+// - 로그는 Mux 호출이 실패했을 때 원인 한 줄만 console.error로 남긴다(이슈 #126): HTTP 상태 코드와 Mux error.type,
+//   또는 timeout·network. 토큰·Authorization 헤더·업로드 주소·사용자 id·숙제 id·이메일은 남기지 않는다(CLAUDE.md 보안, NFR-04).
+//   성공하면 아무것도 남기지 않는다.
 import {
   MUX_API,
   MUX_TIMEOUT_MS,
   isObject,
   isUuid,
+  logMuxFetchFailure,
+  logMuxHttpFailure,
+  logMuxInvalidResponse,
   muxBasicAuth,
   requireEnv,
 } from "../_shared/mux.ts";
@@ -133,13 +138,20 @@ async function createMuxUpload(
         },
       }),
     });
-  } catch {
+  } catch (error) {
+    logMuxFetchFailure("create_upload", error);
     throw new Rejected("upstream_failed");
   }
-  if (!response.ok) throw new Rejected("upstream_failed");
+  if (!response.ok) {
+    await logMuxHttpFailure("create_upload", response);
+    throw new Rejected("upstream_failed");
+  }
   const payload = (await response.json().catch(() => null)) as { data?: { url?: unknown } } | null;
   const url = payload?.data?.url;
-  if (typeof url !== "string" || !url.startsWith("https://")) throw new Rejected("upstream_failed");
+  if (typeof url !== "string" || !url.startsWith("https://")) {
+    logMuxInvalidResponse("create_upload", response.status);
+    throw new Rejected("upstream_failed");
+  }
   return url;
 }
 

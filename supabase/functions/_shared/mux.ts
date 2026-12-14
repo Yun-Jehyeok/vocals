@@ -2,7 +2,8 @@
 // "Mux 연결 방식", 팀장 결정 2026-12-11 #76).
 //
 // core.ts처럼 Deno 전역·npm:·jsr: 가져오기를 쓰지 않는다. 암호 처리는 Deno와 Node 22에 모두 있는 WebCrypto(globalThis.crypto)만 쓴다.
-// 비밀값은 인자로만 받고 로그에 남기지 않는다.
+// 비밀값은 인자로만 받고 로그에 남기지 않는다. Mux 호출이 실패하면 원인 한 줄(상태 코드·error.type 또는 timeout·network)만
+// console.error로 남긴다(이슈 #126, logMux*).
 
 export interface VideoSql {
   query<R>(sql: string, params?: unknown[]): Promise<{ rows: R[] }>;
@@ -32,6 +33,45 @@ export const MUX_API = "https://api.mux.com";
 
 /** Mux API 한 번의 응답을 기다리는 시간. 넘으면 upstream_failed로 끝내고 DB 트랜잭션을 오래 잡지 않는다 */
 export const MUX_TIMEOUT_MS = 10_000;
+
+// ---------------------------------------------------------------------------
+// Mux 실패 원인 로그 (이슈 #126, NFR-04)
+// ---------------------------------------------------------------------------
+
+/** 로그에 적는 Mux 호출 이름. 주소·id는 적지 않는다 */
+export type MuxCallName = "create_upload" | "delete_asset";
+
+/** Mux error.type은 짧은 영문 소문자·숫자·밑줄만 적는다(값이 이상하면 unknown) */
+function shortMuxErrorType(payload: unknown): string {
+  const type = isObject(payload) && isObject(payload.error) ? payload.error.type : undefined;
+  return typeof type === "string" && /^[a-z0-9_]{1,40}$/.test(type) ? type : "unknown";
+}
+
+/**
+ * NFR-04: Mux가 실패 상태 코드로 답하면 원인 한 줄을 console.error로 남긴다.
+ * 상태 코드와 Mux error.type만 적는다. 응답 본문의 messages·요청 주소·헤더·토큰·사용자/숙제 id는 적지 않는다.
+ */
+export async function logMuxHttpFailure(call: MuxCallName, response: Response): Promise<void> {
+  const payload = await response.json().catch(() => null);
+  console.error(`[mux] ${call} failed: http ${response.status} ${shortMuxErrorType(payload)}`);
+}
+
+/**
+ * NFR-04: fetch가 던지면(응답을 받지 못함) 원인 한 줄을 남긴다.
+ * AbortSignal.timeout은 DOMException "TimeoutError"("Signal timed out.")를 던진다 → timeout. 나머지 → network.
+ * 오류 메시지는 적지 않는다(주소가 들어 있을 수 있다).
+ */
+export function logMuxFetchFailure(call: MuxCallName, error: unknown): void {
+  const name =
+    typeof error === "object" && error !== null ? (error as { name?: unknown }).name : null;
+  const kind = name === "TimeoutError" || name === "AbortError" ? "timeout" : "network";
+  console.error(`[mux] ${call} failed: ${kind}`);
+}
+
+/** NFR-04: Mux가 성공으로 답했지만 쓸 수 없는 내용이면 원인 한 줄을 남긴다(본문은 적지 않는다) */
+export function logMuxInvalidResponse(call: MuxCallName, status: number): void {
+  console.error(`[mux] ${call} failed: invalid response (http ${status})`);
+}
 
 /** 모든 이름의 값이 있으면 그 값들, 하나라도 없거나 비었으면 null */
 export function requireEnv<N extends MuxEnvName>(
