@@ -26,3 +26,5 @@
 - 캔버스·디자인 시스템 publish_files는 /tmp 아래 파일을 첨부하지 않는다. /home/user 아래로 복사해서 보낸다(#85).
 - S-04 아트보드는 고정 높이에 overflow:hidden이다. 위에 줄을 더하면 루트 height·$preview·canvas.json h를 함께 늘린다(#85).
 - Feather 아이콘에는 ticket이 없다. 앱 개발은 credit-card로 대신했다(#85). 새 아이콘을 정할 때 Feather에 있는지 확인한다.
+- (#134) 디자인 캔버스는 Design 유형 아티팩트다. project/*.dc.html과 canvas.json을 /home/user에서 publish_files로 고친다.
+- (#134) Feather에 ticket·receipt 아이콘이 없다. 수강권 credit-card, 결제 내역 file-text로 대체(팀장 결정 2026-12-15).

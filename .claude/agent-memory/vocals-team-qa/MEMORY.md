@@ -138,3 +138,9 @@
 - PGlite에서 $1을 uuid와 $1::text로 같이 쓰면 타입 추론 오류가 난다. 파라미터를 둘로 나눈다(#124).
 - 웹훅·서버 함수 로그 판정은 형식을 고정하지 말고 이유 낱말이 든 줄 수와 금지 글자 목록으로 본다(#132).
 - 웹훅 실패 로그 판정에는 되돌림(삭제 실패)·이미 끝난 행에서 이유 줄 없음과 반올림 경계(300.4는 ready)에서 로그 없음을 함께 넣는다(#132).
+- (#134) qa.scope는 /tmp 복사본에서도 apps/mobile/src 아래 쓰기를 막는다.
+- (#134) 트레이너 탭바에 "학생" 탭 이름이 있으니 caption "학생"을 찾을 때 역할 탭 글자는 뺀다.
+- (#134) RNTL v14의 render는 async다.
+- (#134) 동작이 뒤집히는 이슈는 예전 이슈 인수 테스트(예: 63-app "준비 중" 단정)를 먼저 grep해 같은 PR에서 고친다.
+- (#134) 앱 jest는 --verbose로 테스트별 결과가 안 나온다. 완료 조건별 개수는 `--json --outputFile=/tmp/…`로 센다.
+- (#137·#138) 판정용 worktree는 심볼릭 링크 대신 그 안에서 `pnpm install --offline --frozen-lockfile`로 node_modules를 만든다. /tmp jest·vitest 설정의 rootDir·alias가 다른 worktree를 가리킬 수 있으니 자기 경로로 바꾼 복사본을 쓴다.

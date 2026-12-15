@@ -1271,10 +1271,19 @@ describe("#63 로그인 분기 — AUTH-02 (screens 1장, 결정 후보 1)", () 
     for (const label of TABS) expect(tab(app, label)).toBeOnTheScreen();
   });
 
-  // #84부터 채팅 탭은 S-17 채팅 목록을 연다(84-app.test.tsx 완료 조건 20). 내 정보 탭은 그대로 "준비 중".
-  it("C2 내 정보 탭은 '준비 중' 안내만", async () => {
+  // #84부터 채팅 탭은 S-17 채팅 목록을 연다(84-app.test.tsx 완료 조건 20).
+  // #134부터 내 정보 탭은 "준비 중" 안내 대신 S-19(최소)를 연다(134-app.test.tsx 완료 조건 1).
+  // 옛 조건 "내 정보 탭은 '준비 중' 안내만"은 #134로 뒤집혔다. 여기서는 탭이 S-19로 이어지는지만 본다.
+  it("C2 AUTH-07(#134) 내 정보 탭은 '준비 중' 안내 없이 S-19(닉네임·'학생')를 연다", async () => {
     const app = await loginToHome();
-    await expectPreparing(app, tab(app, "내 정보"), new RegExp(ME_NICKNAME));
+    const before = preparingCount(app);
+    const writes = d().writes.length;
+    await press(app, tab(app, "내 정보"));
+    await app.lib.waitFor(() => expect(tabSelected(app, "내 정보")).toBe(true));
+    expect(await app.screen.findByText(ME_NICKNAME)).toBeOnTheScreen();
+    expect(app.screen.getAllByText("학생").length).toBeGreaterThan(0);
+    expect(preparingCount(app)).toBe(before);
+    expect(d().writes.slice(writes)).toEqual([]);
   });
 
   it("결정 후보 1 AUTH-02 트레이너 계정은 '준비 중' 자리 표시와 [로그아웃], 학생 탭은 없다", async () => {
