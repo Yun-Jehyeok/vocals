@@ -26,6 +26,16 @@ describe("findTrainerLinkSlug (MKT-01, TRN-02)", () => {
   it("MKT-01 TRN-02 만든 링크를 다시 찾으면 같은 slug", () => {
     expect(findTrainerLinkSlug(trainerLinkUrl("qa81pilot001"))).toBe("qa81pilot001");
   });
+  it("TRN-02 -로 이은 slug 전체를 읽는다(#137)", () => {
+    expect(findTrainerLinkSlug("vocals://t/dummy71-trainer")).toBe("dummy71-trainer");
+    expect(findTrainerLinkSlug(`링크: ${trainerLinkUrl("a-b-c1")}\n`)).toBe("a-b-c1");
+  });
+  it("TRN-02 끝의 -·-- 뒤는 넣지 않고, -로 시작하면 null(#137)", () => {
+    expect(findTrainerLinkSlug("vocals://t/dummy71-trainer-")).toBe("dummy71-trainer");
+    expect(findTrainerLinkSlug("vocals://t/abc--def")).toBe("abc");
+    expect(findTrainerLinkSlug("vocals://t/dummy71-trainer입니다")).toBe("dummy71-trainer");
+    expect(findTrainerLinkSlug("vocals://t/-abc")).toBeNull();
+  });
 });
 
 describe("linkEntryKind (TRN-02, PLT-02, PLT-07, ADM-02)", () => {
