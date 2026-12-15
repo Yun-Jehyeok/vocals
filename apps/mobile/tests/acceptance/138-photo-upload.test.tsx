@@ -24,7 +24,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { useLayoutEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ProfileSetupScreen } from "../../src/screens/signup/ProfileSetupScreen";
+import { TrainerProfileEditScreen } from "../../src/screens/signup/TrainerProfileEditScreen";
 import { pickAndUploadProfilePhoto } from "../../src/signup/api";
+import { SignupDraftProvider, useSignupDraft } from "../../src/signup/SignupDraft";
 
 jest.mock("expo-image-picker", () => mockImagePickerModule(), { virtual: true });
 jest.mock("expo-image-manipulator", () => mockImageManipulatorModule(), { virtual: true });
@@ -603,12 +606,6 @@ const C05_ALERT = "사진을 올리지 못했어요. 다시 고르거나 사진 
 const T03_ALERT = "사진을 올리지 못했어요. 다시 골라 주세요. 지금 사진은 그대로예요.";
 
 async function renderC05() {
-  /* eslint-disable @typescript-eslint/no-require-imports */
-  const { SignupDraftProvider, useSignupDraft } =
-    require("../../src/signup/SignupDraft") as typeof import("../../src/signup/SignupDraft");
-  const { ProfileSetupScreen } =
-    require("../../src/screens/signup/ProfileSetupScreen") as typeof import("../../src/screens/signup/ProfileSetupScreen");
-  /* eslint-enable @typescript-eslint/no-require-imports */
   function Seed() {
     const { draft, update } = useSignupDraft();
     useLayoutEffect(() => {
@@ -626,9 +623,6 @@ async function renderC05() {
 }
 
 async function renderT03() {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { TrainerProfileEditScreen } =
-    require("../../src/screens/signup/TrainerProfileEditScreen") as typeof import("../../src/screens/signup/TrainerProfileEditScreen");
   return await render(
     <SafeAreaProvider initialMetrics={METRICS}>
       <TrainerProfileEditScreen userId={USER_ID} />
