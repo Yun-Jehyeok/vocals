@@ -1617,3 +1617,155 @@ describe("#142 완료 조건 5·13 (QA 추가) 앞 사진 지우기는 내 폴�
     for (const path of removedPaths()) expect(path).toMatch(new RegExp(`^${ME}/[^/]+$`));
   });
 });
+
+// 근거: docs/design.md S-19 오류 "머리 자리에만 한 줄 '이 부분을 불러오지 못했어요' + [다시 시도]"(T-23도 같다),
+// 이슈 #142 완료 조건 8 "저장한 뒤라면 S-19 머리의 사진·닉네임이 저장한 값으로 보인다", 완료 조건 13 "T-23 머리 사진도 바뀐다",
+// AccountProvider 주석 "다른 사용자로 바뀌면 이전 결과를 쓰지 않는다"(AUTH-02 C3: 못 읽으면 첫 화면 오류).
+// 머리 오류 줄의 [다시 시도]가 성공하면 머리가 저장한 값으로 돌아오고, 로그아웃·다른 사용자 로그인 뒤에는
+// 앞 다시 읽기 실패 표시나 앞 사용자의 값이 남지 않는다.
+const HEADER_ERROR = "이 부분을 불러오지 못했어요";
+const RETRY = /^다시 시도$/;
+
+/** [로그아웃] → 확인 창(Alert.alert) [로그아웃] → 첫 화면(C-02, 카카오 버튼) */
+async function logoutToC02(app: App) {
+  const before = alertCalls().length;
+  await pressButton(app, LOGOUT);
+  await app.lib.waitFor(() => expect(alertCalls().length).toBeGreaterThan(before), {
+    timeout: 3000,
+  });
+  const call = alertCalls()[alertCalls().length - 1]!;
+  const btns = (call.find((v) => Array.isArray(v)) ?? []) as {
+    text?: string;
+    onPress?: () => void;
+  }[];
+  const ok = btns.find((b) => b.text === "로그아웃");
+  if (!ok?.onPress) throw new Error("로그아웃 확인 창에 [로그아웃]이 없다");
+  await app.lib.act(async () => {
+    ok.onPress?.();
+  });
+  await flush(app);
+  await app.screen.findByRole("button", { name: KAKAO_LABEL }, { timeout: 3000 });
+}
+/** 같은 앱에서 uid로 다시 로그인 */
+async function loginAgainAs(app: App, uid: string) {
+  d().userId = uid;
+  await press(app, await app.screen.findByRole("button", { name: KAKAO_LABEL }));
+}
+/** 학생: 닉네임(·사진)을 저장하고 users 읽기 실패 중 뒤로 가서 머리 오류 줄이 보이는 S-19 */
+async function studentHeaderErrorAfterSave(opts: { photo?: boolean } = {}) {
+  const app = await loginToStudentEdit({ photo: OLD_PHOTO });
+  await type(app, NICK, "새닉네임");
+  let newUrl: string | null = null;
+  if (opts.photo) {
+    await pressButton(app, PHOTO);
+    await app.lib.waitFor(() => expect(d().uploads).toHaveLength(1), { timeout: 3000 });
+    newUrl = publicUrlOf(d().uploads[0]!.path);
+  }
+  await pressButton(app, SAVE);
+  await app.screen.findByText(SAVED_TEXT, {}, { timeout: 3000 });
+  d().failing = (table) => table === "users";
+  await pressBack(app);
+  await app.lib.waitFor(() => expect(textNodes(app, HEADER_ERROR).length).toBeGreaterThan(0), {
+    timeout: 3000,
+  });
+  expect(rowButtons(app, S19_EDIT).length).toBeGreaterThan(0);
+  return { app, newUrl };
+}
+
+describe("#142 완료 조건 8·13 (QA 추가) 머리 오류 줄 [다시 시도]·로그아웃·다른 사용자 경계 — AUTH-06, AUTH-07, TRN-01", () => {
+  it("AUTH-06 학생: 머리 오류 줄 [다시 시도]가 성공하면 오류 줄이 사라지고 머리에 저장한 닉네임·사진", async () => {
+    const { app, newUrl } = await studentHeaderErrorAfterSave({ photo: true });
+    d().failing = null;
+    await pressButton(app, RETRY);
+    await app.lib.waitFor(() => expect(meHeader(app, "새닉네임", "학생")).not.toBeNull(), {
+      timeout: 3000,
+    });
+    expect(textNodes(app, HEADER_ERROR)).toHaveLength(0);
+    expect(photoUris(meHeader(app, "새닉네임", "학생") as Node)).toEqual([newUrl]);
+    expect(textNodes(app, MY_NICK)).toHaveLength(0);
+    expect(app.screen.queryAllByText(LANDING_ERROR)).toHaveLength(0);
+  });
+  it("AUTH-06 학생: [다시 시도]가 또 실패하면 첫 화면 오류로 가지 않고 S-19에 오류 줄·줄·[로그아웃]이 남는다", async () => {
+    const { app } = await studentHeaderErrorAfterSave();
+    await pressButton(app, RETRY);
+    await flush(app);
+    await flush(app);
+    expect(app.screen.queryAllByText(LANDING_ERROR)).toHaveLength(0);
+    expect(textNodes(app, HEADER_ERROR).length).toBeGreaterThan(0);
+    expect(rowButtons(app, S19_EDIT).length).toBeGreaterThan(0);
+    expect(buttons(app, LOGOUT).length).toBeGreaterThan(0);
+    // 다음에 성공하면 돌아온다
+    d().failing = null;
+    await pressButton(app, RETRY);
+    await app.lib.waitFor(() => expect(meHeader(app, "새닉네임", "학생")).not.toBeNull(), {
+      timeout: 3000,
+    });
+    expect(textNodes(app, HEADER_ERROR)).toHaveLength(0);
+  });
+  it("TRN-01 트레이너: T-23 머리 오류 줄 [다시 시도]가 성공하면 머리에 저장한 이름·사진", async () => {
+    const app = await loginToT03({ photo: OLD_PHOTO });
+    await type(app, NAME, "바뀐 이름");
+    await pressButton(app, PHOTO);
+    await app.lib.waitFor(() => expect(d().uploads).toHaveLength(1), { timeout: 3000 });
+    const newUrl = publicUrlOf(d().uploads[0]!.path);
+    await pressButton(app, SAVE);
+    await app.screen.findByText(SAVED_TEXT, {}, { timeout: 3000 });
+    d().failing = (table) => table === "users" || table === "trainer_profiles";
+    await pressBack(app);
+    await app.lib.waitFor(() => expect(textNodes(app, HEADER_ERROR).length).toBeGreaterThan(0), {
+      timeout: 3000,
+    });
+    expect(rowButtons(app, T23_SHARE).length).toBeGreaterThan(0);
+    d().failing = null;
+    await pressButton(app, RETRY);
+    await app.lib.waitFor(() => expect(meHeader(app, "바뀐 이름", "트레이너")).not.toBeNull(), {
+      timeout: 3000,
+    });
+    expect(textNodes(app, HEADER_ERROR)).toHaveLength(0);
+    expect(photoUris(meHeader(app, "바뀐 이름", "트레이너") as Node)).toEqual([newUrl]);
+  });
+  it("AUTH-07 머리 오류 줄이 뜬 채 로그아웃하고 같은 사람으로 다시 로그인하면 오류 줄 없이 저장된 값", async () => {
+    const { app } = await studentHeaderErrorAfterSave();
+    d().failing = null;
+    await logoutToC02(app);
+    expect(textNodes(app, HEADER_ERROR)).toHaveLength(0);
+    await loginAgainAs(app, ME);
+    await openMeTab(app, S19_EDIT);
+    await app.lib.waitFor(() => expect(meHeader(app, "새닉네임", "학생")).not.toBeNull(), {
+      timeout: 3000,
+    });
+    expect(textNodes(app, HEADER_ERROR)).toHaveLength(0);
+  });
+  it("AUTH-07 머리 오류 줄이 뜬 채 로그아웃하고 다른 학생으로 로그인하면 앞 사용자의 닉네임·사진·오류 줄이 남지 않는다", async () => {
+    const { app } = await studentHeaderErrorAfterSave({ photo: true });
+    d().failing = null;
+    await logoutToC02(app);
+    await loginAgainAs(app, OTHER_STUDENT);
+    await openMeTab(app, S19_EDIT);
+    await app.lib.waitFor(() => expect(meHeader(app, "다른학생", "학생")).not.toBeNull(), {
+      timeout: 3000,
+    });
+    expect(textNodes(app, HEADER_ERROR)).toHaveLength(0);
+    expect(textNodes(app, "새닉네임")).toHaveLength(0);
+    expect(textNodes(app, MY_NICK)).toHaveLength(0);
+    expect(photoUris(meHeader(app, "다른학생", "학생") as Node)).toEqual([]);
+  });
+  it("AUTH-07 AUTH-02 앞 사용자의 다시 읽기 실패 뒤 다른 학생의 첫 읽기가 실패하면 앞 값이 아니라 첫 화면 오류, 다시 시도하면 그 학생의 S-19", async () => {
+    const { app } = await studentHeaderErrorAfterSave();
+    await logoutToC02(app);
+    // users 읽기는 계속 실패한다
+    await loginAgainAs(app, OTHER_STUDENT);
+    await app.screen.findByText(LANDING_ERROR, {}, { timeout: 3000 });
+    expect(textNodes(app, "새닉네임")).toHaveLength(0);
+    expect(textNodes(app, MY_NICK)).toHaveLength(0);
+    expect(rowButtons(app, S19_EDIT)).toHaveLength(0);
+    d().failing = null;
+    await pressButton(app, RETRY);
+    await openMeTab(app, S19_EDIT);
+    await app.lib.waitFor(() => expect(meHeader(app, "다른학생", "학생")).not.toBeNull(), {
+      timeout: 3000,
+    });
+    expect(textNodes(app, HEADER_ERROR)).toHaveLength(0);
+    expect(textNodes(app, "새닉네임")).toHaveLength(0);
+  });
+});
