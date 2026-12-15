@@ -1788,4 +1788,30 @@ describe("#134 완료 조건 10 로그아웃 뒤 같은 기기(앱을 끄지 않
     expect(s19Header(app, NICK[S.S1] as string)).not.toBeNull();
     expect(buttons(app, T23_SHARE).filter((b) => !isTab(b))).toHaveLength(0);
   });
+  // QA 판정 때 더함: 완료 조건 10의 "S-04·S-05" 중 S-05 갈래(수강 관계가 없는 학생)
+  it("AUTH-07 트레이너 로그아웃 → 수강 관계가 없는 학생 로그인: S-05가 열리고 [내 정보]는 S-19다", async () => {
+    const app = await loginAndOpenMe("trainer");
+    await confirmLogout(app);
+    await expectC02(app);
+    const view = viewOf(S.S1);
+    view.enrollments = [];
+    view.tickets = [];
+    view.lesson_sessions = [];
+    d().tables = view;
+    d().userId = S.S1;
+    await press(
+      app,
+      await app.screen.findByRole("button", { name: KAKAO_LABEL }, { timeout: 3000 }),
+    );
+    await app.screen.findByText(
+      "아직 수강 중인 트레이너가 없어요.",
+      { exact: false },
+      { timeout: 3000 },
+    );
+    expect(tab(app, "찾기")).toBeTruthy();
+    expect(allText(app)).not.toContain("오늘의 레슨");
+    await openMe(app);
+    expect(s19Header(app, NICK[S.S1] as string)).not.toBeNull();
+    expect(buttons(app, T23_SHARE).filter((b) => !isTab(b))).toHaveLength(0);
+  });
 });
