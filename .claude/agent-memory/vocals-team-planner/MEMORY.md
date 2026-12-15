@@ -27,3 +27,4 @@
 - (#134) "준비 중" 안내가 두 방식이다: T-23 Alert와 lib/preparing.ts. 새 화면은 어느 쪽인지 문서에 적는다.
 - (#138) 사진 실패 문구가 T-03과 C-05에서 다르다.
 - (#134) planner.scope가 node_modules 링크를 막는다. 문서 검사는 `node --experimental-strip-types scripts/check-req-trace.ts`와 메인 체크아웃 prettier로 돌린다.
+- (#142) 승인 뒤 프로필 수정은 RLS로 이미 열려 있다(trainer_profiles_update에 승인 상태 조건 없음, users는 nickname·profile_image_url 컬럼 권한). 앱 라우트 app/profile-edit.tsx만 pending으로 막혀 있었다. T-23에는 approved·suspended가 모두 온다(packages/shared/src/landing.ts).

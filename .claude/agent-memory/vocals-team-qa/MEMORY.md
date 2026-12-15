@@ -144,3 +144,8 @@
 - (#134) 동작이 뒤집히는 이슈는 예전 이슈 인수 테스트(예: 63-app "준비 중" 단정)를 먼저 grep해 같은 PR에서 고친다.
 - (#134) 앱 jest는 --verbose로 테스트별 결과가 안 나온다. 완료 조건별 개수는 `--json --outputFile=/tmp/…`로 센다.
 - (#137·#138) 판정용 worktree는 심볼릭 링크 대신 그 안에서 `pnpm install --offline --frozen-lockfile`로 node_modules를 만든다. /tmp jest·vitest 설정의 rootDir·alias가 다른 worktree를 가리킬 수 있으니 자기 경로로 바꾼 복사본을 쓴다.
+- (#142) testRouter.push는 도착 경로를 단정해 Redirect 판정에 못 쓴다. expo-router의 router.push를 쓰고 pathname을 따로 본다.
+- (#142) /tmp cp 복사본에서도 기능 코드 쓰기와 rm -rf는 훅이 막는다. 새 테스트 도우미는 이미 있는 화면 경로에 임시 *.test.tsx를 붙여 검증하고 지운다.
+- (#142) 142-app 하네스에서는 탭 포커스 복귀의 useFocusEffect 다시 읽기를 확인할 수 없다. 탭 복귀는 실기기에서 확인한다.
+- (#142) AccountProvider.refresh()가 실패하면 account가 error가 되어 역할 화면 틀이 / 로 Redirect한다. 포커스 때 다시 읽는 화면은 실패 경로 테스트를 꼭 넣는다.
+- (#142) 로그아웃 뒤 다른 사용자로 다시 로그인하는 렌더 테스트: Alert.alert 스파이 마지막 호출의 [로그아웃] onPress를 act로 부르고 d().userId를 바꾼 뒤 카카오 버튼을 다시 누른다(142-app logoutToC02).
