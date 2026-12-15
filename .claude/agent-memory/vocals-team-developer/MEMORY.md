@@ -112,3 +112,5 @@
 - (#134) Animated.Value는 useRef가 아니라 useState로 만든다.
 - (#137) worktree 테스트: jest는 modulePaths에 `<메인>/node_modules/.pnpm/node_modules`가 있어야 @babel/runtime을 찾는다. cwd는 worktree의 apps/mobile(메인 체크아웃이면 다른 브랜치 app/을 읽어 거짓 실패, /tmp면 -c를 무시).
 - (#138) RN에서 로컬 파일을 storage에 올릴 때는 ArrayBuffer로 넘긴다(Blob은 storage-js가 FormData로 바꾼다). RN Blob에는 arrayBuffer()가 없으니 FileReader.readAsArrayBuffer를 쓴다.
+- (#142) 56-static.test.ts는 .update( 바로 뒤가 객체 글자여야 컬럼을 검사한다. 쓰는 컬럼이 다르면 update 호출을 나눠 쓴다.
+- (#142) 실패해도 화면에 남아야 하는 조용한 다시 읽기는 AccountProvider.revalidate(실패 시 이전 값 유지 + revalidateFailed)를 쓴다. refresh는 실패하면 첫 화면으로 간다.

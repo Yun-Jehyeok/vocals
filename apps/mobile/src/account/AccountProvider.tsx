@@ -52,6 +52,14 @@ interface AccountContextValue {
    * 학생 화면이 '불러오는 중'으로 내려가지 않는다. 실패하면 오류 상태가 된다.
    */
   refresh: () => void;
+  /**
+   * 내 정보 화면(S-19·T-23, #142)이 돌아올 때 쓰는 조용한 다시 읽기. refresh처럼 읽는 동안 이전 값을 두고,
+   * 실패해도 이전 값을 그대로 둔다(오류 상태로 바꾸지 않아 역할 화면 틀이 첫 화면 오류로 가지 않는다).
+   * 실패는 revalidateFailed로만 알린다(design S-19 오류: 머리 자리 한 줄).
+   */
+  revalidate: () => void;
+  /** 마지막 revalidate가 실패해 이전 값을 보이는 중. 다음 읽기가 끝나면(성공·다른 읽기) 꺼진다 */
+  revalidateFailed: boolean;
 }
 
 const AccountContext = createContext<AccountContextValue | null>(null);
@@ -69,6 +77,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   // 지금 요청이 조용한 다시 읽기(refresh)인지. 다시 읽는 동안 이전 결과를 버리지 않는다
   const [quiet, setQuiet] = useState(false);
   const quietRef = useRef(false);
+  // 지금 요청이 revalidate인지(실패해도 이전 결과를 둔다)
+  const keepRef = useRef(false);
+  const [revalidateFailed, setRevalidateFailed] = useState(false);
   const latest = useRef(0);
   // 로그아웃하면 조용한 다시 읽기 중이었어도 이전 결과를 버린다(렌더 중 상태 맞추기)
   const [seenUserId, setSeenUserId] = useState(userId);
@@ -76,6 +87,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     setSeenUserId(userId);
     if (!userId) {
       setQuiet(false);
+      setRevalidateFailed(false);
       setResult(null);
     }
   }
@@ -83,14 +95,28 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!client || !userId) {
       quietRef.current = false;
+      keepRef.current = false;
       return;
     }
     const current = ++latest.current;
+    const keepOnError = keepRef.current;
     let active = true;
     const finish = (value: Resolved) => {
       if (active && current === latest.current) {
         quietRef.current = false;
+        keepRef.current = false;
         setQuiet(false);
+        if (value.status === "error" && keepOnError) {
+          // revalidate 실패: 같은 사용자의 이전 결과를 이번 요청의 결과로 둔다(#142 S-19 오류)
+          setResult((prev) =>
+            prev && prev.userId === userId
+              ? { userId, request, value: prev.value }
+              : { userId, request, value },
+          );
+          setRevalidateFailed(true);
+          return;
+        }
+        setRevalidateFailed(false);
         setResult({ userId, request, value });
       }
     };
@@ -157,11 +183,19 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(() => {
     quietRef.current = false;
+    keepRef.current = false;
     setQuiet(false);
     setRequest((n) => n + 1);
   }, []);
   const refresh = useCallback(() => {
     quietRef.current = true;
+    keepRef.current = false;
+    setQuiet(true);
+    setRequest((n) => n + 1);
+  }, []);
+  const revalidate = useCallback(() => {
+    quietRef.current = true;
+    keepRef.current = true;
     setQuiet(true);
     setRequest((n) => n + 1);
   }, []);
@@ -173,7 +207,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     return result.value;
   }, [userId, result, request, quiet]);
 
-  const value = useMemo(() => ({ account, reload, refresh }), [account, reload, refresh]);
+  const value = useMemo(
+    () => ({ account, reload, refresh, revalidate, revalidateFailed }),
+    [account, reload, refresh, revalidate, revalidateFailed],
+  );
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }
 

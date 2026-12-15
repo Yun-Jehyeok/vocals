@@ -134,6 +134,8 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
   // #85부터 알림(팀장 결정 2026-12-11 #85 (3)(4)(7), erd 8장): 기기 토큰 등록·해제와 푸시 보내기는 서버 함수
   // (register-push-token·unregister-push-token·send-pending-pushes)가 한다 — 앱은 push_tokens·notification_pushes·notifications를
   // insert·delete하지 않는다. C-06 줄 누르기·푸시 누르기의 읽음 표시는 #83과 같은 notifications update(read_at만)다. 새 쓰기 종류는 없다.
+  // #142부터 학생 프로필 수정(S-19 → 프로필 수정, 이슈 #142 완료 조건 3·5·9): users update에 nickname을 더한다
+  // (nickname·profile_image_url만). 새 쓰기 종류는 없다 — role·status 등 다른 users 컬럼은 계속 막는다.
   // 그 밖의 쓰기(upsert, 다른 테이블 쓰기)와 rpc·schema는 계속 막는다.
   const ALLOWED_WRITES = new Set([
     "insert homeworks",
@@ -155,7 +157,7 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
   /** update로 바꿀 수 있는 컬럼(#79 A6·팀장 결정 6). 승인 상태·파일럿·링크·정산·역할·상태 컬럼은 앱이 쓰지 않는다 */
   const UPDATE_COLUMNS: Record<string, string[]> = {
     trainer_profiles: ["display_name", "career", "bio", "lesson_place", "region_id", "listed"],
-    users: ["profile_image_url"],
+    users: ["nickname", "profile_image_url"], // #142 완료 조건 9: 학생 닉네임 저장
     videos: ["hidden_in_library"],
     notifications: ["read_at"],
     chat_members: ["muted", "left_at", "left_reason"],
