@@ -107,3 +107,8 @@
 - 개발 역할 훅은 불투명 쓰기 명령(python heredoc 등) 안에 "docs/" 글자가 있으면 막는다. 그런 README 수정은 Edit 도구로 한다(#124).
 - 작업 브랜치가 메인 체크아웃에 checkout돼 있으면 worktree add가 실패한다. 같은 커밋에서 --detach로 만들고 git push origin HEAD:<브랜치>로 올린다(#132).
 - mux-webhook의 console.error는 #126(Mux API 실패)이 정확히 한 번으로 판정한다. 다른 로그는 warn이나 info로 남긴다(#132).
+- (#134) 내 정보 화면(S-19·T-23)은 src/screens/me/MyInfoView.tsx를 함께 쓴다.
+- (#134) 화면 동작을 바꿀 때 인수 테스트에서 "준비 중"을 grep해 충돌을 먼저 찾는다.
+- (#134) Animated.Value는 useRef가 아니라 useState로 만든다.
+- (#137) worktree 테스트: jest는 modulePaths에 `<메인>/node_modules/.pnpm/node_modules`가 있어야 @babel/runtime을 찾는다. cwd는 worktree의 apps/mobile(메인 체크아웃이면 다른 브랜치 app/을 읽어 거짓 실패, /tmp면 -c를 무시).
+- (#138) RN에서 로컬 파일을 storage에 올릴 때는 ArrayBuffer로 넘긴다(Blob은 storage-js가 FormData로 바꾼다). RN Blob에는 arrayBuffer()가 없으니 FileReader.readAsArrayBuffer를 쓴다.
