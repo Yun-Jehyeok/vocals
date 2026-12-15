@@ -2,8 +2,13 @@
 // 머리: 사진 56 + 이름(title-1) + caption(역할, 누르는 동작 없음).
 // 묶음(묶음 제목 label ink-muted, 카드 안 ListItem 64, 아이콘 원 40 surface-sunken + 이름 body-strong + chevron-right).
 // 줄마다 role button, 이름은 줄 글자 그대로. 앱 묶음 아래(사이 24)에 [로그아웃](#134).
+// 다른 화면(프로필 수정·T-03, #142)에서 돌아와 포커스를 받으면 내 정보를 조용히 다시 읽어 머리 사진·이름을 바꾼다
+// (design 5장 #142 프로필 수정 흐름). 처음 열 때는 로그인 뒤 갈 화면을 정하며 이미 읽었으므로 다시 읽지 않는다.
+import { useFocusEffect } from "expo-router";
+import { useCallback, useRef } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAccount } from "../../account/AccountProvider";
 import type { IconName } from "../../components/Icon";
 import { Icon } from "../../components/Icon";
 import { Avatar } from "../../components/Media";
@@ -42,6 +47,7 @@ export function MyInfoView({
   groups: MyInfoGroup[];
 }) {
   const insets = useSafeAreaInsets();
+  useRefreshOnReturn();
   return (
     <ScrollView
       style={styles.screen}
@@ -95,6 +101,21 @@ export function MyInfoView({
       ))}
       <LogoutButton />
     </ScrollView>
+  );
+}
+
+/** 포커스를 다시 받을 때(첫 포커스 제외) 내 정보를 조용히 다시 읽는다(#142) */
+function useRefreshOnReturn() {
+  const { refresh } = useAccount();
+  const focusedBefore = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!focusedBefore.current) {
+        focusedBefore.current = true;
+        return;
+      }
+      refresh();
+    }, [refresh]),
   );
 }
 
