@@ -11,7 +11,7 @@
 //   findTrainerLinkSlug(text): 처음 나오는 `vocals://t/` 뒤의 slug = `[a-z0-9]+(-[a-z0-9]+)*`
 //     - 영문 소문자·숫자 덩어리를 `-` 하나로 이을 수 있다. 끝의 `-`·겹친 `--` 뒤는 slug에 넣지 않는다.
 //     - 공백·줄바꿈·문장부호·한글·영문 대문자에서 끝난다(기존과 같음). `-`로 시작하거나 slug가 없으면 null.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as shared from "@vocals/shared";
@@ -152,5 +152,55 @@ describe("#137 완료 조건 8 trainer-link.ts의 정규식·주석이 '[a-z0-9]
 describe("#137 완료 조건 9 DB slug 형식·테스트 SQL은 바뀌지 않는다 — TRN-02", () => {
   it("TRN-02 테스트 트레이너 slug는 여전히 dummy71-trainer다(supabase/test-project/)", () => {
     expect(read("supabase/test-project/trainer-mode.sql")).toContain(`'${TEST_SLUG}'`);
+  });
+});
+
+// QA 판정 때 더한 경계값 (개발 뒤, 2e311de 기준)
+describe("#137 경계값 보강 — '-' 뒤에 slug 글자가 아닌 것이 오면 그 앞에서 끝난다 — TRN-02", () => {
+  it.each([
+    ["- 뒤 영문 대문자", "vocals://t/abc-Def", "abc"],
+    ["- 뒤 밑줄", "vocals://t/abc-_x", "abc"],
+    ["- 뒤 #", "vocals://t/dummy71-trainer-#x", "dummy71-trainer"],
+    ["- 뒤 줄바꿈", "vocals://t/dummy71-trainer-\n다음 줄", "dummy71-trainer"],
+    ["한 글자 덩어리", "vocals://t/a-1", "a-1"],
+  ])("TRN-02 %s → slug", (_n, text, slug) => {
+    expect(find(text)).toBe(slug);
+  });
+});
+
+describe("#137 경계값 보강 — 테스트 프로젝트 트레이너 slug는 모두 T-05 → S-05 왕복으로 같은 slug — MKT-01, TRN-02", () => {
+  const sql = [
+    "dummy-data.sql",
+    "trainer-mode.sql",
+    "trainer-pending-mode.sql",
+    "trainer-rejected-mode.sql",
+    "app-signup-trainer-approve.sql",
+  ]
+    .map((f) => read(`supabase/test-project/${f}`))
+    .join("\n");
+  it.each([
+    "dummy63-t1",
+    "dummy63-t7",
+    "dummy63-t8",
+    "dummy71-trainer",
+    "dummy79-pending",
+    "dummy79-rejected",
+  ])("TRN-02 %s", (slug) => {
+    expect(sql).toContain(`'${slug}'`);
+    expect(find(`한소리 트레이너의 보컬 레슨이에요.\n${url(slug)}\n`)).toBe(slug);
+  });
+});
+
+describe("#137 완료 조건 9 보강 — DB slug 형식(generate_link_slug)은 그대로 16진수 12자 — TRN-02", () => {
+  it("TRN-02 마이그레이션에서 generate_link_slug는 한 번만 만들어지고 본문이 그대로다", () => {
+    const dir = resolve(ROOT, "supabase/migrations");
+    const all = readdirSync(dir)
+      .filter((f) => f.endsWith(".sql"))
+      .map((f) => readFileSync(resolve(dir, f), "utf8"))
+      .join("\n");
+    expect(all.match(/create (or replace )?function private\.generate_link_slug\(/g)).toHaveLength(
+      1,
+    );
+    expect(all).toContain("select substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)");
   });
 });
