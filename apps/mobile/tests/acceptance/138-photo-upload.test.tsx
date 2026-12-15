@@ -759,3 +759,249 @@ const BASELINE_DEPS = {
     yaml: "^1.10.3",
   },
 };
+
+// ===========================================================================
+// C8 QA 판정 보강(개발 뒤): RN Blob(arrayBuffer 없음)·크기 이중 검사·단계 밖 throw·오류 종류 정리
+// ===========================================================================
+
+interface BlobShape {
+  size?: unknown;
+  arrayBuffer?: () => Promise<ArrayBuffer>;
+}
+
+/** 로컬 파일 읽기 대역(blob 모양을 테스트가 정한다). 상태는 Android 로컬 파일처럼 0 */
+function installBlobFetch(makeBlob: () => BlobShape) {
+  globalThis.fetch = (async (input: unknown) => {
+    const url = typeof input === "string" ? input : String(input);
+    mockS().fetchUrls.push(url);
+    return {
+      ok: false,
+      status: 0,
+      url,
+      headers: { get: () => null },
+      blob: async () => makeBlob(),
+      arrayBuffer: async () => {
+        throw new TypeError("QA 대역: Response.arrayBuffer는 쓰지 않는다");
+      },
+    } as unknown as Response;
+  }) as typeof fetch;
+}
+
+function jpegBytes(length: number) {
+  const buffer = new ArrayBuffer(length);
+  if (length >= 4) new Uint8Array(buffer).set([0xff, 0xd8, 0xff, 0xe0]);
+  return buffer;
+}
+
+type ReaderPlan =
+  { kind: "load"; length: number } | { kind: "error"; error: unknown } | { kind: "throws" };
+
+/** RN FileReader 대역: readAsArrayBuffer만 있고, 비동기로 onload/onerror를 부른다 */
+function installFileReader(plan: ReaderPlan) {
+  const calls: unknown[] = [];
+  class FakeFileReader {
+    result: ArrayBuffer | null = null;
+    error: unknown = null;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    readAsArrayBuffer(blob: unknown) {
+      calls.push(blob);
+      if (plan.kind === "throws") {
+        throw new TypeError(leakyMessage("Failed to execute 'readAsArrayBuffer'"));
+      }
+      setTimeout(() => {
+        if (plan.kind === "load") {
+          this.result = jpegBytes(plan.length);
+          this.onload?.();
+        } else {
+          this.error = plan.error;
+          this.onerror?.();
+        }
+      }, 0);
+    }
+  }
+  const g = globalThis as unknown as { FileReader?: unknown };
+  const before = g.FileReader;
+  g.FileReader = FakeFileReader;
+  return {
+    calls,
+    restore: () => {
+      g.FileReader = before;
+    },
+  };
+}
+
+function lineOf(): { stage: string; kind: string } | null {
+  const m = LINE.exec(photoLines()[0] ?? "");
+  return m ? { stage: m[1]!, kind: m[2]! } : null;
+}
+
+describe("#138 C8 RN Blob에 arrayBuffer()가 없으면 FileReader.readAsArrayBuffer로 읽는다 — AUTH-06 NFR-04", () => {
+  let reader: ReturnType<typeof installFileReader> | null = null;
+  afterEach(() => {
+    reader?.restore();
+    reader = null;
+  });
+
+  it("AUTH-06 FileReader로 읽은 내용(ArrayBuffer)을 그대로 올리고 로그가 없다(상태 0)", async () => {
+    const rnBlob = { size: 8 };
+    installBlobFetch(() => rnBlob);
+    reader = installFileReader({ kind: "load", length: 8 });
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(true);
+    expect(reader.calls).toEqual([rnBlob]);
+    expect(mockS().uploads).toHaveLength(1);
+    expect(mockS().uploads[0]!.body).toBeInstanceOf(ArrayBuffer);
+    expect(bodyLength(mockS().uploads[0]!.body)).toBe(8);
+    expect(allConsoleLines()).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      "onerror(NotReadableError)",
+      {
+        kind: "error",
+        error: Object.assign(new Error(leakyMessage("read")), { name: "NotReadableError" }),
+      },
+      "NotReadableError",
+    ],
+    ["onerror(reader.error 없음)", { kind: "error", error: null }, "Error"],
+    ["readAsArrayBuffer가 바로 throw", { kind: "throws" }, "TypeError"],
+  ] as const)(
+    "AUTH-06 NFR-04 FileReader 실패(%s)는 read 단계, 오류 종류만 남고 올리지 않는다",
+    async (_name, plan, kind) => {
+      installBlobFetch(() => ({ size: 8 }));
+      reader = installFileReader(plan as ReaderPlan);
+      const { outcome } = await runPick();
+      expect(outcome.ok).toBe(false);
+      expect(photoLines()).toHaveLength(1);
+      expect(lineOf()).toEqual({ stage: "read", kind });
+      expect(mockS().uploads).toHaveLength(0);
+      expectClean(allConsoleLines());
+    },
+  );
+
+  it("AUTH-06 경계값: blob.size가 0이면 FileReader로 읽지 않고 size 실패, 올리지 않는다", async () => {
+    installBlobFetch(() => ({ size: 0 }));
+    reader = installFileReader({ kind: "load", length: 8 });
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(false);
+    expect(reader.calls).toHaveLength(0);
+    expect(lineOf()?.stage).toBe("size");
+    expect(mockS().uploads).toHaveLength(0);
+  });
+
+  it("AUTH-06 경계값: blob.size는 1바이트 이상인데 FileReader가 0바이트를 주면 size 실패, 올리지 않는다", async () => {
+    installBlobFetch(() => ({ size: 8 }));
+    reader = installFileReader({ kind: "load", length: 0 });
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(false);
+    expect(lineOf()?.stage).toBe("size");
+    expect(mockS().uploads).toHaveLength(0);
+  });
+});
+
+describe("#138 C8 크기는 blob.size와 읽은 바이트 수로 두 번 검사한다 — AUTH-06", () => {
+  it("AUTH-06 경계값: blob.size가 최대+1이면 내용을 읽지 않고 size 실패", async () => {
+    let read = 0;
+    installBlobFetch(() => ({
+      size: PROFILE_IMAGE_MAX_BYTES + 1,
+      arrayBuffer: async () => {
+        read += 1;
+        return jpegBytes(8);
+      },
+    }));
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(false);
+    expect(read).toBe(0);
+    expect(lineOf()?.stage).toBe("size");
+    expect(mockS().uploads).toHaveLength(0);
+  });
+
+  it("AUTH-06 경계값: blob.size는 정상이어도 읽은 바이트가 최대+1이면 size 실패", async () => {
+    installBlobFetch(() => ({
+      size: 8,
+      arrayBuffer: async () => jpegBytes(PROFILE_IMAGE_MAX_BYTES + 1),
+    }));
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(false);
+    expect(lineOf()?.stage).toBe("size");
+    expect(mockS().uploads).toHaveLength(0);
+  });
+
+  it("AUTH-06 경계값: blob.size가 정확히 최대이고 읽은 바이트도 최대면 올린다", async () => {
+    installBlobFetch(() => ({
+      size: PROFILE_IMAGE_MAX_BYTES,
+      arrayBuffer: async () => jpegBytes(PROFILE_IMAGE_MAX_BYTES),
+    }));
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(true);
+    expect(mockS().uploads).toHaveLength(1);
+  });
+
+  it("AUTH-06 blob.size가 숫자가 아니어도(없음) 읽은 내용이 1바이트 이상이면 올린다", async () => {
+    installBlobFetch(() => ({ arrayBuffer: async () => jpegBytes(8) }));
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(true);
+    expect(mockS().uploads).toHaveLength(1);
+    expect(allConsoleLines()).toHaveLength(0);
+  });
+});
+
+describe("#138 C8 단계 밖 throw는 upload로 분류하고 오류 종류만 남긴다 — AUTH-06 NFR-04", () => {
+  function withStorage(patch: Record<string, unknown>) {
+    const s = mockS();
+    const original = s.client.storage.from.bind(s.client.storage);
+    (s.client.storage as unknown as { from: unknown }).from = (bucket: string) => ({
+      ...original(bucket),
+      ...patch,
+    });
+  }
+
+  it("AUTH-06 NFR-04 공개 주소 만들기(getPublicUrl)가 throw하면 upload 단계 한 줄이고 throw한다(주소·경로 없음)", async () => {
+    withStorage({
+      getPublicUrl: () => {
+        throw new Error(leakyMessage("public url"));
+      },
+    });
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(false);
+    expect(photoLines()).toHaveLength(1);
+    expect(lineOf()).toEqual({ stage: "upload", kind: "Error" });
+    expectClean(allConsoleLines());
+  });
+
+  it.each([
+    [
+      "이름이 Error이고 statusCode만 있는 storage 오류",
+      Object.assign(new Error(leakyMessage("x")), { statusCode: "413" }),
+      "413",
+    ],
+    ["Error가 아닌 문자열(경로 포함)", `${SAVED_URI} ${USER_ID}`, "unknown"],
+    [
+      "이름에 경로·공백·기호가 섞인 오류",
+      Object.assign(new Error("x"), { name: "Storage/Api Error: file://x" }),
+      "StorageApiErrorfilex",
+    ],
+    [
+      "이름이 40자를 넘는 오류",
+      Object.assign(new Error("x"), { name: "A".repeat(60) }),
+      "A".repeat(40),
+    ],
+  ] as const)(
+    "NFR-04 storage 업로드 오류(%s): <오류 이름>은 영문·숫자·_ 40자까지의 종류만이다",
+    async (_name, error, kind) => {
+      withStorage({
+        upload: async (path: string, body: unknown, options?: Record<string, unknown>) => {
+          mockS().uploads.push({ bucket: BUCKET, path, body, options });
+          return { data: null, error };
+        },
+      });
+      const { outcome } = await runPick();
+      expect(outcome.ok).toBe(false);
+      expect(photoLines()).toHaveLength(1);
+      expect(lineOf()).toEqual({ stage: "upload", kind });
+      expectClean(allConsoleLines());
+    },
+  );
+});
