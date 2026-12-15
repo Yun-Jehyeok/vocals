@@ -2,6 +2,7 @@
 // - 가입: 서버 함수 complete-signup을 한 번 부른다(users·trainer_profiles·사업자 정보를 서버가 한 번에 만든다).
 // - 사진: 기기에서 고르기 → 긴 변 1024px JPEG로 줄이기 → profile-images/<내 id>/<무작위 32자>.jpg로 올리기 → 공개 주소.
 // 오류 메시지·코드는 화면에 쓰지 않고 로그에도 남기지 않는다(닉네임·사업자등록번호·사진 주소는 개인정보).
+// 사진 올리기가 실패하면 실패 단계와 오류 종류만 한 줄 남긴다(#138).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BusinessType } from "@vocals/shared";
 import {
@@ -54,9 +55,84 @@ export interface UploadedPhoto {
   url: string;
 }
 
+/** 사진 올리기 단계(#138). 실패 로그의 stage 값이다 */
+type PhotoStage = "manipulate" | "save" | "read" | "size" | "upload";
+
+/** 단계와 오류 종류를 들고 가는 실패. 화면은 catch만 하고 이 값을 쓰지 않는다 */
+class PhotoUploadError extends Error {
+  constructor(
+    readonly stage: PhotoStage,
+    readonly kind: string,
+  ) {
+    super(`photo ${stage}`);
+    this.name = "PhotoUploadError";
+  }
+}
+
+/**
+ * 오류 종류만 뽑는다(#138, NFR-04): Error의 name(영문·숫자·_ 40자까지), 없거나 그냥 "Error"면 storage 오류의 상태 코드.
+ * message는 보지 않는다(파일 경로·사진 주소·사용자 id가 들어 있을 수 있다).
+ */
+function errorKind(error: unknown): string {
+  const e = (typeof error === "object" && error !== null ? error : {}) as {
+    name?: unknown;
+    statusCode?: unknown;
+    status?: unknown;
+  };
+  const clean = (v: unknown) =>
+    typeof v === "string" || typeof v === "number"
+      ? String(v)
+          .replace(/[^A-Za-z0-9_]/g, "")
+          .slice(0, 40)
+      : "";
+  const name = clean(e.name);
+  if (name && name !== "Error") return name;
+  return clean(e.statusCode) || clean(e.status) || name || "unknown";
+}
+
+/** 한 단계를 돌리고, 실패하면 그 단계 이름을 붙여 다시 던진다 */
+async function stage<T>(name: PhotoStage, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof PhotoUploadError) throw error;
+    throw new PhotoUploadError(name, errorKind(error));
+  }
+}
+
+/** 크기 검사(0바이트·최대 초과). 종류는 고정 값이고 바이트 수는 남기지 않는다 */
+function checkSize(byteLength: number): void {
+  if (byteLength <= 0) throw new PhotoUploadError("size", "empty");
+  if (byteLength > PROFILE_IMAGE_MAX_BYTES) throw new PhotoUploadError("size", "too_large");
+}
+
+interface LocalBlob {
+  size: number;
+  arrayBuffer?: () => Promise<ArrayBuffer>;
+}
+
+/**
+ * 읽은 파일 내용을 ArrayBuffer로. RN의 Blob에는 arrayBuffer()가 없어 FileReader로 읽는다.
+ * storage에는 ArrayBuffer로 올린다(RN에서 Blob을 넘기면 FormData로 바뀌어 내용이 빠진다).
+ */
+function blobBytes(blob: LocalBlob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error ?? new Error("read"));
+    reader.readAsArrayBuffer(blob as unknown as Blob);
+  });
+}
+
 /**
  * 사진을 고르고 줄여 올린다. 고르기를 취소하면 null, 실패하면 throw.
  * 기기 사진 고르기는 시스템 선택기를 쓰므로 미리 권한을 묻지 않는다.
+ * 실패하면 console에 한 줄만 남긴다(#138, AUTH-06·NFR-04): `[photo] upload failed at <stage>: <오류 종류>`.
+ *   stage: manipulate(renderAsync)·save(saveAsync)·read(파일 읽기)·size(0바이트·최대 초과)·upload(storage).
+ *   사진 주소·파일 경로·사용자 id·토큰·오류 message는 남기지 않는다.
+ * 로컬 파일은 숙제 영상(video/upload.ts)처럼 fetch(uri).blob()으로 읽고 응답 상태(ok)는 보지 않는다
+ * (Android 로컬 파일은 상태 0으로 올 수 있다). 내용 크기로만 판단한다.
  */
 export async function pickAndUploadProfilePhoto(
   client: SupabaseClient,
@@ -74,33 +150,47 @@ export async function pickAndUploadProfilePhoto(
   if (!asset) return null;
   onUploadStart();
 
-  const context = ImageManipulator.manipulate(asset.uri);
-  const longEdge = Math.max(asset.width ?? 0, asset.height ?? 0);
-  if (longEdge > PROFILE_IMAGE_MAX_EDGE) {
-    context.resize(
-      (asset.width ?? 0) >= (asset.height ?? 0)
-        ? { width: PROFILE_IMAGE_MAX_EDGE }
-        : { height: PROFILE_IMAGE_MAX_EDGE },
+  try {
+    const rendered = await stage("manipulate", async () => {
+      const context = ImageManipulator.manipulate(asset.uri);
+      const longEdge = Math.max(asset.width ?? 0, asset.height ?? 0);
+      if (longEdge > PROFILE_IMAGE_MAX_EDGE) {
+        context.resize(
+          (asset.width ?? 0) >= (asset.height ?? 0)
+            ? { width: PROFILE_IMAGE_MAX_EDGE }
+            : { height: PROFILE_IMAGE_MAX_EDGE },
+        );
+      }
+      return await context.renderAsync();
+    });
+    const saved = await stage("save", () =>
+      rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 }),
     );
-  }
-  const rendered = await context.renderAsync();
-  const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
 
-  const file = await fetch(saved.uri);
-  if (!file.ok) throw new Error("photo read");
-  const bytes = await file.arrayBuffer();
-  if (bytes.byteLength === 0 || bytes.byteLength > PROFILE_IMAGE_MAX_BYTES) {
-    throw new Error("photo size");
-  }
+    const blob = await stage(
+      "read",
+      async () => (await (await fetch(saved.uri)).blob()) as unknown as LocalBlob,
+    );
+    checkSize(blob.size);
+    const bytes = await stage("read", () => blobBytes(blob));
+    checkSize(bytes.byteLength);
 
-  const path = profileImagePath(userId, randomFileId());
-  const bucket = client.storage.from(PROFILE_IMAGE_BUCKET);
-  const { error } = await bucket.upload(path, bytes, {
-    contentType: "image/jpeg",
-    upsert: false,
-  });
-  if (error) throw new Error("upload failed");
-  return { path, url: bucket.getPublicUrl(path).data.publicUrl };
+    const path = profileImagePath(userId, randomFileId());
+    const bucket = client.storage.from(PROFILE_IMAGE_BUCKET);
+    await stage("upload", async () => {
+      const { error } = await bucket.upload(path, bytes, {
+        contentType: "image/jpeg",
+        upsert: false,
+      });
+      if (error) throw error;
+    });
+    return { path, url: bucket.getPublicUrl(path).data.publicUrl };
+  } catch (error) {
+    const failure =
+      error instanceof PhotoUploadError ? error : new PhotoUploadError("upload", errorKind(error));
+    console.warn(`[photo] upload failed at ${failure.stage}: ${failure.kind}`);
+    throw failure;
+  }
 }
 
 /** 쓰지 않게 된 내 사진 파일을 지운다. 실패해도 화면 흐름은 막지 않는다(남은 파일은 내 폴더 안에 있다) */

@@ -1,0 +1,2 @@
+{"ts":"2026-12-15T05:21:01.766Z","session":"447db318","event":"block","rule":"qa.scope","role":"qa","tool":"Bash","target":"apps/mobile/package.json"}
+{"ts":"2026-12-15T05:22:27.436Z","session":"447db318","event":"block","rule":"qa.scope","role":"qa","tool":"Bash","target":"supabase/node_modules"}
