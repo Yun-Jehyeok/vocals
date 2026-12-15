@@ -17,16 +17,17 @@ export async function saveStudentProfile(
     photo: { url: string; previousUrl: string | null } | null;
   },
 ): Promise<void> {
-  must(
-    await client
-      .from("users")
-      .update(
-        input.photo
-          ? { nickname: input.nickname, profile_image_url: input.photo.url }
-          : { nickname: input.nickname },
-      )
-      .eq("id", userId),
-  );
+  // 쓰는 컬럼이 코드에서 바로 보이게(#56 정적 검사) 사진을 바꿨을 때와 아닐 때를 나눠 쓴다
+  if (input.photo) {
+    must(
+      await client
+        .from("users")
+        .update({ nickname: input.nickname, profile_image_url: input.photo.url })
+        .eq("id", userId),
+    );
+  } else {
+    must(await client.from("users").update({ nickname: input.nickname }).eq("id", userId));
+  }
   if (input.photo) {
     const oldPath = profileImagePathFromUrl(input.photo.previousUrl, userId);
     if (oldPath) await removeProfilePhoto(client, oldPath);
