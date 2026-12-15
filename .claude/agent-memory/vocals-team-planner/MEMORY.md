@@ -23,3 +23,7 @@
 - (#122) 테스트 프로젝트에서 "앱으로 가입한 PM"을 대상으로 하는 SQL은 app-signup-* 이름을 쓴다. 모드 파일 상태면 그 모드의 cleanup 이름을 알려 주며 멈추고, 되돌리기는 app-signup-cleanup.sql이 맡는다. 승인 SQL은 운영 승인 규칙을 따르되 이미 approved면 오류 없이 끝낸다.
 - 이 세션의 gh issue/gh pr은 GraphQL 403으로 막힌다. gh api REST로 이슈·PR을 다룬다(#129).
 - join-trainer-link: 볼 수 없는 트레이너는 link_unavailable, approved인데 is_pilot=false면 not_pilot. 파일럿 지정 전 합류는 not_pilot으로 쓴다(#124).
+- (#134) 로그아웃 전용 요구사항 ID가 없어 AUTH-07로 추적한다.
+- (#134) "준비 중" 안내가 두 방식이다: T-23 Alert와 lib/preparing.ts. 새 화면은 어느 쪽인지 문서에 적는다.
+- (#138) 사진 실패 문구가 T-03과 C-05에서 다르다.
+- (#134) planner.scope가 node_modules 링크를 막는다. 문서 검사는 `node --experimental-strip-types scripts/check-req-trace.ts`와 메인 체크아웃 prettier로 돌린다.
