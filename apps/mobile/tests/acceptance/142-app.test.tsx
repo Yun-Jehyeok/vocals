@@ -1508,3 +1508,112 @@ describe("#142 완료 조건 17 rejected 트레이너는 지금처럼 T-03을 �
     }
   });
 });
+
+// ===========================================================================
+// QA 추가(판정, 개발 뒤): 돌아올 때 다시 읽기 실패, 앞 사진 지우기의 경로 안전
+// ===========================================================================
+
+const LANDING_ERROR = "가입 상태를 불러오지 못했어요";
+
+// 근거: docs/design.md S-19 "오류(내 정보를 못 읽음): 머리 자리에만 한 줄 … 화면 전체 StateView로 바꾸지 않는다
+// (못 읽어도 로그아웃은 할 수 있어야 한다). 줄·[로그아웃]은 그대로." + design 5장 #142 흐름 "S-19·T-23은 포커스를 받을 때
+// 내 정보를 다시 읽어 머리 사진·이름을 바꾼다". 다시 읽기가 실패해도 내 정보 화면(탭·줄·[로그아웃])에 남아야 한다.
+// 머리는 앞 값을 두거나 머리 자리 오류 한 줄 중 어느 쪽도 받는다.
+describe("#142 완료 조건 8·15 (QA 추가) 돌아올 때 내 정보 다시 읽기가 실패해도 S-19·T-23에 남는다 — AUTH-06, TRN-01", () => {
+  it("AUTH-06 학생: 저장 → users 읽기 실패 중 뒤로 가기 → S-19(줄·[로그아웃]·탭바)에 남고 첫 화면 오류로 가지 않는다", async () => {
+    const app = await loginToStudentEdit();
+    await type(app, NICK, "새닉네임");
+    await pressButton(app, SAVE);
+    await app.screen.findByText(SAVED_TEXT, {}, { timeout: 3000 });
+    d().failing = (table) => table === "users";
+    await pressBack(app);
+    await flush(app);
+    await flush(app);
+    expect(app.screen.queryAllByText(LANDING_ERROR)).toHaveLength(0);
+    expect(rowButtons(app, S19_EDIT).length).toBeGreaterThan(0);
+    expect(buttons(app, LOGOUT).length).toBeGreaterThan(0);
+    expect(tab(app, ME_TAB)).toBeTruthy();
+  });
+  it("TRN-01 트레이너: T-03 저장 → 읽기 실패 중 뒤로 가기 → T-23(줄·[로그아웃])에 남고 첫 화면 오류로 가지 않는다", async () => {
+    const app = await loginToT03();
+    await type(app, NAME, "바뀐 이름");
+    await pressButton(app, SAVE);
+    await app.screen.findByText(SAVED_TEXT, {}, { timeout: 3000 });
+    d().failing = (table) => table === "users" || table === "trainer_profiles";
+    await pressBack(app);
+    await flush(app);
+    await flush(app);
+    expect(app.screen.queryAllByText(LANDING_ERROR)).toHaveLength(0);
+    expect(rowButtons(app, T23_SHARE).length).toBeGreaterThan(0);
+    expect(buttons(app, LOGOUT).length).toBeGreaterThan(0);
+  });
+});
+
+// 근거: 이슈 #142 완료 조건 5·13 "앞의 사진 파일은 지워진다", packages/shared profileImagePathFromUrl 주석
+// "내 폴더의 주소가 아니면 null(남의 파일·바깥 주소는 지우지 않는다)", docs/decisions.md 팀장 결정 4(#79).
+// 저장된 앞 주소가 내 폴더 밖(남의 폴더·'..'·다른 호스트)이면 저장은 되고 지우기는 하지 않는다.
+const UNSAFE_PREVIOUS: [string, string][] = [
+  ["다른 학생 폴더", publicUrlOf(`${OTHER_STUDENT}/their-photo.jpg`)],
+  ["내 폴더에서 '..'로 남의 폴더", publicUrlOf(`${ME}/../${OTHER_STUDENT}/their-photo.jpg`)],
+  ["내 폴더 '..' 파일 이름", publicUrlOf(`${ME}/..`)],
+  [
+    "닮은 호스트",
+    `https://qa142testref.supabase.co.evil.example/storage/v1/object/public/profile-images/${ME}/a.jpg`,
+  ],
+  ["버킷 밖 주소", `${TEST_SUPABASE_URL}/storage/v1/object/public/other-bucket/${ME}/a.jpg`],
+];
+describe("#142 완료 조건 5·13 (QA 추가) 앞 사진 지우기는 내 폴더 안 파일만 — AUTH-06, AUTH-07, TRN-01", () => {
+  it.each(UNSAFE_PREVIOUS)(
+    "AUTH-07 학생: 앞 주소가 %s이면 새 사진은 저장되고 지우기는 없다",
+    async (_n, previous) => {
+      const app = await loginToStudentEdit({ photo: previous });
+      await pressButton(app, PHOTO);
+      await app.lib.waitFor(() => expect(d().uploads).toHaveLength(1), { timeout: 3000 });
+      const up = d().uploads[0]!;
+      await pressButton(app, SAVE);
+      await app.lib.waitFor(
+        () => expect(userRowOf(ME).profile_image_url).toBe(publicUrlOf(up.path)),
+        { timeout: 3000 },
+      );
+      await app.screen.findByText(SAVED_TEXT, {}, { timeout: 3000 });
+      await flush(app);
+      expect(removedPaths()).toEqual([]);
+    },
+  );
+  it.each(UNSAFE_PREVIOUS)(
+    "TRN-01 트레이너 T-03: 앞 주소가 %s이면 새 사진은 저장되고 지우기는 없다",
+    async (_n, previous) => {
+      const app = await loginToT03({ photo: previous });
+      await pressButton(app, PHOTO);
+      await app.lib.waitFor(() => expect(d().uploads).toHaveLength(1), { timeout: 3000 });
+      const up = d().uploads[0]!;
+      await pressButton(app, SAVE);
+      await app.lib.waitFor(
+        () => expect(userRowOf(ME).profile_image_url).toBe(publicUrlOf(up.path)),
+        { timeout: 3000 },
+      );
+      await app.screen.findByText(SAVED_TEXT, {}, { timeout: 3000 });
+      await flush(app);
+      expect(removedPaths()).toEqual([]);
+    },
+  );
+  it("AUTH-06 학생: 저장 전에 사진을 두 번 고르면 첫 사진(내 폴더)만 지우고 저장된 앞 사진은 저장 뒤에 지운다", async () => {
+    const app = await loginToStudentEdit({ photo: OLD_PHOTO });
+    await pressButton(app, PHOTO);
+    await app.lib.waitFor(() => expect(d().uploads).toHaveLength(1), { timeout: 3000 });
+    await pressButton(app, PHOTO);
+    await app.lib.waitFor(() => expect(d().uploads).toHaveLength(2), { timeout: 3000 });
+    const first = d().uploads[0]!;
+    const second = d().uploads[1]!;
+    await app.lib.waitFor(() => expect(removedPaths()).toContain(first.path), { timeout: 3000 });
+    expect(removedPaths()).not.toContain(OLD_PATH);
+    await pressButton(app, SAVE);
+    await app.lib.waitFor(
+      () => expect(userRowOf(ME).profile_image_url).toBe(publicUrlOf(second.path)),
+      { timeout: 3000 },
+    );
+    await app.lib.waitFor(() => expect(removedPaths()).toContain(OLD_PATH), { timeout: 3000 });
+    expect(removedPaths()).not.toContain(second.path);
+    for (const path of removedPaths()) expect(path).toMatch(new RegExp(`^${ME}/[^/]+$`));
+  });
+});
