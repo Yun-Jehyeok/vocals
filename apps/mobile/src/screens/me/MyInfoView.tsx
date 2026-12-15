@@ -1,0 +1,157 @@
+// 내 정보 화면 틀 — T-23(#81 최소)·S-19(#134 최소)가 같이 쓴다(design S-19 "T-23과 같은 컴포넌트·같은 모양").
+// 머리: 사진 56 + 이름(title-1) + caption(역할, 누르는 동작 없음).
+// 묶음(묶음 제목 label ink-muted, 카드 안 ListItem 64, 아이콘 원 40 surface-sunken + 이름 body-strong + chevron-right).
+// 줄마다 role button, 이름은 줄 글자 그대로. 앱 묶음 아래(사이 24)에 [로그아웃](#134).
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { IconName } from "../../components/Icon";
+import { Icon } from "../../components/Icon";
+import { Avatar } from "../../components/Media";
+import { colors, radii, sizes, spacing, typography, withWeight } from "../../theme";
+import { LogoutButton } from "./LogoutButton";
+
+export interface MyInfoRow {
+  label: string;
+  icon: IconName;
+  /** 없으면 "준비 중이에요" 안내만 */
+  onPress?: () => void;
+}
+
+export interface MyInfoGroup {
+  title: string;
+  rows: MyInfoRow[];
+}
+
+/** 아직 열리지 않은 줄(T-23·S-19 같은 문구) */
+export function showMenuPreparing() {
+  Alert.alert("준비 중이에요", "이 메뉴는 아직 열리지 않았어요.");
+}
+
+export function MyInfoView({
+  name,
+  caption,
+  imageUrl,
+  fallback,
+  groups,
+}: {
+  name: string;
+  caption: string;
+  imageUrl: string | null;
+  /** 사진이 없을 때: initials 글자(T-23) 또는 user 아이콘 기본 모양(S-19) */
+  fallback: { kind: "initials"; text: string } | { kind: "icon" };
+  groups: MyInfoGroup[];
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: insets.top + spacing.space6, paddingBottom: spacing.space8 },
+      ]}
+    >
+      <View style={styles.header}>
+        {imageUrl || fallback.kind === "initials" ? (
+          <Avatar
+            imageUrl={imageUrl}
+            text={fallback.kind === "initials" ? fallback.text : ""}
+            size={56}
+          />
+        ) : (
+          <DefaultPhoto />
+        )}
+        <View style={styles.headerMain}>
+          <Text accessibilityRole="header" style={styles.name}>
+            {name}
+          </Text>
+          <Text style={styles.caption}>{caption}</Text>
+        </View>
+      </View>
+      {groups.map((group) => (
+        <View key={group.title} style={styles.group}>
+          <Text style={styles.groupTitle}>{group.title}</Text>
+          <View style={styles.card}>
+            {group.rows.map((row, i) => (
+              <Pressable
+                key={row.label}
+                accessibilityRole="button"
+                accessibilityLabel={row.label}
+                onPress={row.onPress ?? showMenuPreparing}
+                style={({ pressed }) => [
+                  styles.row,
+                  i > 0 && styles.divider,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.iconCircle}>
+                  <Icon name={row.icon} size={20} color={colors.ink} />
+                </View>
+                <Text style={styles.rowLabel}>{row.label}</Text>
+                <Icon name="chevron-right" color={colors.lineControl} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ))}
+      <LogoutButton />
+    </ScrollView>
+  );
+}
+
+/** 사진 없음 기본 모양(S-19): neutral-soft 원 + user 28 ink-muted. 장식이라 읽지 않는다 */
+function DefaultPhoto() {
+  return (
+    <View
+      style={styles.defaultPhoto}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Icon name="user" size={28} color={colors.inkMuted} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.surfaceSunken },
+  content: { paddingHorizontal: spacing.screenX, gap: spacing.space6 },
+  header: { flexDirection: "row", alignItems: "center", gap: spacing.space3 },
+  headerMain: { flex: 1, gap: 2 },
+  name: { ...typography.title1, color: colors.ink },
+  caption: { ...typography.caption, color: colors.inkMuted },
+  defaultPhoto: {
+    width: 56,
+    height: 56,
+    borderRadius: radii.radiusFull,
+    backgroundColor: colors.neutralSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  group: { gap: spacing.space2 },
+  groupTitle: { ...withWeight(typography.label, "500"), color: colors.inkMuted },
+  card: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.radiusLg,
+    overflow: "hidden",
+  },
+  row: {
+    minHeight: sizes.listItemMin,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.space3,
+    paddingVertical: spacing.space3,
+    paddingHorizontal: spacing.space4,
+  },
+  divider: { borderTopWidth: 1, borderTopColor: colors.line },
+  pressed: { opacity: 0.85 },
+  iconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.radiusFull,
+    backgroundColor: colors.surfaceSunken,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rowLabel: { ...typography.bodyStrong, color: colors.ink, flex: 1 },
+});
