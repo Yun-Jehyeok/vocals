@@ -17,7 +17,9 @@
 //   촬영 옵션 videoMaxDuration = 300(초), mediaTypes는 영상("videos" 또는 ["videos"] 또는 MediaTypeOptions.Videos).
 //   결과 asset.duration은 expo-image-picker 문서대로 밀리초다(312000 = 5분 12초). 길이 판정은 @vocals/shared allowedVideoDurationSec(초).
 // 업로드(NFR-03, tech-stack 3.3 "앱이 받은 업로드 주소로 파일을 나눠 보내고 … 마지막으로 받아들여진 곳부터"): 전역 fetch로 보낸다.
-//   - 파일 읽기: fetch(asset.uri) → .blob() → blob.slice(start, end). (대역의 Blob은 size·slice만 있다)
+//   - 파일 읽기(#145로 바뀜): expo-file-system File(asset.uri)로 연다. 대역(jest.mock)은 file:///qa76/* 를 FILE_SIZE 바이트 파일로 두고
+//     open()의 readBytes(n)이 offset부터 n바이트(끝에서 잘림)를 준다. 로컬 fetch는 실기기(#145)처럼 404 "File not found"이고
+//     부르면 localFetches에 남는다(0회여야 한다). 조각 본문 길이는 Content-Range 길이와 같아야 한다(bodyViolations).
 //   - 조각 보내기: PUT <upload_url>, 헤더 Content-Range "bytes <첫>-<끝>/<전체>". 조각은 32 MiB 이하(이 테스트 파일은 100 MiB라 여러 조각).
 //     받는 쪽(Mux direct upload = GCS 재개 업로드)은 덜 받았으면 308 + 헤더 Range "bytes=0-<받은 끝>", 다 받으면 200으로 답한다.
 //   - 끊김(fetch가 TypeError로 실패): "다시 연결하는 중"을 보이고, 같은 upload_url로 이어 보낸다. 받은 곳을 먼저 물어도 된다
@@ -53,6 +55,7 @@ jest.mock("expo-secure-store", () => mockSecureStoreModule());
 jest.mock("@react-native-async-storage/async-storage", () => mockAsyncStorageModule());
 jest.mock("expo-image-picker", () => mockImagePickerModule());
 jest.mock("expo-video", () => mockExpoVideoModule(), { virtual: true });
+jest.mock("expo-file-system", () => mockFileSystemModule());
 
 process.env.TZ = "UTC";
 
@@ -450,6 +453,12 @@ function createDoubles() {
     dataPutCount: 0,
     /** Content-Range가 받은 끝 + 1에서 시작하지 않은 조각 */
     rangeViolations: [] as string[],
+    /** 본문 길이가 Content-Range 길이와 다른 조각(#145) */
+    bodyViolations: [] as string[],
+    /** 로컬 주소로 간 fetch(#145: 0회여야 한다) */
+    localFetches: [] as string[],
+    /** new File(...)로 연 주소(#145) */
+    filesOpened: [] as string[],
     // 재생(expo-video)
     videoSources: [] as string[],
     newVideoSeq: 900,
@@ -574,12 +583,74 @@ function headerOf(init: { headers?: unknown } | undefined, name: string): string
   const hit = entries.find(([k]) => k.toLowerCase() === name.toLowerCase());
   return hit ? hit[1] : null;
 }
-/** 전역 fetch 대역: 고른 파일(file://) 읽기와 업로드 주소 PUT */
-async function fakeFetch(input: unknown, init?: { method?: string; headers?: unknown }) {
+/** expo-file-system 대역(#145): file:///qa76/* 는 FILE_SIZE 바이트 파일, 그 밖은 없는 파일 */
+function mockFileSystemModule() {
+  const sizeOf = (uri: string) => (uri.startsWith("file:///qa76/") ? FILE_SIZE : 0);
+  class File {
+    readonly uri: string;
+    constructor(...parts: unknown[]) {
+      this.uri = parts
+        .map((p) => (typeof p === "string" ? p : String((p as { uri?: string })?.uri ?? p)))
+        .join("/");
+      mockDoubles().filesOpened.push(this.uri);
+    }
+    get exists() {
+      return sizeOf(this.uri) > 0;
+    }
+    get size() {
+      return sizeOf(this.uri);
+    }
+    get type() {
+      return "video/mp4";
+    }
+    open() {
+      const size = sizeOf(this.uri);
+      if (!size) throw new Error("QA 대역: 파일이 없다");
+      const handle = {
+        offset: 0 as number | null,
+        size: size as number | null,
+        async readBytes(n: number) {
+          const from = handle.offset ?? 0;
+          const len = Math.max(0, Math.min(n, size - from));
+          handle.offset = from + len;
+          return new Uint8Array(len);
+        },
+        readBytesSync(n: number) {
+          const from = handle.offset ?? 0;
+          const len = Math.max(0, Math.min(n, size - from));
+          handle.offset = from + len;
+          return new Uint8Array(len);
+        },
+        close() {
+          handle.offset = null;
+        },
+      };
+      return handle;
+    }
+    async bytes(): Promise<Uint8Array> {
+      throw new Error("QA 대역: 영상 전체를 한 번에 읽지 않는다");
+    }
+  }
+  return { File };
+}
+function bodyLengthOf(body: unknown): number {
+  if (body instanceof ArrayBuffer) return body.byteLength;
+  if (ArrayBuffer.isView(body)) return body.byteLength;
+  const size = (body as { size?: unknown } | null | undefined)?.size;
+  return typeof size === "number" ? size : 0;
+}
+/** 전역 fetch 대역: 업로드 주소 PUT. 로컬 주소(file://)는 실기기(#145)처럼 404 "File not found" */
+async function fakeFetch(
+  input: unknown,
+  init?: { method?: string; headers?: unknown; body?: unknown },
+) {
   const s = mockDoubles();
   const url = typeof input === "string" ? input : String((input as { url?: string }).url ?? input);
-  if (url.startsWith("file://") || url.startsWith("ph://") || url.startsWith("content://"))
-    return response(200, { "content-type": "video/mp4" }, FILE_SIZE);
+  if (url.startsWith("file://") || url.startsWith("ph://") || url.startsWith("content://")) {
+    s.localFetches.push(url);
+    const r = response(404, { "content-type": "text/plain" }, 14);
+    return { ...r, text: async () => "File not found" };
+  }
   const upload = s.uploads[url];
   if (!upload) throw new TypeError(`QA 대역: 모르는 주소 ${url}`);
   const method = (init?.method ?? "GET").toUpperCase();
@@ -596,6 +667,7 @@ async function fakeFetch(input: unknown, init?: { method?: string; headers?: unk
   };
   s.puts.push(put);
   if (m) {
+    if (bodyLengthOf(init?.body) !== Number(m[2]) - Number(m[1]) + 1) s.bodyViolations.push(range);
     s.dataPutCount += 1;
     const hold = s.putHolds.get(s.dataPutCount);
     if (hold) {
@@ -1433,6 +1505,9 @@ describe("#76 S-15 업로드 — NFR-03", () => {
     second.gate.resolve();
     await waitUploadDone(app);
     expect(d().rangeViolations).toEqual([]);
+    expect(d().bodyViolations).toEqual([]);
+    expect(d().localFetches).toEqual([]);
+    expect(d().filesOpened).toContain("file:///qa76/take.mp4");
   });
 
   it("C20 NFR-03 전송이 끊기면 '다시 연결하는 중'을 보이고 같은 주소로 받은 곳 다음부터 이어 보낸다(create-video-upload 다시 부르지 않음)", async () => {
@@ -1454,6 +1529,8 @@ describe("#76 S-15 업로드 — NFR-03", () => {
     expect(uploadInvokes()).toHaveLength(1);
     expect(new Set(d().puts.map((p) => p.url))).toEqual(new Set([url]));
     expect(d().rangeViolations).toEqual([]); // 매 조각이 받은 끝 + 1부터
+    expect(d().bodyViolations).toEqual([]); // 이어 보낸 조각 본문도 범위 길이(#145)
+    expect(d().localFetches).toEqual([]);
     const dataPuts = d().puts.filter((p) => p.start !== null);
     expect(dataPuts.filter((p) => p.start === 0)).toHaveLength(1); // 처음부터 다시 보내지 않는다
     expect(dataPuts[2]?.start).toBe(acceptedBefore + 1);
@@ -1650,6 +1727,8 @@ describe("#76 T-15 예시 영상 — HW-04, HW-02", () => {
     await waitUploadDone(app);
     expect(uploadInvokes()).toHaveLength(1);
     expect(d().rangeViolations).toEqual([]);
+    expect(d().bodyViolations).toEqual([]); // 이어 보낸 조각 본문도 범위 길이(#145)
+    expect(d().localFetches).toEqual([]);
   });
 
   it("C24 HW-06 붙인 영상 처리가 실패하면 [등록]은 눌리지 않고 실패 안내(다른 영상 고르기 또는 빼기)가 보인다", async () => {

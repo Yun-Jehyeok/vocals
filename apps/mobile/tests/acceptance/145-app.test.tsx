@@ -62,6 +62,14 @@ interface Put {
 interface Doubles {
   files: Map<string, Uint8Array>;
   readThrows: boolean;
+  /** FileHandle.readBytes 몇 번째 호출(1부터)을 throw로 만들지(QA 판정 보강) */
+  readBytesThrowAt: number;
+  /** FileHandle.readBytes 몇 번째 호출(1부터)부터 반만 주고 그 뒤로는 0바이트를 줄지(파일이 줄어듦) */
+  readBytesShortAt: number;
+  readBytesCalls: number;
+  /** open()으로 연 핸들 수·닫은 수 */
+  handlesOpened: number;
+  handlesClosed: number;
   /** new File(...)로 연 주소 */
   opened: string[];
   fetchUrls: string[];
@@ -99,6 +107,11 @@ function freshDoubles(): Doubles {
   const s = {
     files: new Map<string, Uint8Array>(),
     readThrows: false,
+    readBytesThrowAt: 0,
+    readBytesShortAt: 0,
+    readBytesCalls: 0,
+    handlesOpened: 0,
+    handlesClosed: 0,
     opened: [],
     fetchUrls: [],
     localFetches: [],
@@ -265,10 +278,21 @@ function mockFileSystemModule() {
     }
     open() {
       const data = this.read();
+      mockS().handlesOpened += 1;
+      let shortened = false;
       const handle = {
         offset: 0 as number | null,
         size: data.byteLength as number | null,
         readBytes(length: number) {
+          const s = mockS();
+          s.readBytesCalls += 1;
+          if (s.readBytesThrowAt && s.readBytesCalls === s.readBytesThrowAt)
+            throw new Error(leaky("ERR_FILE_READ: unable to read bytes"));
+          if (s.readBytesShortAt && s.readBytesCalls >= s.readBytesShortAt) {
+            if (shortened) return new Uint8Array(0);
+            shortened = true;
+            length = Math.max(1, Math.floor(length / 2));
+          }
           const from = handle.offset ?? 0;
           const chunk = data.slice(from, Math.min(from + length, data.byteLength));
           handle.offset = from + chunk.byteLength;
@@ -278,6 +302,7 @@ function mockFileSystemModule() {
           throw new Error("QA 대역: 쓰기 없음");
         },
         close() {
+          mockS().handlesClosed += 1;
           handle.offset = null;
         },
       };
@@ -803,6 +828,58 @@ describe("#145 영상: 파일 없음·0바이트면 Mux로 보내지 않고 fail
     await runVideo();
     expect(mockS().localFetches).toEqual([]);
   });
+});
+
+// ===========================================================================
+// QA 판정 보강(개발 뒤): 조각 읽기 실패·덜 읽힘은 다시 시도가 아니라 failed, 핸들 닫기
+// ===========================================================================
+
+describe("#145 영상: 조각을 읽다 실패하면 다시 시도하지 않고 failed(reason upload) — HW-04 NFR-04 (QA 보강)", () => {
+  it.each([
+    ["둘째 조각 readBytes가 throw", () => (mockS().readBytesThrowAt = 2)],
+    ["둘째 조각이 덜 읽힘(파일이 줄어듦)", () => (mockS().readBytesShortAt = 2)],
+  ] as [string, () => void][])(
+    "HW-04 %s: 첫 조각만 보내고(파일의 첫 범위), 다시 연결하는 중 없이 마지막 단계가 { failed, reason upload }다. 짧은 본문을 보내지 않는다. 로그에 경로·id·토큰이 없다",
+    async (_name, setup) => {
+      const file = patternBytes(VIDEO_SIZE, 51);
+      mockS().files.set(VIDEO_URI, file);
+      setup();
+      const { phases } = await runVideo();
+      const { data, report } = await checkChunks(file);
+      expect(data).toHaveLength(1);
+      expect(report).toEqual([`bytes 0-${CHUNK_BYTES - 1}/${VIDEO_SIZE} 맞음`]);
+      expect(mockS().puts.some((p) => p.range.startsWith("bytes */"))).toBe(false);
+      expect(phases.some((p) => p.kind === "reconnecting")).toBe(false);
+      expect(phases.at(-1)).toEqual({ kind: "failed", reason: "upload" });
+      expect(phases.some((p) => p.kind === "processing" || p.kind === "ready")).toBe(false);
+      expect(mockS().invokes).toEqual(["create-video-upload"]);
+      expect(mockS().localFetches).toEqual([]);
+      expectClean(allConsoleLines());
+    },
+  );
+
+  it("HW-04 첫 조각 readBytes가 throw하면 PUT이 하나도 없고 failed(reason upload)다", async () => {
+    mockS().files.set(VIDEO_URI, patternBytes(VIDEO_SIZE, 52));
+    mockS().readBytesThrowAt = 1;
+    const { phases } = await runVideo();
+    expect(mockS().puts).toHaveLength(0);
+    expect(phases.at(-1)).toEqual({ kind: "failed", reason: "upload" });
+  });
+
+  it.each([
+    ["끝까지 보냄", () => undefined, undefined],
+    ["조각 읽기 실패", () => (mockS().readBytesThrowAt = 2), undefined],
+    ["첫 조각 중 취소", () => undefined, 1],
+  ] as [string, () => void, number | undefined][])(
+    "HW-04 연 파일 핸들은 끝나면 닫는다(%s)",
+    async (_name, setup, cancelAtPut) => {
+      mockS().files.set(VIDEO_URI, patternBytes(VIDEO_SIZE, 53));
+      setup();
+      await runVideo(cancelAtPut === undefined ? {} : { cancelAtPut });
+      expect(mockS().handlesOpened).toBeGreaterThanOrEqual(1);
+      expect(mockS().handlesClosed).toBe(mockS().handlesOpened);
+    },
+  );
 });
 
 // ===========================================================================
