@@ -1,10 +1,14 @@
 // 영상 올리기(NFR-03, docs/tech-stack.md 3.3 "Mux 연결 방식", 팀장 결정 2026-12-11 #76 (1)·(8), design 5장 "#76 업로드 흐름").
 // 1) 서버 함수 create-video-upload를 한 번 불러 videos 행(uploading)과 업로드 주소를 받는다(Mux 비밀값은 앱에 없다).
 // 2) 고른 파일을 조각(CHUNK_BYTES)으로 나눠 같은 주소에 PUT한다(Content-Range). 받는 쪽은 덜 받았으면 308 + Range.
+//    파일은 expo-file-system File의 FileHandle로 조각마다 그 범위만 읽는다(#145). 로컬 파일 읽기에 fetch를 쓰지 않는다:
+//    SDK 58 전역 fetch(expo/fetch)는 Android에서 퍼센트 인코딩된 file:// 경로를 못 찾고 404 "File not found"(14바이트)를 준다.
 // 3) 보내다 끊기면(fetch 실패) "다시 연결하는 중"으로 두고, 기다렸다가 받은 곳을 물은 뒤(Content-Range bytes */전체)
 //    받은 끝 + 1부터 같은 주소로 이어 보낸다. 업로드를 새로 만들지 않는다(앱이 켜져 있는 동안만, 결정 (8)).
 // 4) 다 보내면 "영상 준비 중"으로 두고 videos 행(upload_status)을 다시 읽어 ready/failed를 안다(웹훅이 바꾼다).
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { FileMode } from "expo-file-system";
+import { File } from "expo-file-system";
 
 /** 한 번에 보내는 조각 크기. 32 MiB 이하이고 업로드 서버가 요구하는 256 KiB의 배수다 */
 export const CHUNK_BYTES = 16 * 1024 * 1024;
@@ -33,9 +37,64 @@ export interface CancelToken {
   cancelled: boolean;
 }
 
-interface BlobLike {
+/** 조각 단위로 읽는 로컬 파일. read(start, end)는 [start, end) 바이트 */
+interface LocalFile {
   size: number;
-  slice: (start?: number, end?: number) => unknown;
+  read: (start: number, end: number) => Promise<Uint8Array>;
+  close: () => void;
+}
+
+/** FileMode.ReadOnly 값. file:// 기본값은 읽기·쓰기라 읽기 전용으로 연다 */
+const READ_ONLY = "r" as FileMode;
+
+/**
+ * 고른 영상을 연다(#145, HW-04). 없거나 0바이트거나 열지 못하면 null(올리지 않는다).
+ * 파일 전체를 한 번에 메모리에 올리지 않고, 조각을 보낼 때마다 그 범위만 읽는다.
+ */
+function openLocalFile(uri: string): LocalFile | null {
+  let handle: ReturnType<File["open"]> | null = null;
+  try {
+    const file = new File(uri);
+    if (!file.exists) return null;
+    const size = file.size;
+    if (!(size > 0)) return null;
+    const opened = file.open(READ_ONLY);
+    handle = opened;
+    return {
+      size,
+      read: async (start, end) => {
+        opened.offset = start;
+        const want = end - start;
+        const first = await opened.readBytes(want);
+        if (first.byteLength >= want) return first;
+        // 덜 읽혔으면 끝까지 이어 읽는다(더 나오지 않으면 짧은 채로 돌려주고, 부르는 쪽이 실패로 본다)
+        const out = new Uint8Array(want);
+        out.set(first);
+        let got = first.byteLength;
+        while (got < want) {
+          const more = await opened.readBytes(want - got);
+          if (more.byteLength === 0) break;
+          out.set(more, got);
+          got += more.byteLength;
+        }
+        return got === want ? out : out.subarray(0, got);
+      },
+      close: () => {
+        try {
+          opened.close();
+        } catch {
+          // 닫기 실패는 무시한다
+        }
+      },
+    };
+  } catch {
+    try {
+      handle?.close();
+    } catch {
+      // 닫기 실패는 무시한다
+    }
+    return null;
+  }
 }
 
 type ChunkResult =
@@ -68,16 +127,24 @@ function interpret(res: { status: number; headers: { get: (n: string) => string 
 
 async function putChunk(
   url: string,
-  file: BlobLike,
+  file: LocalFile,
   start: number,
   total: number,
 ): Promise<ChunkResult> {
   const end = Math.min(start + CHUNK_BYTES, total) - 1;
+  // 파일 읽기 실패·덜 읽힘은 다시 보내도 나아지지 않으므로 실패다(끊김과 구분)
+  let body: Uint8Array;
+  try {
+    body = await file.read(start, end + 1);
+  } catch {
+    return { kind: "failed" };
+  }
+  if (body.byteLength !== end + 1 - start) return { kind: "failed" };
   try {
     const res = await fetch(url, {
       method: "PUT",
       headers: { "Content-Range": `bytes ${start}-${end}/${total}` },
-      body: file.slice(start, end + 1) as Blob,
+      body,
     });
     return interpret(res);
   } catch {
@@ -122,7 +189,7 @@ async function createUpload(
 /** 파일을 끝까지 보낸다. 다 보냈으면 true, 실패면 false, 멈췄으면 null */
 async function sendFile(
   url: string,
-  file: BlobLike,
+  file: LocalFile,
   token: CancelToken,
   onPhase: (phase: UploadPhase) => void,
 ): Promise<boolean | null> {
@@ -216,14 +283,17 @@ export async function runVideoUpload(input: {
   }
   input.onCreated(upload.videoId);
 
-  let file: BlobLike;
-  try {
-    file = (await (await fetch(uri)).blob()) as BlobLike;
-  } catch {
+  const file = openLocalFile(uri);
+  if (!file) {
     onPhase({ kind: "failed", reason: "upload" });
     return;
   }
-  const sent = await sendFile(upload.uploadUrl, file, token, onPhase);
+  let sent: boolean | null;
+  try {
+    sent = await sendFile(upload.uploadUrl, file, token, onPhase);
+  } finally {
+    file.close();
+  }
   if (sent === null || token.cancelled) return;
   if (!sent) {
     onPhase({ kind: "failed", reason: "upload" });

@@ -4,17 +4,23 @@
 //
 // 대상: apps/mobile/src/signup/api.ts pickAndUploadProfilePhoto(client, userId, onUploadStart)와 그것을 부르는 두 화면
 //   (screens/signup/ProfileSetupScreen = C-05, screens/signup/TrainerProfileEditScreen = T-03).
-// 대역: expo-image-picker·expo-image-manipulator(jest.mock virtual), 전역 fetch(로컬 파일 읽기), storage(가짜 client).
+// 대역: expo-image-picker·expo-image-manipulator(jest.mock virtual), expo-file-system File(로컬 파일 읽기, #145),
+//   전역 fetch(로컬 주소에는 실기기처럼 404 "File not found"를 준다 — 부르면 안 된다), storage(가짜 client).
 //   화면 테스트는 화면이 쓰는 앱 문맥(useAuth·useAccount·useLinkJoin·expo-router·T-03 읽기/저장)만 대역으로 둔다.
+//
+// #145로 바뀐 전제(이슈 #145 범위·완료 조건): 로컬 파일은 fetch(uri).blob()이 아니라 expo-file-system File로 읽는다.
+//   #138의 "응답 상태(ok)에 기대지 않는다"는 "로컬 파일 읽기에 fetch를 쓰지 않는다"로 바뀌었다(404 본문 14바이트가 올라간 원인).
+//   C1·C2·C4·C6의 read/size 행은 File 대역(없음·new File throw·exists throw·bytes() throw·0바이트·size≠읽은 길이)으로 만든다.
+//   C7 기준선에는 expo-file-system ~58.0.14만 더한다(#145 완료 조건). 그 밖의 의존성 고정은 그대로다.
 //
 // 판정 기준(완료 조건 그대로):
 //   - 실패하면 console에 한 줄: `[photo] upload failed at <stage>: <오류 이름>`, stage ∈ manipulate·save·read·size·upload.
-//     manipulate = renderAsync, save = saveAsync, read = 파일 읽기(fetch·blob/arrayBuffer), size = 0바이트·5MB 초과,
+//     manipulate = renderAsync, save = saveAsync, read = 파일 읽기(File 없음·열기·bytes()), size = 0바이트·5MB 초과,
 //     upload = storage 업로드 오류·throw. 함수는 지금처럼 throw한다(화면이 catch해 안내를 띄운다).
 //   - <오류 이름>은 Error.name(storage 오류는 그 이름·코드, size는 고정 값). message 전문은 넣지 않는다.
 //   - 로그에 사진 주소(publicUrl)·파일 경로(uri·<user_id>/…)·사용자 id·토큰·이메일이 없다. 대역은 이 값들을 오류 message에 일부러 넣는다.
 //   - 고르기 취소: 로그 없이 null.
-//   - 로컬 파일 읽기는 응답 상태(ok·status)에 기대지 않는다: 상태 0·ok false여도 1바이트 이상이면 size 검사로 간다(숙제 영상처럼).
+//   - 로컬 파일 읽기에 fetch를 쓰지 않는다(#145): 로컬 fetch가 0·404·500을 주더라도 fetch는 0회이고 File 바이트가 올라간다.
 //   - 업로드: profile-images, "<user_id>/<무작위 32자>.jpg", contentType image/jpeg, upsert false, { path, url }.
 //   - 화면 문구·흐름 그대로(C-05·T-03 InlineAlert 문구).
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -29,6 +35,7 @@ import { TrainerProfileEditScreen } from "../../src/screens/signup/TrainerProfil
 import { pickAndUploadProfilePhoto } from "../../src/signup/api";
 import { SignupDraftProvider, useSignupDraft } from "../../src/signup/SignupDraft";
 
+jest.mock("expo-file-system", () => mockFileSystemModule());
 jest.mock("expo-image-picker", () => mockImagePickerModule(), { virtual: true });
 jest.mock("expo-image-manipulator", () => mockImageManipulatorModule(), { virtual: true });
 jest.mock("expo-router", () => ({
@@ -89,10 +96,17 @@ const BUCKET = "profile-images";
 type Stage = "manipulate" | "save" | "read" | "size" | "upload";
 const STAGES: Stage[] = ["manipulate", "save", "read", "size", "upload"];
 
+/**
+ * 로컬 파일(expo-file-system File) 대역의 동작.
+ * bytes: 있는 파일. size는 File.size(없으면 length), length는 bytes()가 주는 바이트 수, offset은 bytes()가 주는
+ *   Uint8Array가 더 큰 버퍼 안에서 시작하는 위치(뒤에 남는 바이트가 함께 올라가면 안 된다).
+ */
 type ReadMode =
-  | { kind: "bytes"; length: number; status: number; ok: boolean }
-  | { kind: "fetch-throws" }
-  | { kind: "body-throws" };
+  | { kind: "bytes"; length: number; size?: number; offset?: number }
+  | { kind: "missing" }
+  | { kind: "ctor-throws" }
+  | { kind: "exists-throws" }
+  | { kind: "bytes-throws"; error?: unknown };
 
 type UploadMode = "ok" | "error" | "throws";
 
@@ -112,7 +126,16 @@ interface Doubles {
   uploadMode: UploadMode;
   uploads: UploadCall[];
   removes: string[][];
+  /** 전역 fetch로 간 모든 주소(로컬 파일 읽기에 fetch를 쓰면 여기 쌓인다) */
   fetchUrls: string[];
+  /** 로컬 fetch 대역이 줄 상태(0·404·500). 본문은 늘 "File not found"(14바이트, 실기기) */
+  localFetchStatus: number;
+  /** new File(...)로 연 주소 */
+  opened: string[];
+  /** File.bytes()·bytesSync()·arrayBuffer()·open()으로 내용을 읽은 횟수 */
+  contentReads: number;
+  /** 마지막으로 읽힌 파일 바이트(올라간 본문과 비교) */
+  lastBytes: Uint8Array | null;
   saves: number;
   oldPhotoUrl: string | null;
   client: SupabaseClient;
@@ -153,11 +176,15 @@ function freshDoubles(): Doubles {
     canceled: false,
     renderFails: false,
     saveFails: false,
-    read: { kind: "bytes", length: 8, status: 200, ok: true },
+    read: { kind: "bytes", length: 8 },
     uploadMode: "ok",
     uploads: [],
     removes: [],
     fetchUrls: [],
+    localFetchStatus: 404,
+    opened: [],
+    contentReads: 0,
+    lastBytes: null,
     saves: 0,
     oldPhotoUrl: null,
     router: {
@@ -253,37 +280,137 @@ function mockImageManipulatorModule() {
   };
 }
 
-/** 로컬 파일 읽기 대역. file: 주소만 답한다. 응답은 blob()·arrayBuffer() 둘 다 같은 내용이다 */
+/** 파일 바이트: JPEG 머리 + 위치마다 다른 값(내용이 바뀌거나 밀리면 드러난다) */
+function fileBytes(length: number): Uint8Array {
+  const out = new Uint8Array(length);
+  for (let i = 0; i < length; i += 1) out[i] = (i * 37 + 11) & 0xff;
+  if (length >= 4) out.set([0xff, 0xd8, 0xff, 0xe0]);
+  return out;
+}
+
+/**
+ * expo-file-system 대역(#145). File은 mockS().read를 보고 답한다.
+ * 구현이 어떤 읽기를 쓰든 같은 바이트가 나오게 bytes()·bytesSync()·arrayBuffer()·open()을 둔다.
+ */
+function mockFileSystemModule() {
+  const content = (): Uint8Array => {
+    const s = mockS();
+    const mode = s.read;
+    s.contentReads += 1;
+    if (mode.kind === "bytes-throws") {
+      throw mode.error === undefined
+        ? new TypeError(leakyMessage("Network request failed"))
+        : mode.error;
+    }
+    if (mode.kind !== "bytes") throw new Error(leakyMessage("QA 대역: 파일이 없다"));
+    const data = fileBytes(mode.length);
+    const offset = mode.offset ?? 0;
+    let view = data;
+    if (offset > 0) {
+      // 앞뒤에 다른 바이트가 붙은 큰 버퍼 안의 한 범위
+      const big = new Uint8Array(offset + mode.length + 16).fill(0x5a);
+      big.set(data, offset);
+      view = big.subarray(offset, offset + mode.length);
+    }
+    s.lastBytes = data;
+    return view;
+  };
+  class File {
+    readonly uri: string;
+    constructor(...parts: unknown[]) {
+      const uri = parts
+        .map((p) => (typeof p === "string" ? p : String((p as { uri?: string })?.uri ?? p)))
+        .join("/");
+      if (mockS().read.kind === "ctor-throws") throw new TypeError(leakyMessage("Invalid URI"));
+      this.uri = uri;
+      mockS().opened.push(uri);
+    }
+    get exists(): boolean {
+      const mode = mockS().read;
+      if (mode.kind === "exists-throws") throw new TypeError(leakyMessage("exists"));
+      return mode.kind === "bytes" || mode.kind === "bytes-throws";
+    }
+    get size(): number {
+      const mode = mockS().read;
+      if (mode.kind === "bytes") return mode.size ?? mode.length;
+      if (mode.kind === "bytes-throws") return 8;
+      return 0;
+    }
+    get type(): string {
+      return "image/jpeg";
+    }
+    async bytes(): Promise<Uint8Array> {
+      return content();
+    }
+    bytesSync(): Uint8Array {
+      return content();
+    }
+    async arrayBuffer(): Promise<ArrayBuffer> {
+      const v = content();
+      return v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) as ArrayBuffer;
+    }
+    open() {
+      const data = content();
+      const handle = {
+        offset: 0 as number | null,
+        size: data.byteLength as number | null,
+        async readBytes(n: number) {
+          const from = handle.offset ?? 0;
+          const chunk = data.slice(from, Math.min(from + n, data.byteLength));
+          handle.offset = from + chunk.byteLength;
+          return chunk;
+        },
+        close() {
+          handle.offset = null;
+        },
+      };
+      return handle;
+    }
+  }
+  return {
+    File,
+    Paths: { cache: { uri: "file:///qa138/cache" }, document: { uri: "file:///qa138/doc" } },
+  };
+}
+
+/**
+ * 전역 fetch 대역. 로컬 주소(file:·content:)에는 실기기(#145)처럼 상태 localFetchStatus + 본문 "File not found"(14바이트).
+ * 로컬 파일 읽기에 fetch를 쓰면 fetchUrls에 남고, 그 14바이트가 올라가면 본문 비교에서 걸린다.
+ */
 function installFileFetch() {
   globalThis.fetch = (async (input: unknown) => {
     const url =
       typeof input === "string" ? input : String((input as { url?: string })?.url ?? input);
     const s = mockS();
     s.fetchUrls.push(url);
-    if (!url.startsWith("file:")) throw new TypeError("QA 대역: 외부 주소");
-    const mode = s.read;
-    if (mode.kind === "fetch-throws") throw new TypeError(leakyMessage("Network request failed"));
-    const length = mode.kind === "bytes" ? mode.length : 8;
-    const buffer = new ArrayBuffer(length);
-    if (length >= 4) new Uint8Array(buffer).set([0xff, 0xd8, 0xff, 0xe0]);
-    const fail = async () => {
-      throw new TypeError(leakyMessage("Network request failed"));
-    };
+    if (!/^(file|content):/.test(url)) throw new TypeError("QA 대역: 외부 주소");
+    const body = new TextEncoder().encode("File not found");
+    const buffer = body.buffer.slice(0) as ArrayBuffer;
     const blob = {
-      size: length,
-      type: "image/jpeg",
+      size: body.byteLength,
+      type: "text/plain",
       arrayBuffer: async () => buffer,
       slice: () => blob,
     };
+    const status = s.localFetchStatus;
     return {
-      ok: mode.kind === "bytes" ? mode.ok : true,
-      status: mode.kind === "bytes" ? mode.status : 200,
+      ok: status >= 200 && status < 300,
+      status,
       url,
       headers: { get: () => null },
-      arrayBuffer: mode.kind === "body-throws" ? fail : async () => buffer,
-      blob: mode.kind === "body-throws" ? fail : async () => blob,
+      arrayBuffer: async () => buffer,
+      blob: async () => blob,
+      text: async () => "File not found",
     } as unknown as Response;
   }) as typeof fetch;
+}
+
+/** 올린 본문이 파일 바이트와 같은지(길이·내용) */
+function bodyBytes(body: unknown): Uint8Array | null {
+  if (body instanceof ArrayBuffer) return new Uint8Array(body);
+  if (ArrayBuffer.isView(body))
+    return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -294,8 +421,8 @@ function failAt(stage: Stage) {
   const s = mockS();
   if (stage === "manipulate") s.renderFails = true;
   if (stage === "save") s.saveFails = true;
-  if (stage === "read") s.read = { kind: "fetch-throws" };
-  if (stage === "size") s.read = { kind: "bytes", length: 0, status: 200, ok: true };
+  if (stage === "read") s.read = { kind: "bytes-throws" };
+  if (stage === "size") s.read = { kind: "bytes", length: 0 };
   if (stage === "upload") s.uploadMode = "error";
 }
 
@@ -396,6 +523,7 @@ describe("#138 C1 실패 단계 한 줄 로그 — AUTH-06 NFR-04 (api.ts pickAn
     await runPick();
     expect(photoLines()[0]).toMatch(/^\[photo\] upload failed at manipulate: /);
     expect(mockS().fetchUrls).toHaveLength(0);
+    expect(mockS().contentReads).toBe(0);
     expect(mockS().uploads).toHaveLength(0);
 
     (globalThis as unknown as { __qa138?: Doubles }).__qa138 = freshDoubles();
@@ -405,20 +533,27 @@ describe("#138 C1 실패 단계 한 줄 로그 — AUTH-06 NFR-04 (api.ts pickAn
     await runPick();
     expect(photoLines()[0]).toMatch(/^\[photo\] upload failed at save: /);
     expect(mockS().fetchUrls).toHaveLength(0);
+    expect(mockS().contentReads).toBe(0);
     expect(mockS().uploads).toHaveLength(0);
   });
 
   it.each([
-    ["fetch 자체가 throw", { kind: "fetch-throws" } as ReadMode],
-    ["내용 읽기(blob·arrayBuffer)가 throw", { kind: "body-throws" } as ReadMode],
-  ])("AUTH-06 파일 읽기 실패(%s)는 read 단계이고 업로드하지 않는다", async (_name, mode) => {
-    mockS().read = mode;
-    const { outcome } = await runPick();
-    expect(outcome.ok).toBe(false);
-    expect(photoLines()).toHaveLength(1);
-    expect(photoLines()[0]).toMatch(/^\[photo\] upload failed at read: /);
-    expect(mockS().uploads).toHaveLength(0);
-  });
+    ["new File(uri)가 throw", { kind: "ctor-throws" } as ReadMode],
+    ["파일 없음(exists false)", { kind: "missing" } as ReadMode],
+    ["exists 확인이 throw", { kind: "exists-throws" } as ReadMode],
+    ["내용 읽기(bytes())가 throw", { kind: "bytes-throws" } as ReadMode],
+  ])(
+    "AUTH-06 파일 읽기 실패(%s)는 read 단계이고 업로드하지 않는다(fetch로 대신 읽지 않는다)",
+    async (_name, mode) => {
+      mockS().read = mode;
+      const { outcome } = await runPick();
+      expect(outcome.ok).toBe(false);
+      expect(photoLines()).toHaveLength(1);
+      expect(photoLines()[0]).toMatch(/^\[photo\] upload failed at read: /);
+      expect(mockS().uploads).toHaveLength(0);
+      expect(mockS().fetchUrls).toHaveLength(0);
+    },
+  );
 
   it("AUTH-06 storage 업로드가 throw해도 upload 단계다", async () => {
     mockS().uploadMode = "throws";
@@ -463,17 +598,19 @@ describe("#138 C2 <오류 이름>은 종류만, 개인정보 없음 — NFR-04",
     ["0바이트", 0],
     ["5MB 초과(최대+1바이트)", PROFILE_IMAGE_MAX_BYTES + 1],
   ])("NFR-04 size 실패(%s): <오류 이름>은 고정 값(바이트 수 없음)이다", async (_name, length) => {
-    mockS().read = { kind: "bytes", length, status: 200, ok: true };
+    mockS().read = { kind: "bytes", length };
     await runPick();
     const m = LINE.exec(photoLines()[0] ?? "");
     expect(m?.[1]).toBe("size");
     expect(m?.[2]).toMatch(/^[A-Za-z_]+$/);
   });
 
-  it.each([...STAGES, "upload-throws" as const])(
+  it.each([...STAGES, "upload-throws" as const, "read-missing" as const, "read-ctor" as const])(
     "NFR-04 %s 실패 로그에 사진 주소·파일 경로·사용자 id·토큰·이메일·오류 message가 없다",
     async (stage) => {
       if (stage === "upload-throws") mockS().uploadMode = "throws";
+      else if (stage === "read-missing") mockS().read = { kind: "missing" };
+      else if (stage === "read-ctor") mockS().read = { kind: "ctor-throws" };
       else failAt(stage);
       await runPick();
       expect(photoLines()).toHaveLength(1);
@@ -494,68 +631,77 @@ describe("#138 C3 고르기 취소 — AUTH-06", () => {
     expect(started).toBe(0);
     expect(allConsoleLines()).toHaveLength(0);
     expect(mockS().fetchUrls).toHaveLength(0);
+    expect(mockS().opened).toHaveLength(0);
     expect(mockS().uploads).toHaveLength(0);
   });
 });
 
 // ===========================================================================
-// C4 로컬 파일 읽기는 응답 상태에 기대지 않는다
+// C4 로컬 파일 읽기 — #145: expo-file-system File로 읽고 fetch를 쓰지 않는다
 // ===========================================================================
 
-describe("#138 C4 로컬 파일 읽기 — AUTH-06 (숙제 영상 fetch(uri).blob()처럼)", () => {
+describe("#138 C4 로컬 파일 읽기 — AUTH-06 (#145: File로 읽고 로컬 fetch 없음)", () => {
   it.each([
-    ["status 0, ok false(Android 로컬 파일)", 0, false],
-    ["status 404, ok false", 404, false],
-    ["status 500, ok false", 500, false],
+    ["로컬 fetch가 상태 0(Android 로컬 파일)", 0],
+    ["로컬 fetch가 404 File not found(실기기 #145)", 404],
+    ["로컬 fetch가 500", 500],
   ])(
-    "AUTH-06 %s여도 내용이 1바이트 이상이면 size 검사로 넘어가 업로드하고 { path, url }을 돌려준다(로그 없음)",
-    async (_name, status, ok) => {
-      mockS().read = { kind: "bytes", length: 8, status, ok };
+    "AUTH-06 %s이어도 fetch를 부르지 않고 File 바이트(길이·내용)를 올리고 { path, url }을 돌려준다(로그 없음)",
+    async (_name, status) => {
+      mockS().localFetchStatus = status;
       const { outcome } = await runPick();
       expect(outcome.ok).toBe(true);
+      expect(mockS().fetchUrls).toHaveLength(0);
       expect(mockS().uploads).toHaveLength(1);
+      expect(bodyBytes(mockS().uploads[0]!.body)).toEqual(fileBytes(8));
       expect(photoLines()).toHaveLength(0);
     },
   );
 
-  it("AUTH-06 경계값: 1바이트는 올린다(상태 0)", async () => {
-    mockS().read = { kind: "bytes", length: 1, status: 0, ok: false };
+  it("AUTH-06 경계값: 1바이트 파일은 그 1바이트를 올린다", async () => {
+    mockS().read = { kind: "bytes", length: 1 };
     const { outcome } = await runPick();
     expect(outcome.ok).toBe(true);
     expect(mockS().uploads).toHaveLength(1);
+    expect(bodyBytes(mockS().uploads[0]!.body)).toEqual(fileBytes(1));
   });
 
-  it("AUTH-06 읽는 주소는 줄여 저장한 파일(saveAsync의 uri)이다", async () => {
+  it("AUTH-06 읽는 주소는 줄여 저장한 파일(saveAsync의 uri)이다 — new File로 연 주소", async () => {
     await runPick();
-    expect(mockS().fetchUrls).toEqual([SAVED_URI]);
+    expect(mockS().opened.length).toBeGreaterThanOrEqual(1);
+    for (const uri of mockS().opened) expect(uri).toBe(SAVED_URI);
+    expect(mockS().opened).not.toContain(PICKED_URI);
   });
 
-  it.each([
-    ["status 200", 200, true],
-    ["status 0", 0, false],
-  ])(
-    "AUTH-06 읽은 내용이 0바이트면(%s) 실패(stage size)이고 서버에 올리지 않는다",
-    async (_n, status, ok) => {
-      mockS().read = { kind: "bytes", length: 0, status, ok };
-      const { outcome } = await runPick();
-      expect(outcome.ok).toBe(false);
-      expect(photoLines()).toHaveLength(1);
-      expect(photoLines()[0]).toMatch(/^\[photo\] upload failed at size: /);
-      expect(mockS().uploads).toHaveLength(0);
-    },
-  );
+  it("AUTH-06 파일이 0바이트면 실패(stage size)이고 서버에 올리지 않는다", async () => {
+    mockS().read = { kind: "bytes", length: 0 };
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(false);
+    expect(photoLines()).toHaveLength(1);
+    expect(photoLines()[0]).toMatch(/^\[photo\] upload failed at size: /);
+    expect(mockS().uploads).toHaveLength(0);
+  });
 
   it("AUTH-06 경계값: 정확히 최대 크기(PROFILE_IMAGE_MAX_BYTES)는 올리고, 1바이트 넘으면 size 실패로 올리지 않는다", async () => {
-    mockS().read = { kind: "bytes", length: PROFILE_IMAGE_MAX_BYTES, status: 0, ok: false };
+    mockS().read = { kind: "bytes", length: PROFILE_IMAGE_MAX_BYTES };
     expect((await runPick()).outcome.ok).toBe(true);
     expect(mockS().uploads).toHaveLength(1);
+    expect(bodyBytes(mockS().uploads[0]!.body)?.byteLength).toBe(PROFILE_IMAGE_MAX_BYTES);
 
     (globalThis as unknown as { __qa138?: Doubles }).__qa138 = freshDoubles();
     installFileFetch();
-    mockS().read = { kind: "bytes", length: PROFILE_IMAGE_MAX_BYTES + 1, status: 0, ok: false };
+    mockS().read = { kind: "bytes", length: PROFILE_IMAGE_MAX_BYTES + 1 };
     expect((await runPick()).outcome.ok).toBe(false);
     expect(mockS().uploads).toHaveLength(0);
     expect(photoLines().at(-1)).toMatch(/^\[photo\] upload failed at size: /);
+  });
+
+  it('AUTH-06 "File not found"(14바이트) 같은 오류 글자가 올라가는 길이 없다: 업로드 본문에 그 글자가 없다', async () => {
+    await runPick();
+    const body = bodyBytes(mockS().uploads[0]!.body);
+    expect(body).not.toBeNull();
+    expect(Buffer.from(body!).toString("latin1")).not.toContain("File not found");
+    expect(body!.byteLength).not.toBe(14);
   });
 });
 
@@ -584,6 +730,7 @@ describe("#138 C5 업로드는 지금처럼 — AUTH-06", () => {
       expect.objectContaining({ contentType: "image/jpeg", upsert: false }),
     );
     expect(bodyLength(up.body)).toBe(8);
+    expect(bodyBytes(up.body)).toEqual(fileBytes(8));
     expect(outcome.ok && outcome.value).toEqual({ path: up.path, url: publicUrlOf(up.path) });
   });
 
@@ -657,8 +804,8 @@ describe("#138 C6 화면 문구·흐름 그대로 — AUTH-06 (screens C-05, T-0
     },
   );
 
-  it("AUTH-06 C-05: 상태 0으로 읽혀도 사진이 올라가 안내가 없고 사진이 들어간다(실기기 재현)", async () => {
-    mockS().read = { kind: "bytes", length: 8, status: 0, ok: false };
+  it("AUTH-06 C-05: 로컬 fetch가 404 File not found를 주는 기기에서도(#145 실기기 재현) File 바이트가 올라가 안내가 없고 사진이 들어간다", async () => {
+    mockS().localFetchStatus = 404;
     await renderC05();
     await pressPhoto(/프로필 사진 고르기/);
     await waitFor(() =>
@@ -666,6 +813,8 @@ describe("#138 C6 화면 문구·흐름 그대로 — AUTH-06 (screens C-05, T-0
     );
     expect(screen.queryByText(C05_ALERT)).toBeNull();
     expect(mockS().uploads).toHaveLength(1);
+    expect(bodyBytes(mockS().uploads[0]!.body)).toEqual(fileBytes(8));
+    expect(mockS().fetchUrls).toHaveLength(0);
   });
 
   it("AUTH-06 C-05: 취소하면 안내도 로그도 없다", async () => {
@@ -702,7 +851,7 @@ describe("#138 C6 화면 문구·흐름 그대로 — AUTH-06 (screens C-05, T-0
 // ===========================================================================
 
 describe("#138 C7 의존성 — AUTH-06", () => {
-  it("AUTH-06 apps/mobile/package.json 의존성이 main(이슈 작성 시점)과 같다: 추가·제거·메이저 변경 없음", () => {
+  it("AUTH-06 apps/mobile/package.json 의존성이 기준선과 같다: 추가·제거·메이저 변경 없음(#145의 expo-file-system ~58.0.14 하나만 더해짐)", () => {
     const pkg = JSON.parse(readFileSync(join(__dirname, "..", "..", "package.json"), "utf8")) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
@@ -713,7 +862,8 @@ describe("#138 C7 의존성 — AUTH-06", () => {
   });
 });
 
-// 2026-12-15 origin/main(a4d8db4) apps/mobile/package.json 그대로(QA가 복사, 이 이슈에서 바뀌면 안 된다)
+// 2026-12-15 origin/main(a4d8db4) apps/mobile/package.json 그대로(QA가 복사, 이 이슈에서 바뀌면 안 된다).
+// 2026-12-19 #145 완료 조건에 따라 expo-file-system ~58.0.14 한 줄만 더했다(QA). 그 밖의 줄은 바꾸지 않는다.
 const BASELINE_DEPS = {
   dependencies: {
     "@expo-google-fonts/noto-sans-kr": "^0.4.4",
@@ -731,6 +881,7 @@ const BASELINE_DEPS = {
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.8",
     "expo-device": "~58.0.5",
+    "expo-file-system": "~58.0.14",
     "expo-font": "~58.0.12",
     "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
@@ -761,190 +912,103 @@ const BASELINE_DEPS = {
 };
 
 // ===========================================================================
-// C8 QA 판정 보강(개발 뒤): RN Blob(arrayBuffer 없음)·크기 이중 검사·단계 밖 throw·오류 종류 정리
+// C8 QA 판정 보강(개발 뒤, #145로 갱신): File.size·읽은 바이트 수 이중 검사, bytes() 실패 종류, 단계 밖 throw
 // ===========================================================================
-
-interface BlobShape {
-  size?: unknown;
-  arrayBuffer?: () => Promise<ArrayBuffer>;
-}
-
-/** 로컬 파일 읽기 대역(blob 모양을 테스트가 정한다). 상태는 Android 로컬 파일처럼 0 */
-function installBlobFetch(makeBlob: () => BlobShape) {
-  globalThis.fetch = (async (input: unknown) => {
-    const url = typeof input === "string" ? input : String(input);
-    mockS().fetchUrls.push(url);
-    return {
-      ok: false,
-      status: 0,
-      url,
-      headers: { get: () => null },
-      blob: async () => makeBlob(),
-      arrayBuffer: async () => {
-        throw new TypeError("QA 대역: Response.arrayBuffer는 쓰지 않는다");
-      },
-    } as unknown as Response;
-  }) as typeof fetch;
-}
-
-function jpegBytes(length: number) {
-  const buffer = new ArrayBuffer(length);
-  if (length >= 4) new Uint8Array(buffer).set([0xff, 0xd8, 0xff, 0xe0]);
-  return buffer;
-}
-
-type ReaderPlan =
-  { kind: "load"; length: number } | { kind: "error"; error: unknown } | { kind: "throws" };
-
-/** RN FileReader 대역: readAsArrayBuffer만 있고, 비동기로 onload/onerror를 부른다 */
-function installFileReader(plan: ReaderPlan) {
-  const calls: unknown[] = [];
-  class FakeFileReader {
-    result: ArrayBuffer | null = null;
-    error: unknown = null;
-    onload: (() => void) | null = null;
-    onerror: (() => void) | null = null;
-    readAsArrayBuffer(blob: unknown) {
-      calls.push(blob);
-      if (plan.kind === "throws") {
-        throw new TypeError(leakyMessage("Failed to execute 'readAsArrayBuffer'"));
-      }
-      setTimeout(() => {
-        if (plan.kind === "load") {
-          this.result = jpegBytes(plan.length);
-          this.onload?.();
-        } else {
-          this.error = plan.error;
-          this.onerror?.();
-        }
-      }, 0);
-    }
-  }
-  const g = globalThis as unknown as { FileReader?: unknown };
-  const before = g.FileReader;
-  g.FileReader = FakeFileReader;
-  return {
-    calls,
-    restore: () => {
-      g.FileReader = before;
-    },
-  };
-}
 
 function lineOf(): { stage: string; kind: string } | null {
   const m = LINE.exec(photoLines()[0] ?? "");
   return m ? { stage: m[1]!, kind: m[2]! } : null;
 }
 
-describe("#138 C8 RN Blob에 arrayBuffer()가 없으면 FileReader.readAsArrayBuffer로 읽는다 — AUTH-06 NFR-04", () => {
-  let reader: ReturnType<typeof installFileReader> | null = null;
-  afterEach(() => {
-    reader?.restore();
-    reader = null;
+describe("#138 C8 크기는 File.size와 읽은 바이트 수로 두 번 검사한다 — AUTH-06 (#145)", () => {
+  it("AUTH-06 경계값: File.size가 0이면 내용을 읽지 않고 size 실패, 올리지 않는다", async () => {
+    mockS().read = { kind: "bytes", length: 8, size: 0 };
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(false);
+    expect(mockS().contentReads).toBe(0);
+    expect(lineOf()?.stage).toBe("size");
+    expect(mockS().uploads).toHaveLength(0);
   });
 
-  it("AUTH-06 FileReader로 읽은 내용(ArrayBuffer)을 그대로 올리고 로그가 없다(상태 0)", async () => {
-    const rnBlob = { size: 8 };
-    installBlobFetch(() => rnBlob);
-    reader = installFileReader({ kind: "load", length: 8 });
+  it("AUTH-06 경계값: File.size가 최대+1이면 내용을 읽지 않고 size 실패", async () => {
+    mockS().read = { kind: "bytes", length: 8, size: PROFILE_IMAGE_MAX_BYTES + 1 };
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(false);
+    expect(mockS().contentReads).toBe(0);
+    expect(lineOf()?.stage).toBe("size");
+    expect(mockS().uploads).toHaveLength(0);
+  });
+
+  it("AUTH-06 경계값: File.size는 1바이트 이상인데 읽은 바이트가 0이면 size 실패, 올리지 않는다", async () => {
+    mockS().read = { kind: "bytes", length: 0, size: 8 };
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(false);
+    expect(lineOf()?.stage).toBe("size");
+    expect(mockS().uploads).toHaveLength(0);
+  });
+
+  it("AUTH-06 경계값: File.size는 정상이어도 읽은 바이트가 최대+1이면 size 실패", async () => {
+    mockS().read = { kind: "bytes", length: PROFILE_IMAGE_MAX_BYTES + 1, size: 8 };
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(false);
+    expect(lineOf()?.stage).toBe("size");
+    expect(mockS().uploads).toHaveLength(0);
+  });
+
+  it("AUTH-06 경계값: File.size가 정확히 최대이고 읽은 바이트도 최대면 올린다", async () => {
+    mockS().read = {
+      kind: "bytes",
+      length: PROFILE_IMAGE_MAX_BYTES,
+      size: PROFILE_IMAGE_MAX_BYTES,
+    };
     const { outcome } = await runPick();
     expect(outcome.ok).toBe(true);
-    expect(reader.calls).toEqual([rnBlob]);
     expect(mockS().uploads).toHaveLength(1);
-    expect(mockS().uploads[0]!.body).toBeInstanceOf(ArrayBuffer);
-    expect(bodyLength(mockS().uploads[0]!.body)).toBe(8);
-    expect(allConsoleLines()).toHaveLength(0);
   });
 
+  it("AUTH-06 읽은 바이트가 큰 버퍼의 한 범위(Uint8Array view)여도 그 범위만 올린다(앞뒤 바이트가 섞이지 않는다)", async () => {
+    mockS().read = { kind: "bytes", length: 8, offset: 5 };
+    const { outcome } = await runPick();
+    expect(outcome.ok).toBe(true);
+    const body = bodyBytes(mockS().uploads[0]!.body);
+    expect(body).toEqual(fileBytes(8));
+    expect(mockS().uploads[0]!.body).toBeInstanceOf(ArrayBuffer);
+    expect((mockS().uploads[0]!.body as ArrayBuffer).byteLength).toBe(8);
+  });
+});
+
+describe("#138 C8 내용 읽기(bytes()) 실패는 read 단계, 오류 종류만 — AUTH-06 NFR-04 (#145)", () => {
   it.each([
     [
-      "onerror(NotReadableError)",
-      {
-        kind: "error",
-        error: Object.assign(new Error(leakyMessage("read")), { name: "NotReadableError" }),
-      },
+      "NotReadableError",
+      Object.assign(new Error(leakyMessage("read")), { name: "NotReadableError" }),
       "NotReadableError",
     ],
-    ["onerror(reader.error 없음)", { kind: "error", error: null }, "Error"],
-    ["readAsArrayBuffer가 바로 throw", { kind: "throws" }, "TypeError"],
+    ["이름 없는 Error", new Error(leakyMessage("read")), "Error"],
+    ["Error가 아닌 문자열(경로 포함)", `${SAVED_URI} ${USER_ID}`, "unknown"],
+    ["TypeError", new TypeError(leakyMessage("read")), "TypeError"],
   ] as const)(
-    "AUTH-06 NFR-04 FileReader 실패(%s)는 read 단계, 오류 종류만 남고 올리지 않는다",
-    async (_name, plan, kind) => {
-      installBlobFetch(() => ({ size: 8 }));
-      reader = installFileReader(plan as ReaderPlan);
+    "AUTH-06 NFR-04 bytes()가 %s로 reject하면 read 단계, 종류만 남고 올리지 않는다",
+    async (_name, error, kind) => {
+      mockS().read = { kind: "bytes-throws", error };
       const { outcome } = await runPick();
       expect(outcome.ok).toBe(false);
       expect(photoLines()).toHaveLength(1);
       expect(lineOf()).toEqual({ stage: "read", kind });
       expect(mockS().uploads).toHaveLength(0);
+      expect(mockS().fetchUrls).toHaveLength(0);
       expectClean(allConsoleLines());
     },
   );
 
-  it("AUTH-06 경계값: blob.size가 0이면 FileReader로 읽지 않고 size 실패, 올리지 않는다", async () => {
-    installBlobFetch(() => ({ size: 0 }));
-    reader = installFileReader({ kind: "load", length: 8 });
+  it("AUTH-06 NFR-04 파일 없음(exists false)은 read 단계이고 종류는 고정 값(경로 없음)이다", async () => {
+    mockS().read = { kind: "missing" };
     const { outcome } = await runPick();
     expect(outcome.ok).toBe(false);
-    expect(reader.calls).toHaveLength(0);
-    expect(lineOf()?.stage).toBe("size");
-    expect(mockS().uploads).toHaveLength(0);
-  });
-
-  it("AUTH-06 경계값: blob.size는 1바이트 이상인데 FileReader가 0바이트를 주면 size 실패, 올리지 않는다", async () => {
-    installBlobFetch(() => ({ size: 8 }));
-    reader = installFileReader({ kind: "load", length: 0 });
-    const { outcome } = await runPick();
-    expect(outcome.ok).toBe(false);
-    expect(lineOf()?.stage).toBe("size");
-    expect(mockS().uploads).toHaveLength(0);
-  });
-});
-
-describe("#138 C8 크기는 blob.size와 읽은 바이트 수로 두 번 검사한다 — AUTH-06", () => {
-  it("AUTH-06 경계값: blob.size가 최대+1이면 내용을 읽지 않고 size 실패", async () => {
-    let read = 0;
-    installBlobFetch(() => ({
-      size: PROFILE_IMAGE_MAX_BYTES + 1,
-      arrayBuffer: async () => {
-        read += 1;
-        return jpegBytes(8);
-      },
-    }));
-    const { outcome } = await runPick();
-    expect(outcome.ok).toBe(false);
-    expect(read).toBe(0);
-    expect(lineOf()?.stage).toBe("size");
-    expect(mockS().uploads).toHaveLength(0);
-  });
-
-  it("AUTH-06 경계값: blob.size는 정상이어도 읽은 바이트가 최대+1이면 size 실패", async () => {
-    installBlobFetch(() => ({
-      size: 8,
-      arrayBuffer: async () => jpegBytes(PROFILE_IMAGE_MAX_BYTES + 1),
-    }));
-    const { outcome } = await runPick();
-    expect(outcome.ok).toBe(false);
-    expect(lineOf()?.stage).toBe("size");
-    expect(mockS().uploads).toHaveLength(0);
-  });
-
-  it("AUTH-06 경계값: blob.size가 정확히 최대이고 읽은 바이트도 최대면 올린다", async () => {
-    installBlobFetch(() => ({
-      size: PROFILE_IMAGE_MAX_BYTES,
-      arrayBuffer: async () => jpegBytes(PROFILE_IMAGE_MAX_BYTES),
-    }));
-    const { outcome } = await runPick();
-    expect(outcome.ok).toBe(true);
-    expect(mockS().uploads).toHaveLength(1);
-  });
-
-  it("AUTH-06 blob.size가 숫자가 아니어도(없음) 읽은 내용이 1바이트 이상이면 올린다", async () => {
-    installBlobFetch(() => ({ arrayBuffer: async () => jpegBytes(8) }));
-    const { outcome } = await runPick();
-    expect(outcome.ok).toBe(true);
-    expect(mockS().uploads).toHaveLength(1);
-    expect(allConsoleLines()).toHaveLength(0);
+    expect(lineOf()?.stage).toBe("read");
+    expect(lineOf()?.kind).toMatch(/^[A-Za-z_]+$/);
+    expect(mockS().contentReads).toBe(0);
+    expectClean(allConsoleLines());
   });
 });
 

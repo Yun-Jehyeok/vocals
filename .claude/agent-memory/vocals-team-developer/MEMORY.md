@@ -114,3 +114,6 @@
 - (#138) RN에서 로컬 파일을 storage에 올릴 때는 ArrayBuffer로 넘긴다(Blob은 storage-js가 FormData로 바꾼다). RN Blob에는 arrayBuffer()가 없으니 FileReader.readAsArrayBuffer를 쓴다.
 - (#142) 56-static.test.ts는 .update( 바로 뒤가 객체 글자여야 컬럼을 검사한다. 쓰는 컬럼이 다르면 update 호출을 나눠 쓴다.
 - (#142) 실패해도 화면에 남아야 하는 조용한 다시 읽기는 AccountProvider.revalidate(실패 시 이전 값 유지 + revalidateFailed)를 쓴다. refresh는 실패하면 첫 화면으로 간다.
+- (#145) 개발은 인수 테스트(tests/acceptance)를 Edit·Write로 못 고친다(훅). 기존 인수 테스트의 대역·기준이 바뀌면 QA 작업으로 넘긴다.
+- (#145) worktree에서 새 직접 의존성은 pnpm install --offline이 store 메타데이터 없음으로 실패한다. lockfile에 같은 해석이 있으면 importer 항목만 더하고 --frozen-lockfile --offline으로 확인.
+- (#145) Expo SDK 58 전역 fetch(expo/fetch)는 Android에서 퍼센트 인코딩된 file:// 경로를 못 찾고 404 "File not found"(14바이트)를 준다. 로컬 파일은 expo-file-system File로 읽는다.
