@@ -150,6 +150,6 @@
 - (#142) AccountProvider.refresh()가 실패하면 account가 error가 되어 역할 화면 틀이 / 로 Redirect한다. 포커스 때 다시 읽는 화면은 실패 경로 테스트를 꼭 넣는다.
 - (#142) 로그아웃 뒤 다른 사용자로 다시 로그인하는 렌더 테스트: Alert.alert 스파이 마지막 호출의 [로그아웃] onPress를 act로 부르고 d().userId를 바꾼 뒤 카카오 버튼을 다시 누른다(142-app logoutToC02).
 - (#145) 로컬 파일 읽기 방식이 바뀌면 예전 인수 테스트의 fetch 대역·의존성 기준선(138 C7 등)도 깨진다. 이슈 완료 조건을 근거로 기준선에는 한 줄만 더한다.
-- (#145) 앱 기본 jest 대역 apps/mobile/__mocks__/expo-file-system.ts는 file: 주소를 늘 8바이트 JPEG로 준다. 로컬 읽기를 판정하는 테스트는 파일 안에 jest.mock("expo-file-system")을 둔다.
+- (#145) 앱 기본 jest 대역 `apps/mobile/__mocks__/expo-file-system.ts`는 file: 주소를 늘 8바이트 JPEG로 준다. 로컬 읽기를 판정하는 테스트는 파일 안에 `jest.mock("expo-file-system")`을 둔다.
 - (#145) 앱 테스트는 exactOptionalPropertyTypes가 켜져 있어 선택 속성에 undefined를 넘기면 typecheck가 실패한다.
-- (#145) /tmp 복사본에서 ln -s node_modules는 qa.scope 훅에 막힌다. 옛 코드 재현은 코드 읽기로 판단한다.
+- (#145) /tmp 복사본에서 `ln -s node_modules`는 qa.scope 훅에 막힌다. 옛 코드 재현은 코드 읽기로 판단한다.
