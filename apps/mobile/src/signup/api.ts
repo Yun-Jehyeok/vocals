@@ -3,6 +3,7 @@
 // - 사진: 기기에서 고르기 → 긴 변 1024px JPEG로 줄이기 → profile-images/<내 id>/<무작위 32자>.jpg로 올리기 → 공개 주소.
 // 오류 메시지·코드는 화면에 쓰지 않고 로그에도 남기지 않는다(닉네임·사업자등록번호·사진 주소는 개인정보).
 // 사진 올리기가 실패하면 실패 단계와 오류 종류만 한 줄 남긴다(#138).
+// 로컬 파일은 expo-file-system File로 읽는다(#145). fetch(file://)는 쓰지 않는다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BusinessType } from "@vocals/shared";
 import {
@@ -12,6 +13,7 @@ import {
   profileImagePath,
 } from "@vocals/shared";
 import * as Crypto from "expo-crypto";
+import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
@@ -106,23 +108,30 @@ function checkSize(byteLength: number): void {
   if (byteLength > PROFILE_IMAGE_MAX_BYTES) throw new PhotoUploadError("size", "too_large");
 }
 
-interface LocalBlob {
-  size: number;
-  arrayBuffer?: () => Promise<ArrayBuffer>;
-}
-
 /**
- * 읽은 파일 내용을 ArrayBuffer로. RN의 Blob에는 arrayBuffer()가 없어 FileReader로 읽는다.
+ * 줄여 저장한 로컬 파일을 읽어 ArrayBuffer로 돌려준다(#145, AUTH-06).
+ * expo-file-system File로 읽는다. fetch(file://)는 쓰지 않는다: SDK 58 전역 fetch(expo/fetch)는 Android에서
+ * 퍼센트 인코딩된 경로를 못 찾고 404 "File not found"(14바이트)를 돌려줘, 그 글자가 사진으로 올라갔다.
+ * 파일이 없으면 read 실패(not_found), 크기는 파일 크기와 읽은 바이트 수로 두 번 검사한다(0바이트·최대 초과는 size 실패).
  * storage에는 ArrayBuffer로 올린다(RN에서 Blob을 넘기면 FormData로 바뀌어 내용이 빠진다).
  */
-function blobBytes(blob: LocalBlob): Promise<ArrayBuffer> {
-  if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(reader.error ?? new Error("read"));
-    reader.readAsArrayBuffer(blob as unknown as Blob);
+async function readLocalFile(uri: string): Promise<ArrayBuffer> {
+  const { file, size } = await stage("read", async () => {
+    const f = new File(uri);
+    if (!f.exists) throw new PhotoUploadError("read", "not_found");
+    return { file: f, size: f.size };
   });
+  checkSize(size);
+  const data = await stage("read", () => file.bytes());
+  checkSize(data.byteLength);
+  return exactBuffer(data);
+}
+
+/** Uint8Array가 가리키는 범위만 담은 ArrayBuffer(뒤에 남는 바이트가 함께 올라가지 않게) */
+function exactBuffer(data: Uint8Array): ArrayBuffer {
+  if (data.byteOffset === 0 && data.byteLength === data.buffer.byteLength)
+    return data.buffer as ArrayBuffer;
+  return data.slice().buffer as ArrayBuffer;
 }
 
 /**
@@ -131,8 +140,7 @@ function blobBytes(blob: LocalBlob): Promise<ArrayBuffer> {
  * 실패하면 console에 한 줄만 남긴다(#138, AUTH-06·NFR-04): `[photo] upload failed at <stage>: <오류 종류>`.
  *   stage: manipulate(renderAsync)·save(saveAsync)·read(파일 읽기)·size(0바이트·최대 초과)·upload(storage).
  *   사진 주소·파일 경로·사용자 id·토큰·오류 message는 남기지 않는다.
- * 로컬 파일은 숙제 영상(video/upload.ts)처럼 fetch(uri).blob()으로 읽고 응답 상태(ok)는 보지 않는다
- * (Android 로컬 파일은 상태 0으로 올 수 있다). 내용 크기로만 판단한다.
+ * 로컬 파일은 expo-file-system File로 읽는다(#145, readLocalFile). 없거나 읽지 못하면 read, 0바이트·최대 초과면 size.
  */
 export async function pickAndUploadProfilePhoto(
   client: SupabaseClient,
@@ -167,13 +175,7 @@ export async function pickAndUploadProfilePhoto(
       rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 }),
     );
 
-    const blob = await stage(
-      "read",
-      async () => (await (await fetch(saved.uri)).blob()) as unknown as LocalBlob,
-    );
-    checkSize(blob.size);
-    const bytes = await stage("read", () => blobBytes(blob));
-    checkSize(bytes.byteLength);
+    const bytes = await readLocalFile(saved.uri);
 
     const path = profileImagePath(userId, randomFileId());
     const bucket = client.storage.from(PROFILE_IMAGE_BUCKET);
