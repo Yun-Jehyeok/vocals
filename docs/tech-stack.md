@@ -100,7 +100,7 @@
 - 기준: 긴 변 1280, 짧은 변 720을 넘지 않게 비율을 지켜 줄인다(세로 영상은 720×1280). 이미 그 안이면 줄이지 않고 원본을 올린다. 5분 길이 판정은 고른 직후 원본으로 한다(지금 그대로).
 - 개발용 빌드·출시 앱: iOS·Android 모두 `react-native-compressor`(Expo 설정 플러그인)로 H.264 영상을 만든다. 마이너 의존성 추가라 팀장 결정이다. 설치 때 Expo SDK 58·React Native 0.88(새 아키텍처) 호환을 확인한다(확인 필요). 소리(노래)는 줄이지 않거나 레슨 확인에 충분한 품질이어야 한다(확인 필요, 실기기에서 PM이 듣고 본다).
 - `expo-image-picker`의 `videoExportPreset`(`H264_1280x720`)·`videoQuality`는 iOS 전용이고 `videoExportPreset`은 문서에 deprecated로 표시되어 있어 쓰지 않는다(Expo ImagePicker 문서 v59).
-- Expo Go에는 이 네이티브 모듈이 없다. 모듈이 없는 환경과 줄이기가 실패한 경우에는 원본을 그대로 올린다(업로드를 막지 않음, Mux가 최대 1080p로 저장). 개발용 빌드는 아직 없다(`eas.json` 없음, 번들 ID는 개발용 빌드 이슈에서 정함). 그래서 실제 줄이기는 개발용 빌드가 생긴 뒤 실기기로 확인한다.
+- Expo Go에는 이 네이티브 모듈이 없다. 모듈이 없는 환경과 줄이기가 실패한 경우에는 원본을 그대로 올린다(업로드를 막지 않음, Mux가 최대 1080p로 저장). 실제 줄이기는 개발용 빌드(3.9 "개발용 빌드", #155)로 실기기에서 확인한다.
 - 줄인 임시 파일은 업로드가 끝나거나 실패하면 지운다.
 
 ### 3.4 결제·본인인증·정산: 포트원 V2 + 파트너 정산
@@ -154,7 +154,7 @@
 - 보내기는 Expo 푸시 API(`https://exp.host/--/api/v2/push/send`)에 접근 토큰을 붙여 한 번에 100개까지 묶어 보낸다. EAS 프로젝트에서 "향상된 푸시 보안"(접근 토큰 필수)을 켠다.
 - `EXPO_ACCESS_TOKEN`이 없으면 `send-pending-pushes`는 `not_configured`를 돌려주고 아무것도 바꾸지 않는다. 다른 함수는 원래 작업만 하고 푸시를 건너뛴다. 앱·서버에 대역(mock)을 두지 않고 테스트 안에서만 Expo 호출을 대역으로 바꾼다(Mux와 같은 방식).
 - 원격 푸시는 Expo Go로 확인할 수 없다. 실제 기기 확인은 개발용 빌드(EAS Build)와 아래 PM 준비가 끝난 뒤 한다. 그 전에는 서버 함수 테스트(대역)와 앱의 C-06·이동 테스트로 확인한다.
-- PM 준비: EAS 계정·프로젝트(프로젝트 ID, 접근 토큰), 앱 번들 ID 확정(2026-11-23 결정: 개발용 빌드 이슈에서), Apple 개발자 계정과 APNs 키(EAS에 올림), Firebase 프로젝트와 FCM 자격 증명(`google-services.json`, FCM V1 서비스 계정 키를 EAS에 올림). `EXPO_ACCESS_TOKEN`은 Supabase 함수 비밀값으로 PM이 넣는다.
+- PM 준비: EAS 계정·프로젝트(프로젝트 ID, 접근 토큰), Apple 개발자 계정과 APNs 키(EAS에 올림), Firebase 프로젝트와 FCM 자격 증명(`google-services.json`, FCM V1 서비스 계정 키를 EAS에 올림). `EXPO_ACCESS_TOKEN`은 Supabase 함수 비밀값으로 PM이 넣는다. 번들 ID는 `com.bbak.vocals`(PM 결정 2026-12-21, #155). 순서와 어디에 무엇을 두는지는 3.9 "개발용 빌드".
 - 예약 작업(PM 결정 2026-12-21, #149, `docs/prd.md` 결정 필요 8): pg_cron이 5분마다 pg_net으로 `scheduled-pushes`를 부른다. 함수 주소와 `CRON_SECRET`은 DB Vault(`vault.create_secret`)에 두고 예약 작업이 `vault.decrypted_secrets`에서 읽는다. 서비스 롤 키는 DB에 두지 않는다. 앱이 `send-pending-pushes`를 부르지 못해 빠진 푸시도 이 호출로 10분 창 안에 보내진다.
   - `CRON_SECRET`이 함수에 없으면 함수는 `not_configured`를 돌려주고 아무것도 바꾸지 않는다. `EXPO_ACCESS_TOKEN`만 없으면 알림 행은 만들고 푸시는 보내지 않는다(다른 함수와 같음).
   - 설정은 테스트 프로젝트에만 한다. 순서(PM): ① 대시보드 Database → Extensions에서 `pg_cron`·`pg_net` 켜기 ② `scheduled-pushes` 배포(JWT 검사 끔) ③ 함수 비밀값 `CRON_SECRET`(무작위 32바이트 이상) 넣기 ④ SQL Editor에서 `supabase/test-project/scheduled-pushes-on.sql`을 맨 앞에 입력 두 줄(함수 주소·`CRON_SECRET` 값)을 붙여 실행 ⑤ `cron.job_run_details`와 `net._http_response`로 확인. 끄기는 `scheduled-pushes-off.sql`. 비밀값은 레포·이슈·채팅에 쓰지 않는다.
@@ -178,6 +178,42 @@
 
 - **Sentry**: 앱과 운영자 웹의 오류·크래시를 모은다.
 - **EAS Build·Submit**: 앱 빌드와 스토어 제출. **EAS Update**로 심사 없이 JS 코드만 고쳐 배포할 수 있다(긴급 수정용).
+#### 개발용 빌드 (PM 결정 2026-12-21, 팀장 결정 2026-12-21, #155)
+
+푸시(#85·#149)와 영상 줄이기(#150)는 Expo Go로 확인할 수 없어 개발용 빌드(development build)를 EAS 클라우드에서 만든다. 스토어 제출·미리보기(preview)·출시(production) 빌드와 EAS Update는 이 범위가 아니다(파일럿 배포 이슈에서).
+
+- **번들 ID**: iOS `ios.bundleIdentifier`와 Android `android.package` 모두 `com.bbak.vocals`. 스토어에 한 번 올리면 바꿀 수 없으므로 다른 값으로 바꾸지 않는다.
+- **`apps/mobile/app.json`**
+  - `ios.bundleIdentifier`, `android.package`: 위 값.
+  - `android.googleServicesFile`: `./google-services.json`(아래 FCM). 파일이 레포에 들어온 뒤에 더한다. 파일 없이 이 값만 있으면 빌드가 실패한다.
+  - `owner`, `extra.eas.projectId`: PM이 `apps/mobile`에서 `eas init`을 하면 EAS CLI가 app.json에 직접 쓴다. 개발이 미리 가짜 값을 넣지 않는다. 두 값은 비밀이 아니므로 그 변경을 그대로 커밋한다(PM이 커밋하거나 값을 팀장에게 알려 개발이 커밋).
+  - `updates`·`runtimeVersion`은 두지 않는다. EAS Update(`expo-updates`)를 쓸 때 필요한 값이고 개발용 빌드에는 필요 없다.
+- **`EXPO_PUBLIC_EAS_PROJECT_ID`와의 관계**: 앱은 푸시 토큰을 받을 때 이 값만 읽는다(3.6, 코드 변경 없음). `extra.eas.projectId`는 EAS CLI가 빌드할 프로젝트를 찾는 값이다. 둘은 같은 프로젝트 ID이므로 PM이 `apps/mobile/.env`에 같은 값을 넣는다. 개발용 빌드는 JS를 PM 컴퓨터의 개발 서버(Metro)에서 받으므로 `EXPO_PUBLIC_` 값은 PM의 로컬 `.env`에서 들어간다. EAS 클라우드에 환경 변수를 따로 넣지 않는다(미리보기·출시 빌드를 만들 때 다시 정한다).
+- **`apps/mobile/eas.json`**: Expo 모노레포 안내대로 앱 폴더에 두고, EAS CLI는 `apps/mobile`에서 실행한다.
+  - `build.development`: `developmentClient: true`, `distribution: "internal"`. Android는 디버그 APK로 나온다(`developmentClient`가 `buildType`보다 앞선다). iOS는 `distribution: internal`이면 실기기용(Apple 개발자 계정 필요)이다.
+  - `node`는 `22`대, `pnpm`은 루트 `package.json`의 `packageManager`와 같은 `10.34.9`로 적는다. EAS가 루트 `pnpm-lock.yaml`로 워크스페이스 전체를 설치하는지는 첫 빌드 로그로 확인한다(확인 필요).
+  - `env`는 두지 않는다(3.12 테스트 전용 이메일 로그인). `cli.appVersionSource`는 `remote`.
+  - `preview`·`production` 프로필은 만들지 않는다.
+- **의존성**: `expo-dev-client`를 `npx expo install`로 SDK 58에 맞는 버전으로 더한다(마이너 의존성 추가, 팀장 결정). pnpm은 지금처럼 격리 설치(isolated)를 쓴다(SDK 54부터 지원). 네이티브 모듈(`react-native-compressor` 등) 때문에 빌드가 실패해 `nodeLinker: hoisted`가 필요하면 레포 전체 설치 방식이 바뀌므로 개발이 `[질문]`으로 올린다.
+- **Android 푸시(FCM)**
+  - `google-services.json`: Firebase 프로젝트에 Android 앱(패키지 `com.bbak.vocals`)을 만들고 받은 파일. Expo 문서상 공개 식별자만 들어 있어 커밋해도 된다. `apps/mobile/google-services.json`에 커밋한다.
+  - FCM V1 서비스 계정 키(JSON): **비밀값**. PM이 `eas credentials`(Android → 프로필 선택 → Google Service Account → FCM V1, 키는 패키지 `com.bbak.vocals`에 붙는다) 또는 expo.dev 프로젝트 설정 → Credentials에 올린다. 레포·이슈·채팅에 두지 않는다. 실수로 커밋하지 않게 `.gitignore`에 `*firebase-adminsdk*.json`을 더한다.
+  - Android 서명 키(keystore)는 EAS가 만들어 보관한다(첫 빌드 때 "Generate a new Android Keystore" 선택).
+- **iOS**: 실기기 개발용 빌드와 APNs 키에는 Apple 개발자 프로그램 가입(유료)이 필요하다. EAS가 인증서·프로비저닝·APNs 키를 만들어 보관한다. 기기 등록은 `eas device:create`. 이 이슈에서는 설정 값(`ios.bundleIdentifier`)만 두고, iOS 빌드는 PM이 Apple 계정을 준비한 뒤 한다.
+- **로그인 돌아오는 주소**: 개발용 빌드는 Expo Go가 아니므로 `vocals://auth/callback`(3.12 표, 이미 테스트 프로젝트에 있음)으로 돌아온다.
+- **개발 서버 연결**: 설치한 개발용 빌드 앱이 PM 컴퓨터의 개발 서버에 붙는다. `expo-dev-client`가 있으면 `expo start`가 개발용 빌드용으로 켜진다. Windows 방화벽·다른 Wi-Fi 문제를 피하려고 지금처럼 `pnpm --filter @vocals/mobile start:tunnel`을 기본으로 쓴다. 앱 첫 화면에서 터미널의 QR을 찍거나 주소를 고른다.
+- **CI**: GitHub Actions(`.github/workflows/`)는 바꾸지 않는다. 빌드는 PM이 EAS CLI로 직접 돌린다. 그래서 CLAUDE.md 승인 항목(CI 설정 변경)이 아니다.
+- **PM 순서(Windows + Android)**
+  1. `npm install -g eas-cli` → `eas login`(Expo 계정)
+  2. 이 이슈의 코드 PR을 받은 main에서 `pnpm install` → `apps/mobile`에서 `eas init`(app.json에 `owner`·`extra.eas.projectId`가 써짐) → 그 변경을 커밋하거나 팀장에게 두 값을 알림
+  3. `apps/mobile/.env`의 `EXPO_PUBLIC_EAS_PROJECT_ID`에 같은 프로젝트 ID를 넣는다
+  4. Firebase 콘솔에서 프로젝트를 만들고 Android 앱(`com.bbak.vocals`)을 더해 `google-services.json`을 받아 `apps/mobile/`에 둔다(커밋 방법은 #155 결정). 같은 콘솔의 서비스 계정에서 FCM V1용 비공개 키(JSON)를 받는다
+  5. `eas credentials`로 FCM V1 키를 올린다. 올린 뒤 키 파일은 레포 밖에 보관한다
+  6. `apps/mobile`에서 `eas build --profile development --platform android` → 끝나면 나오는 링크·QR로 휴대폰에 APK를 설치한다(알 수 없는 앱 설치 허용)
+  7. 레포 루트에서 `pnpm --filter @vocals/mobile start:tunnel` → 설치한 앱에서 QR을 찍어 연결
+  8. 확인: 카카오 로그인 → 알림 권한 허용 → 트레이너 계정으로 숙제 등록·피드백 등으로 알림을 만들어 푸시가 오는지(Supabase `EXPO_ACCESS_TOKEN`·함수 배포는 3.6) → 영상을 골라 "영상 줄이는 중"이 보이고 올라간 영상이 720p 이하인지(3.3)
+  - 비밀값(FCM 키, `EXPO_ACCESS_TOKEN`, Apple 키)은 Firebase·EAS·Supabase 대시보드에만 둔다.
+
 - **GitHub Actions**: PR마다 lint, 타입 검사, 테스트를 돌린다. main 브랜치 보호로 통과하지 못한 PR은 merge할 수 없게 한다. 구현 단계에 들어갈 때 CLAUDE.md, 훅과 함께 세팅한다.
 
 ### 3.10 레포 구조
@@ -223,7 +259,7 @@ docs/
 - **테스트 전용 이메일 로그인이 출시 앱에 나오지 않는 근거** (팀장 결정 2026-12-14, #124)
   - 앱 코드가 `__DEV__ && 값 === "true"`로만 켠다. 출시·미리보기 빌드와 EAS Update 번들은 개발 모드가 아니어서(`__DEV__ = false`) 값이 실수로 들어가도 보이지 않는다.
   - `.env`는 커밋하지 않으므로(`.gitignore`) EAS 클라우드 빌드에 올라가지 않는다.
-  - 지금은 `eas.json`이 없다. 개발용 빌드 이슈에서 `eas.json`을 만들 때 production 프로필 `env`에 이 이름을 넣지 않는다.
+  - `eas.json`(#155, 3.9)에는 `development` 프로필만 있고 `env`를 두지 않는다. 나중에 preview·production 프로필을 만들 때도 `env`·EAS 환경 변수에 이 이름을 넣지 않는다.
   - 테스트 프로젝트 대시보드에서 Email 공급자를 켜되 "Confirm email"은 켠 채 둔다(테스트 계정은 Add user의 Auto Confirm으로 만든다). 운영 프로젝트(생기면)에는 Email 공급자를 켜지 않는다.
 
 - **`.env` 다루기**: 키 이름은 `.env.example`에만 적고, 값이 든 `apps/mobile/.env`는 사람이 만든다(CLAUDE.md 보안). 값이 없으면 앱은 대체 값 없이 설정 오류 화면을 보여 준다.
@@ -287,6 +323,10 @@ Express + PostgreSQL(AWS RDS) + Cloudflare R2 + Mux로 백엔드를 직접 만�
 ## 참고 자료
 
 - Expo New Architecture 안내: https://docs.expo.dev/guides/new-architecture
+- Expo 개발용 빌드 설정: https://docs.expo.dev/tutorial/eas/configure-development-build/
+- Expo 모노레포·EAS: https://docs.expo.dev/guides/monorepos/ , https://docs.expo.dev/build-reference/build-with-monorepos/
+- eas.json 항목: https://docs.expo.dev/eas/json/
+- FCM V1 자격 증명과 google-services.json: https://docs.expo.dev/push-notifications/fcm-credentials/
 - Supabase 소셜 로그인(카카오 포함): https://supabase.com/docs/guides/auth/social-login
 - Mux 가격: https://www.mux.com/docs/pricing
 - Cloudflare Stream 가격: https://developers.cloudflare.com/stream/pricing
