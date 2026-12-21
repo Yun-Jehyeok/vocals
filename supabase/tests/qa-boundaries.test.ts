@@ -90,17 +90,36 @@ describe("카탈로그 검사 (tech-stack 3.11, CLAUDE.md 보안)", () => {
     );
   });
 
-  it("SECURITY DEFINER 함수는 모두 search_path가 고정돼 있고 public 스키마에는 없다", async () => {
-    const { rows } = await db.query<{ schema: string; name: string; config: string[] | null }>(
-      `select n.nspname as schema, p.proname as name, p.proconfig as config
+  // #148 QA가 고침(PM 결정 2026-12-21, docs/decisions.md 2026-12-21 `link_slug` 읽기 좁히기 (2)(3), docs/erd.md 2장 `link_slug`):
+  // 앱이 rpc로 부르는 link_slug 읽기 함수 두 개만 public의 SECURITY DEFINER로 둔다(그 밖에는 여전히 public에 두지 않는다).
+  // 두 함수의 판정은 acceptance/148-link-slug-private.test.ts.
+  const PUBLIC_SECURITY_DEFINER = [
+    "public.find_trainer_by_link_slug(slug text)",
+    "public.my_trainer_link_slug()",
+  ];
+  it("SECURITY DEFINER 함수는 모두 search_path가 고정돼 있고, public 스키마에는 #148의 link_slug 읽기 함수 두 개만 있다", async () => {
+    const { rows } = await db.query<{
+      schema: string;
+      name: string;
+      sig: string;
+      config: string[] | null;
+    }>(
+      `select n.nspname as schema, p.proname as name,
+              n.nspname || '.' || p.proname || '(' || pg_get_function_arguments(p.oid) || ')' as sig,
+              p.proconfig as config
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where p.prosecdef and n.nspname not in ('pg_catalog', 'information_schema')`,
     );
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
-      expect(row.schema, row.name).not.toBe("public");
       expect(row.config ?? [], row.name).toContain('search_path=""');
     }
+    expect(
+      rows
+        .filter((row) => row.schema === "public")
+        .map((row) => row.sig)
+        .sort(),
+    ).toEqual([...PUBLIC_SECURITY_DEFINER].sort());
   });
 
   it("anon은 public 테이블에 SELECT 외의 권한이 없고, 개인정보 3개 테이블에는 아무 권한도 없다", async () => {

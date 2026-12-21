@@ -136,7 +136,10 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
   // insert·delete하지 않는다. C-06 줄 누르기·푸시 누르기의 읽음 표시는 #83과 같은 notifications update(read_at만)다. 새 쓰기 종류는 없다.
   // #142부터 학생 프로필 수정(S-19 → 프로필 수정, 이슈 #142 완료 조건 3·5·9): users update에 nickname을 더한다
   // (nickname·profile_image_url만). 새 쓰기 종류는 없다 — role·status 등 다른 users 컬럼은 계속 막는다.
+  // #148부터 rpc는 link_slug를 읽는 두 DB 함수만 허용한다(읽기 전용, 이슈 #148 완료 조건 12·14, erd 2장 `link_slug`):
+  // find_trainer_by_link_slug(링크 진입 C-01·S-05), my_trainer_link_slug(T-05). 키는 `rpc <함수 이름>`.
   // 그 밖의 쓰기(upsert, 다른 테이블 쓰기)와 rpc·schema는 계속 막는다.
+  const ALLOWED_RPCS = new Set(["rpc find_trainer_by_link_slug", "rpc my_trainer_link_slug"]);
   const ALLOWED_WRITES = new Set([
     "insert homeworks",
     "insert homework_targets",
@@ -188,7 +191,7 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     }
     return keys;
   }
-  it("이슈 범위(#56→#63→#71→#79→#76→#83→#84→#85): 앱 코드는 #71 숙제 등록 insert, #79 T-03 저장(trainer_profiles·trainer_genres·users 사진), #76 제출·예시 영상 연결·보관함 숨기기, #83 피드백 코멘트 insert·알림 읽음(read_at), #84 채팅 알림 끄기·나가기·내보내기(chat_members)·가리기(messages hidden_by)·차단·신고 insert, #85 알림 읽음(read_at, NOTI-02) 말고 DB에 쓰지 않는다(rpc·schema 없음, 토큰·푸시 표시는 서버 함수)", () => {
+  it("이슈 범위(#56→#63→#71→#79→#76→#83→#84→#85): 앱 코드는 #71 숙제 등록 insert, #79 T-03 저장(trainer_profiles·trainer_genres·users 사진), #76 제출·예시 영상 연결·보관함 숨기기, #83 피드백 코멘트 insert·알림 읽음(read_at), #84 채팅 알림 끄기·나가기·내보내기(chat_members)·가리기(messages hidden_by)·차단·신고 insert, #85 알림 읽음(read_at, NOTI-02) 말고 DB에 쓰지 않는다(rpc는 #148 link_slug 읽기 함수 find_trainer_by_link_slug·my_trainer_link_slug뿐, schema 없음, 토큰·푸시 표시는 서버 함수)", () => {
     const hits: string[] = [];
     const allowed: string[] = [];
     for (const file of appSourceFiles()) {
@@ -202,7 +205,16 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
           /\.from\s*\([^)]*\)[^;]*$/.test(before) ||
           /supabase\s*$/.test(before);
         if (!isQuery && !/^(rpc|schema)$/.test(m[1] as string)) continue;
-        const key = `${m[1]} ${fromCall?.[1] ?? "?"}`;
+        const rpcName =
+          m[1] === "rpc"
+            ? (/^\s*["'`](\w+)["'`]/.exec(text.slice((m.index ?? 0) + m[0].length))?.[1] ?? "?")
+            : null;
+        const key = rpcName !== null ? `rpc ${rpcName}` : `${m[1]} ${fromCall?.[1] ?? "?"}`;
+        if (rpcName !== null) {
+          if (ALLOWED_RPCS.has(key)) allowed.push(`${rel(file)}: ${key}`);
+          else hits.push(`${rel(file)}: ${m[0]} (${key})`);
+          continue;
+        }
         if (!ALLOWED_WRITES.has(key)) {
           hits.push(`${rel(file)}: ${m[0]} (${key})`);
           continue;
@@ -221,7 +233,7 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
     expect(hits).toEqual([]);
     // 허용 목록 밖으로 넓어지지 않았는지
     expect(new Set(allowed.map((a) => a.split(": ")[1])).size).toBeLessThanOrEqual(
-      ALLOWED_WRITES.size,
+      ALLOWED_WRITES.size + ALLOWED_RPCS.size,
     );
   });
 
