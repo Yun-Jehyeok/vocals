@@ -22,3 +22,8 @@ enabled = false
 # MUX_WEBHOOK_SECRET으로 확인한다(docs/tech-stack.md 3.3). 여기에 없는 함수는 기본값(JWT 검사 켬) 그대로다.
 [functions.mux-webhook]
 verify_jwt = false
+
+# scheduled-pushes(이슈 #149)는 테스트 프로젝트의 pg_cron이 pg_net으로 부르므로 JWT 검사를 끈다.
+# 대신 함수가 Authorization 헤더를 함수 비밀값 CRON_SECRET과 비교한다(docs/tech-stack.md 3.6, supabase/README.md).
+[functions.scheduled-pushes]
+verify_jwt = false

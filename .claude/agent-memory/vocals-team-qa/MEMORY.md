@@ -156,3 +156,8 @@
 - (#148) Supabase 기본 권한이 함수 실행 권한을 anon에도 준다. 막으려면 `revoke ... from public, anon`까지.
 - (#148) 컬럼 권한 변경 판정은 그 마이그레이션을 뺀 DB와 넣은 DB를 역할별로 비교해 행 범위가 그대로인지 본다(created_at·approved_at 같은 now() 컬럼은 비교에서 뺀다). 테이블 권한이 없는 역할은 오류 코드를 비교한다.
 - (#148) 훅은 /tmp 복사본 안이어도 `supabase/migrations` 경로 쓰기를 막는다. 서버 센서는 복사본 `tests/helpers/db.ts`에 /tmp SQL을 덧붙여 돌린다.
+- (#149) 새 Edge Function이 `Deno.env`를 읽으면 인수 테스트를 쓸 때 `73-attendance-function.test.ts`의 `EXTRA_ENV_BY_FUNCTION`도 함께 고친다.
+- (#149) `set local` 입력: PG16에서 한 메시지 여러 문장(`psql -c`)은 암묵 트랜잭션이라 값이 보이고, 따로 보낸 문장은 경고 뒤 값이 없다. 대시보드 전송 방식은 따로 확인.
+- (#149) pg_cron·vault·pg_net 설정 SQL은 PG16에 대역 스키마를 만들고 pg_extension 줄은 `allow_system_table_mods`로 넣어 실행해 본다.
+- (#149) 동시성 대조 시험에서 인덱스를 지웠다 다시 만들 때는 먼저 중복 행을 지운다(아니면 23505로 인덱스 없는 상태가 남는다).
+- (#149) `inTx` 한 트랜잭션 안에서는 DB `now()`가 고정이다. 시각 경계 테스트는 회차를 `now() - interval`로 만들고 같은 트랜잭션에서 함수를 부른다.

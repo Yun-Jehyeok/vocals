@@ -3,6 +3,7 @@ import {
   canRecordAttendance,
   isDeducted,
   needsAttendanceCheck,
+  needsAttendanceReminder,
   practicePurgeAfter,
   selectableAttendances,
   ticketAcceptsAttendance,
@@ -142,5 +143,38 @@ describe("practicePurgeAfter (PRD HW-14)", () => {
     expect(practicePurgeAfter("2026-12-10T12:00:00+09:00", same).getTime()).toBe(
       new Date(same).getTime(),
     );
+  });
+});
+
+describe("needsAttendanceReminder (ATT-04, ATT-03)", () => {
+  const ends = "2026-12-21T10:50:00.000Z";
+  const after = (minutes: number) => new Date(Date.parse(ends) + minutes * 60_000);
+  const open = {
+    session: { status: "scheduled" as const, ends_at: ends },
+    attendees: [{ attendance: "none", ticket: { status: "active" as const } }],
+  };
+
+  it.each<[number, boolean]>([
+    [59, false],
+    [60, true],
+    [25 * 60 - 1, true],
+    [25 * 60, false],
+  ])("ATT-04 종료 %i분 뒤 → %s", (minutes, expected) => {
+    expect(needsAttendanceReminder(open, after(minutes))).toBe(expected);
+  });
+
+  it("ATT-03 취소된 회차·끝난 수강권의 행만 남은 회차는 false", () => {
+    expect(
+      needsAttendanceReminder(
+        { ...open, session: { ...open.session, status: "canceled" } },
+        after(120),
+      ),
+    ).toBe(false);
+    expect(
+      needsAttendanceReminder(
+        { ...open, attendees: [{ attendance: "none", ticket: { status: "ended" } }] },
+        after(120),
+      ),
+    ).toBe(false);
   });
 });

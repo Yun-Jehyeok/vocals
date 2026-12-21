@@ -118,3 +118,7 @@
 - (#145) worktree에서 새 직접 의존성은 pnpm install --offline이 store 메타데이터 없음으로 실패한다. lockfile에 같은 해석이 있으면 importer 항목만 더하고 --frozen-lockfile --offline으로 확인.
 - (#145) Expo SDK 58 전역 fetch(expo/fetch)는 Android에서 퍼센트 인코딩된 file:// 경로를 못 찾고 404 "File not found"(14바이트)를 준다. 로컬 파일은 expo-file-system File로 읽는다.
 - (#148) 컬럼 단위 grant로 바꾼 표의 테스트 프로젝트 적용 순서는 DB 먼저, 앱 나중(반대면 옛 앱·새 앱 모두 실패). 그런 마이그레이션은 create or replace로 다시 실행해도 같게 쓴다.
+- (#149) 같은 명령 안에 원격 supabase CLI 글자가 있으면(heredoc 안 문서 내용이라도) 훅이 막는다. README 편집은 Edit 도구로.
+- (#149) `supabase/test-project/*.sql` 머리말에 "테스트 프로젝트 전용"과 "운영 금지"를 함께 쓰면 #63·#71 테스트가 더미 파일로 센다.
+- (#149) README 코드 블록의 `set local` 줄은 다른 인수 테스트가 PM id 줄로 집는다. 새 `set local` 예시에는 줄 끝 주석을 붙인다.
+- (#149) 새 Edge Function이 `Deno.env`를 읽으면 `73-attendance-function.test.ts`의 `EXTRA_ENV_BY_FUNCTION`에도 들어가야 한다(QA 몫).

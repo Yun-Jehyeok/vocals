@@ -24,7 +24,7 @@ describe("notificationText (NOTI-02, CHAT-08)", () => {
     expect(NOTIFICATION_TYPES as readonly string[]).not.toContain(CHAT_PUSH_TYPE);
   });
 
-  it("NOTI-02 문구 목록은 다섯 종류와 chat_message뿐이다", () => {
+  it("NOTI-02 문구 목록은 여섯 종류와 chat_message뿐이다", () => {
     expect(Object.keys(NOTIFICATION_TEXTS).sort()).toEqual(
       [...NOTIFICATION_TYPES, CHAT_PUSH_TYPE].sort(),
     );
@@ -38,12 +38,12 @@ describe("notificationText (NOTI-02, CHAT-08)", () => {
 });
 
 describe("notificationPushBody (NOTI-02, CHAT-08, DM-06)", () => {
-  it("NOTI-02 푸시 본문은 고정 문구와 같은 종류(다섯 종류와 chat_message)에만 있다", () => {
+  it("NOTI-02 푸시 본문은 고정 문구와 같은 종류(여섯 종류와 chat_message)에만 있다", () => {
     expect(Object.keys(NOTIFICATION_PUSH_BODIES).sort()).toEqual(
       Object.keys(NOTIFICATION_TEXTS).sort(),
     );
     for (const type of [...NOTIFICATION_TYPES, CHAT_PUSH_TYPE])
-      expect(notificationPushBody(type)).toMatch(/^눌러서 .+ 확인해 보세요\.$/);
+      expect(notificationPushBody(type)).toMatch(/^눌러서 .+ (확인해 보세요|체크해 주세요)\.$/);
   });
 
   it("NOTI-02 design.md 푸시 문구 표의 본문 그대로다", () => {
@@ -53,6 +53,9 @@ describe("notificationPushBody (NOTI-02, CHAT-08, DM-06)", () => {
     expect(notificationPushBody("schedule_set")).toBe("눌러서 다가오는 레슨을 확인해 보세요.");
     expect(notificationPushBody("schedule_changed")).toBe("눌러서 바뀐 일정을 확인해 보세요.");
     expect(notificationPushBody(CHAT_PUSH_TYPE)).toBe("눌러서 채팅방에서 확인해 보세요.");
+    expect(notificationPushBody("attendance_unchecked")).toBe(
+      "눌러서 끝난 레슨의 출결을 체크해 주세요.",
+    );
   });
 
   it("NOTI-02 모르는 종류·프로토타입 이름은 null", () => {
@@ -79,6 +82,15 @@ describe("notificationDestination (NOTI-02, HW-01)", () => {
       screen: "S-16",
       submission_id: ID,
     });
+  });
+
+  it("ATT-04 attendance_unchecked → T-12, session_id가 uuid가 아니면 null", () => {
+    expect(notificationDestination("attendance_unchecked", { session_id: ID })).toEqual({
+      screen: "T-12",
+      session_id: ID,
+    });
+    expect(notificationDestination("attendance_unchecked", { session_id: "x" })).toBeNull();
+    expect(notificationDestination("attendance_unchecked", { ticket_id: ID })).toBeNull();
   });
 
   it("NOTI-02 배열 payload·대문자 uuid", () => {

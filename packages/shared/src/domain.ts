@@ -117,7 +117,8 @@ export type PushTokenPlatform = (typeof PUSH_TOKEN_PLATFORMS)[number];
  * 알림 종류 (NOTI-02, erd 8장 "값 목록은 packages/shared에 둔다"). DB 컬럼 notifications.type은 text다.
  * feedback_added(2026-11-30 결정 5), ticket_one_left(PAY-07, 2026-12-09 결정, #73),
  * schedule_set·schedule_changed(PAY-05, SCH-04, 2026-12-11 결정 #82),
- * homework_created(HW-01, HW-03, 2026-12-11 결정 #85 (1)). 파일럿은 이 다섯 개뿐이다. payload는 NotificationPayloads를 따른다.
+ * homework_created(HW-01, HW-03, 2026-12-11 결정 #85 (1)), attendance_unchecked(ATT-04, 2026-12-21 결정 #149).
+ * 파일럿은 이 여섯 개뿐이다. payload는 NotificationPayloads를 따른다.
  * 채팅 푸시 종류(CHAT_PUSH_TYPE, notification.ts)는 알림 행 종류가 아니다.
  */
 export const NOTIFICATION_TYPES = [
@@ -126,6 +127,7 @@ export const NOTIFICATION_TYPES = [
   "ticket_one_left",
   "schedule_set",
   "schedule_changed",
+  "attendance_unchecked",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -140,4 +142,6 @@ export interface NotificationPayloads {
   schedule_set: { ticket_id: string };
   /** 고정 일정이 바뀜(학생). set-fixed-schedule이 만든다 (SCH-04) */
   schedule_changed: { ticket_id: string };
+  /** 출결 미체크(트레이너). 예약 작업이 부르는 scheduled-pushes가 회차마다 하나 만든다 (ATT-04, #149) */
+  attendance_unchecked: { session_id: string };
 }

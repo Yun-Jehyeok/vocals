@@ -808,6 +808,7 @@ describe("#73 D1 함수 배포 절차·비밀 값·로그 — CLAUDE.md 보안, 
     "check-attendance": ["EXPO_ACCESS_TOKEN"],
     "set-fixed-schedule": ["EXPO_ACCESS_TOKEN"],
     "send-message": ["EXPO_ACCESS_TOKEN"],
+    "scheduled-pushes": ["CRON_SECRET", "EXPO_ACCESS_TOKEN"],
   };
   it("D1 함수가 읽는 환경 변수는 Supabase가 주는 것(SUPABASE_ 로 시작)과 tech-stack 3.3·3.6 표의 그 함수 비밀값뿐이다(#85 NOTI-01 EXPO_ACCESS_TOKEN)", () => {
     const bad = codeFiles().flatMap((p) => {

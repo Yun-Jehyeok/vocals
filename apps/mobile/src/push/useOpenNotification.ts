@@ -3,6 +3,8 @@
 // 읽지 않은 알림이면 read_at을 채우고 → homework_created는 S-14, feedback_added는 S-16,
 // ticket_one_left·schedule_set·schedule_changed는 S-04(S-07이 생기기 전). 갈 곳을 볼 수 없거나(RLS로 0행)
 // 모르는 type·payload면 이동하지 않고 “볼 수 없는 알림이에요”. 이때도 읽음 표시는 한다.
+// 트레이너(#149, ATT-04): attendance_unchecked는 T-12(/session/<session_id>). 그 밖의 종류는 읽음 표시 뒤 “볼 수 없는 알림이에요”.
+// 학생에게 attendance_unchecked(트레이너 알림)는 앱만 연다: 읽음 표시·이동·안내 모두 없다.
 import { notificationDestination } from "@vocals/shared";
 import type { Href } from "expo-router";
 import { useRouter } from "expo-router";
@@ -42,6 +44,9 @@ async function markRead(
   return true;
 }
 
+/** 트레이너만 받는 알림 종류(학생 앱에서는 앱만 연다, #149) */
+const TRAINER_ONLY_TYPES: ReadonlySet<string> = new Set(["attendance_unchecked"]);
+
 /** 학생 화면 틀(StudentShell) 안에서 쓴다 */
 export function useOpenStudentNotification(): (n: OpenableNotification) => Promise<void> {
   const { client } = useAuth();
@@ -53,6 +58,7 @@ export function useOpenStudentNotification(): (n: OpenableNotification) => Promi
   return useCallback(
     async (n: OpenableNotification) => {
       if (!client || !studentId) return;
+      if (TRAINER_ONLY_TYPES.has(n.type)) return;
       // S-04 종 버튼 점·새로 온 피드백을 다시 읽는다
       if (await markRead(client, studentId, n)) changed();
       const destination = notificationDestination(n.type, n.payload);
@@ -64,6 +70,7 @@ export function useOpenStudentNotification(): (n: OpenableNotification) => Promi
         goToTab("home");
         return;
       }
+      if (destination.screen === "T-12") return;
       let viewable = true;
       try {
         viewable = await destinationViewable(client, destination);
@@ -84,16 +91,38 @@ export function useOpenStudentNotification(): (n: OpenableNotification) => Promi
   );
 }
 
-/** 트레이너 화면 틀 안에서 쓴다: 알림 행 화면(C-06)은 학생 것이라 읽음 표시 뒤 “볼 수 없는 알림이에요” */
+/**
+ * 트레이너 화면 틀 안에서 쓴다. 읽음 표시 뒤 attendance_unchecked는 그 회차의 T-12로 간다(ATT-04, #149).
+ * 회차를 볼 수 없거나(다른 트레이너의 회차·지워진 회차, RLS로 0행) payload가 틀리거나 다른 종류(C-06은 학생 화면)면
+ * 이동하지 않고 “볼 수 없는 알림이에요”.
+ */
 export function useOpenTrainerNotification(): (n: OpenableNotification) => Promise<void> {
   const { client } = useAuth();
   const trainer = useTrainer();
   const trainerId = trainer?.me.id ?? null;
+  const router = useRouter();
   return useCallback(
     async (n: OpenableNotification) => {
+      if (!client || !trainerId) return;
       await markRead(client, trainerId, n);
-      showNotViewable();
+      const destination = notificationDestination(n.type, n.payload);
+      if (!destination || destination.screen !== "T-12") {
+        showNotViewable();
+        return;
+      }
+      let viewable: boolean;
+      try {
+        viewable = await destinationViewable(client, destination);
+      } catch {
+        // 확인하지 못하면 그 화면으로 간다(그 화면이 오류·권한 없음을 보인다)
+        viewable = true;
+      }
+      if (!viewable) {
+        showNotViewable();
+        return;
+      }
+      router.push(`/session/${destination.session_id}` as Href);
     },
-    [client, trainerId],
+    [client, trainerId, router],
   );
 }
