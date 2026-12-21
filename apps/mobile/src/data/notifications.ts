@@ -67,7 +67,10 @@ export async function markNotificationRead(
   );
 }
 
-/** 갈 곳(S-14 숙제·S-16 제출)을 내가 볼 수 있는가. S-07(→ S-04)은 언제나 볼 수 있다 */
+/**
+ * 갈 곳(S-14 숙제·S-16 제출·T-12 회차)을 내가 볼 수 있는가. S-07(→ S-04)은 언제나 볼 수 있다.
+ * T-12는 트레이너의 attendance_unchecked(ATT-04, #149): 다른 트레이너의 회차·지워진 회차는 RLS로 0행이다.
+ */
 export async function destinationViewable(
   client: SupabaseClient,
   destination: NotificationDestination,
@@ -76,7 +79,9 @@ export async function destinationViewable(
   const [table, id] =
     destination.screen === "S-14"
       ? ["homeworks", destination.homework_id]
-      : ["submissions", destination.submission_id];
+      : destination.screen === "S-16"
+        ? ["submissions", destination.submission_id]
+        : ["lesson_sessions", destination.session_id];
   const rows = must(await client.from(table).select("id").eq("id", id).limit(1)) as unknown[];
   return rows.length > 0;
 }

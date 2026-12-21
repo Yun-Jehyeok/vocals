@@ -165,7 +165,10 @@ describe("needsAttendanceReminder (ATT-04, ATT-03)", () => {
 
   it("ATT-03 취소된 회차·끝난 수강권의 행만 남은 회차는 false", () => {
     expect(
-      needsAttendanceReminder({ ...open, session: { ...open.session, status: "canceled" } }, after(120)),
+      needsAttendanceReminder(
+        { ...open, session: { ...open.session, status: "canceled" } },
+        after(120),
+      ),
     ).toBe(false);
     expect(
       needsAttendanceReminder(

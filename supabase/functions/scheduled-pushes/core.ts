@@ -32,9 +32,9 @@ export type ScheduledPushesResult = { ok: true } | { ok: false; error: Scheduled
 
 export interface ScheduledPushesEnv {
   /** 예약 작업이 보내는 비밀값(함수 비밀값). 없거나 비면 not_configured */
-  CRON_SECRET?: string;
+  CRON_SECRET?: string | undefined;
   /** Expo 푸시 비밀값. 없거나 비면 알림 행만 만들고 보내지 않는다 */
-  EXPO_ACCESS_TOKEN?: string;
+  EXPO_ACCESS_TOKEN?: string | undefined;
 }
 
 export interface ScheduledPushesDeps {
@@ -93,9 +93,10 @@ export async function scheduledPushes(
     await tx.query(CREATE_ATTENDANCE_UNCHECKED_SQL, [ATTENDANCE_UNCHECKED]);
   });
 
+  const accessToken = deps.env.EXPO_ACCESS_TOKEN;
   await dispatchPendingPushes(
     deps.db,
-    { EXPO_ACCESS_TOKEN: deps.env.EXPO_ACCESS_TOKEN },
+    typeof accessToken === "string" ? { EXPO_ACCESS_TOKEN: accessToken } : {},
     deps.fetch,
   );
   return { ok: true };
