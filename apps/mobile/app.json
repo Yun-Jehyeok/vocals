@@ -18,6 +18,12 @@
       ],
       "expo-notifications",
       "react-native-compressor"
-    ]
+    ],
+    "ios": {
+      "bundleIdentifier": "com.bbak.vocals"
+    },
+    "android": {
+      "package": "com.bbak.vocals"
+    }
   }
 }

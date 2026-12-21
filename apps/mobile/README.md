@@ -1,6 +1,6 @@
 # apps/mobile — Expo 앱
 
-학생·트레이너·운영자가 함께 쓰는 앱이다. Expo SDK 58(React Native 0.88), TypeScript, Expo Router(`app/` 폴더의 파일이 화면 주소). 지금은 실기기에서 **Expo Go**로 실행한다(개발용 빌드·스토어 빌드는 다른 이슈).
+학생·트레이너·운영자가 함께 쓰는 앱이다. Expo SDK 58(React Native 0.88), TypeScript, Expo Router(`app/` 폴더의 파일이 화면 주소). 화면·로그인은 실기기의 **Expo Go**로 본다. 푸시와 영상 줄이기처럼 Expo Go에 없는 네이티브 기능은 아래 "개발용 빌드"로 본다(#155). 스토어 빌드는 파일럿 배포 이슈에서 다룬다.
 
 - 설정 값과 로그인 연결: `docs/tech-stack.md` 3.12
 - 화면 목록: `docs/screens.md`, 디자인: `docs/design.md`
@@ -51,13 +51,14 @@ Supabase 대시보드 → 테스트 프로젝트 → Authentication → URL Conf
 레포 루트에서:
 
 ```sh
-# 실기기에서 로그인까지 볼 때(기본). 돌아오는 주소가 exps://…exp.direct/--/auth/callback이 된다
-pnpm --filter @vocals/mobile start:tunnel
+# 실기기 Expo Go에서 로그인까지 볼 때(기본). 돌아오는 주소가 exps://…exp.direct/--/auth/callback이 된다
+pnpm --filter @vocals/mobile start:tunnel --go
 
 # 로그인 없이 화면만 볼 때, 컴퓨터와 휴대폰이 같은 Wi-Fi일 때
-pnpm --filter @vocals/mobile start
+pnpm --filter @vocals/mobile start --go
 ```
 
+- **Expo Go로 열 때는 끝에 `--go`를 붙인다**: `pnpm --filter @vocals/mobile start:tunnel --go`. 앱에 `expo-dev-client`가 있어서 `--go` 없이 켜면 개발용 빌드용 QR이 나온다(Expo Go로 찍으면 열리지 않음). 켠 뒤 터미널에서 `s`를 눌러도 Expo Go ↔ 개발용 빌드가 바뀐다.
 - `start:tunnel`은 `expo start --tunnel ngrok`이다(팀장 결정 2026-12-08, #69). 터널 주소는 켤 때마다 바뀌지만 `exps://**`로 통과한다.
 - `@expo/ngrok`은 `apps/mobile`의 devDependency라 `pnpm install`로 함께 설치된다. 따로 설치하지 않는다.
 - `start`(LAN)로 켜면 카카오 로그인 뒤 앱으로 돌아오지 않는다(4단계).
@@ -79,15 +80,89 @@ pnpm --filter @vocals/mobile start
 ### 문제가 생기면
 
 - "Project is incompatible with this version of Expo Go": 휴대폰의 Expo Go를 최신으로 업데이트한다(SDK 58).
-- QR을 찍어도 연결되지 않음: `start:tunnel`로 다시 켠다.
+- QR을 찍어도 연결되지 않음: `start:tunnel --go`로 다시 켠다. Expo Go로 찍었는데 열리지 않으면 `--go`가 빠졌는지 본다(5단계).
 - "설정 값이 없어요" 화면: `apps/mobile/.env`의 두 값을 확인하고 서버를 `--clear`를 붙여 껐다 켠다.
 - 카카오 로그인 뒤 브라우저에 머물고 앱으로 돌아오지 않음(Chrome은 "연결이 안전하지 않음"):
-  - `start`(같은 Wi-Fi, LAN)로 켰다면: `exp://192.168.x.x…` 주소는 Supabase가 거부한다. `pnpm --filter @vocals/mobile start:tunnel`로 다시 켠다.
+  - `start`(같은 Wi-Fi, LAN)로 켰다면: `exp://192.168.x.x…` 주소는 Supabase가 거부한다. `pnpm --filter @vocals/mobile start:tunnel --go`로 다시 켠다.
   - 터널로 켰다면: 4단계 Redirect URLs에 `exps://**`가 있는지 확인한다.
 - 터널이 "Couldn't create a signed tunnel URL"로 실패: Expo 계정 권한이 없을 때 기본 `--tunnel`에서 난다. `start:tunnel`은 `--tunnel ngrok`을 붙여 이 경로를 쓰지 않는다. 직접 `expo start --tunnel`을 쳤다면 `start:tunnel`로 켠다.
 - "@expo/ngrok를 찾지 못함"(전역으로 설치했는데도): Expo는 전역 설치를 찾지 못한다. 이 레포는 `apps/mobile` devDependency로 이미 두었으므로 레포 루트에서 `pnpm install`만 다시 한다. 전역 설치는 필요 없다.
-- "Cannot find native module 'ExpoCrypto'" 같은 네이티브 모듈 오류: 오래된 번들 캐시 때문이다. `pnpm --filter @vocals/mobile start:tunnel --clear`로 켜고, 휴대폰의 Expo Go 앱 캐시를 지운 뒤(Android: 설정 → 앱 → Expo Go → 저장공간 → 캐시 삭제, iPhone: Expo Go 지우고 다시 설치) QR을 다시 찍는다.
+- "Cannot find native module 'ExpoCrypto'" 같은 네이티브 모듈 오류: 오래된 번들 캐시 때문이다. `pnpm --filter @vocals/mobile start:tunnel --go --clear`로 켜고, 휴대폰의 Expo Go 앱 캐시를 지운 뒤(Android: 설정 → 앱 → Expo Go → 저장공간 → 캐시 삭제, iPhone: Expo Go 지우고 다시 설치) QR을 다시 찍는다.
 - 로그인 뒤 빨간 안내 "로그인하지 못했어요": 인터넷 연결, `.env` 값(테스트 프로젝트 것인지), Supabase 대시보드의 카카오 공급자 설정을 확인한다.
+
+## 개발용 빌드 (EAS, 실기기 푸시·영상 줄이기 확인)
+
+푸시(#85·#149)와 영상 720p 줄이기(#150)는 Expo Go에 없는 네이티브 기능이라 개발용 빌드(development build)를 EAS 클라우드에서 만들어 휴대폰에 설치해 본다. 근거와 결정은 `docs/tech-stack.md` 3.9 "개발용 빌드"(#155).
+
+- 번들 ID: iOS·Android 모두 `com.bbak.vocals`(`app.json`). 스토어에 올리면 바꿀 수 없으므로 바꾸지 않는다.
+- `eas.json`은 이 폴더(`apps/mobile`)에 있고 `development` 프로필 하나만 둔다. EAS CLI 명령은 모두 `apps/mobile`에서 친다.
+- JS는 내 컴퓨터의 개발 서버에서 받으므로 `EXPO_PUBLIC_` 값은 내 `apps/mobile/.env`에서 들어간다. EAS에 환경 변수를 따로 넣지 않는다.
+- 아래는 Windows + Android 기준이다. iOS는 Apple 개발자 프로그램(유료) 가입 뒤에 한다.
+
+### 1. EAS CLI 설치와 로그인 (처음 한 번)
+
+```sh
+npm install -g eas-cli
+eas login
+```
+
+`eas login`은 Expo 계정(expo.dev)으로 로그인한다.
+
+### 2. EAS 프로젝트 만들기 (처음 한 번)
+
+이 설정이 들어간 main을 받아 레포 루트에서 `pnpm install`을 한 뒤:
+
+```sh
+cd apps/mobile
+eas init
+```
+
+- `eas init`이 `app.json`에 `owner`와 `extra.eas.projectId`를 직접 쓴다. 이 두 값은 비밀이 아니다. 그 변경을 커밋하거나 팀장에게 두 값을 알린다.
+- 같은 프로젝트 ID를 `apps/mobile/.env`의 `EXPO_PUBLIC_EAS_PROJECT_ID`에 넣는다(앱은 푸시 토큰을 받을 때 이 값만 읽는다). 값은 레포·이슈·채팅에 붙이지 않는다.
+
+### 3. Android 푸시 준비: Firebase (처음 한 번)
+
+1. Firebase 콘솔에서 프로젝트를 만들고 Android 앱(패키지 `com.bbak.vocals`)을 더한다. 받은 `google-services.json`을 `apps/mobile/`에 둔다. 이 파일은 공개 식별자만 들어 있어 커밋한다(커밋한 뒤 `app.json`에 `android.googleServicesFile`을 더한다. 파일 없이 값만 있으면 빌드가 실패한다).
+2. 같은 콘솔의 프로젝트 설정 → 서비스 계정에서 FCM V1용 비공개 키(JSON)를 받는다. **이 키는 비밀값이다.** 레포 폴더 밖에 저장한다(`.gitignore`가 `*firebase-adminsdk*.json` 이름을 막지만 레포 안에 두지 않는다).
+3. `apps/mobile`에서 키를 EAS에 올린다.
+
+   ```sh
+   eas credentials
+   ```
+
+   Android → `development` 프로필 → Google Service Account → FCM V1 → 받은 키 파일 선택. expo.dev 프로젝트 설정 → Credentials에서 올려도 된다. 올린 뒤에도 키 파일은 레포 밖에 둔다.
+
+- Supabase 함수 쪽 `EXPO_ACCESS_TOKEN`과 함수 배포는 `docs/tech-stack.md` 3.6. 비밀값은 Firebase·EAS·Supabase 대시보드에만 둔다.
+
+### 4. 빌드와 설치
+
+`apps/mobile`에서:
+
+```sh
+eas build --profile development --platform android
+```
+
+- 첫 빌드에서 Android 서명 키를 물으면 "Generate a new Android Keystore"를 고른다. EAS가 만들어 보관한다.
+- 빌드가 끝나면 나오는 링크·QR로 휴대폰에서 APK를 받아 설치한다(알 수 없는 앱 설치 허용). 앱 이름은 `vocals`다.
+- 네이티브 설정(`app.json` 플러그인, 네이티브 모듈 추가)이 바뀌었을 때만 다시 빌드한다. JS만 바뀌었으면 다시 빌드하지 않는다.
+
+### 5. 개발 서버에 연결하기
+
+레포 루트에서:
+
+```sh
+pnpm --filter @vocals/mobile start:tunnel
+```
+
+- `--go` 없이 켜면 개발용 빌드용 QR이 나온다(Expo Go로 볼 때만 `--go`, 위 "내 컴퓨터에서 실행하기" 5단계). 켠 뒤 터미널에서 `s`로 바꿀 수도 있다.
+- 설치한 `vocals` 앱을 열고 첫 화면에서 "Scan QR code"로 터미널의 QR을 찍거나 목록에서 개발 서버를 고른다.
+- 카카오 로그인 뒤에는 `vocals://auth/callback`으로 돌아온다(테스트 프로젝트 Redirect URLs에 이미 있다, 위 "내 컴퓨터에서 실행하기" 4단계).
+
+### 6. 확인 순서
+
+1. 카카오 로그인 → 알림 권한 허용
+2. 트레이너 계정으로 숙제 등록·피드백 등으로 알림을 만들어 휴대폰에 푸시가 오는지 본다.
+3. 영상을 고르면 "영상 줄이는 중"이 보이고, 올라간 영상이 720p 이하인지 본다(`docs/tech-stack.md` 3.3).
 
 ## 코드 구조
 
