@@ -384,6 +384,55 @@ describe("#155 apps/mobile/README.md 개발용 빌드 절 — NFR-01 (완료 조
   });
 });
 
+// ---------------------------------------------------------------------------
+// Expo Go 흐름 유지(판정 때 보강): expo-dev-client가 직접 의존성이면 `expo start`가 개발용 빌드 모드로 켜진다
+// (@expo/cli start/resolveOptions: --dev-client·--go가 없고 hasDirectDevClientDependency면 devClient).
+// 그래서 Expo Go로 여는 안내(apps/mobile/README "내 컴퓨터에서 실행하기", Maestro README 3단계)의
+// 시작 명령에는 `--go`가 붙어 있어야 한다. 개발용 빌드 절의 start:tunnel은 `--go` 없이 둔다.
+// ---------------------------------------------------------------------------
+
+/** 코드 블록 안의 `pnpm --filter @vocals/mobile start…` 명령 줄 */
+const startCommands = (text: string) =>
+  text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => /^pnpm --filter @vocals\/mobile start(:tunnel)?(\s|$)/.test(l));
+
+describe("#155 Expo Go 시작 명령에 --go가 붙어 있다 — NFR-01 (완료 조건 11, 기존 Expo Go 흐름)", () => {
+  it("NFR-01 expo-dev-client가 apps/mobile의 직접 의존성이다(= --go 없이 켜면 개발용 빌드 모드)", () => {
+    expect(pkg().dependencies?.["expo-dev-client"]).toBeDefined();
+  });
+
+  it("NFR-01 apps/mobile/README의 개발용 빌드 절 밖 시작 명령은 모두 --go가 붙어 있다", () => {
+    const text = read(join(APP_DIR, "README.md"));
+    const start = text.search(/^#{2,3}\s.*개발용 빌드/m);
+    expect(start).toBeGreaterThan(0);
+    const rest = text.slice(start);
+    const nextH2 = rest.slice(1).search(/^##\s/m);
+    const outside = text.slice(0, start) + (nextH2 >= 0 ? rest.slice(nextH2 + 1) : "");
+    const cmds = startCommands(outside);
+    expect(cmds.length).toBeGreaterThanOrEqual(2);
+    for (const c of cmds) expect(c).toMatch(/\s--go(\s|$)/);
+  });
+
+  it("NFR-01 apps/mobile/README의 개발용 빌드 절 start:tunnel에는 --go가 없다", () => {
+    const text = read(join(APP_DIR, "README.md"));
+    const start = text.search(/^#{2,3}\s.*개발용 빌드/m);
+    const rest = text.slice(start);
+    const nextH2 = rest.slice(1).search(/^##\s/m);
+    const section = nextH2 >= 0 ? rest.slice(0, nextH2 + 1) : rest;
+    const cmds = startCommands(section);
+    expect(cmds.length).toBeGreaterThanOrEqual(1);
+    for (const c of cmds) expect(c).not.toMatch(/\s--go(\s|$)/);
+  });
+
+  it("NFR-01 Maestro README(Expo Go, openLink APP_URL)의 시작 명령은 모두 --go가 붙어 있다", () => {
+    const cmds = startCommands(read(join(__dirname, "maestro", "README.md")));
+    expect(cmds.length).toBeGreaterThanOrEqual(1);
+    for (const c of cmds) expect(c).toMatch(/\s--go(\s|$)/);
+  });
+});
+
 // 2026-12-21 origin/main(b27305e) apps/mobile/app.json expo 그대로(QA가 복사)
 const BASELINE_EXPO = {
   name: "vocals",
