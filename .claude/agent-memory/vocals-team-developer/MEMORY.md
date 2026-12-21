@@ -117,3 +117,4 @@
 - (#145) 개발은 인수 테스트(tests/acceptance)를 Edit·Write로 못 고친다(훅). 기존 인수 테스트의 대역·기준이 바뀌면 QA 작업으로 넘긴다.
 - (#145) worktree에서 새 직접 의존성은 pnpm install --offline이 store 메타데이터 없음으로 실패한다. lockfile에 같은 해석이 있으면 importer 항목만 더하고 --frozen-lockfile --offline으로 확인.
 - (#145) Expo SDK 58 전역 fetch(expo/fetch)는 Android에서 퍼센트 인코딩된 file:// 경로를 못 찾고 404 "File not found"(14바이트)를 준다. 로컬 파일은 expo-file-system File로 읽는다.
+- (#148) 컬럼 단위 grant로 바꾼 표의 테스트 프로젝트 적용 순서는 DB 먼저, 앱 나중(반대면 옛 앱·새 앱 모두 실패). 그런 마이그레이션은 create or replace로 다시 실행해도 같게 쓴다.
