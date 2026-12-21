@@ -17,9 +17,10 @@ export interface AttachedVideo {
   phase: UploadPhase;
 }
 
-/** 올리는 중·다시 연결하는 중·영상 준비 중(나가면 확인을 받는다) */
+/** 줄이는 중(#150)·올리는 중·다시 연결하는 중·영상 준비 중(나가면 확인을 받는다) */
 export function isInProgress(video: AttachedVideo): boolean {
   return (
+    video.phase.kind === "compressing" ||
     video.phase.kind === "uploading" ||
     video.phase.kind === "reconnecting" ||
     video.phase.kind === "processing"
@@ -65,6 +66,8 @@ export function useVideoUploads(client: SupabaseClient | null) {
         client,
         request,
         uri: picked.uri,
+        width: picked.width,
+        height: picked.height,
         token,
         onCreated: (videoId) => patch(key, { videoId }),
         onPhase: (phase) =>

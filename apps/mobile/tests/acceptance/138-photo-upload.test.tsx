@@ -856,14 +856,16 @@ describe("#138 C7 의존성 — AUTH-06", () => {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
     };
-    expect({ dependencies: pkg.dependencies, devDependencies: pkg.devDependencies }).toEqual(
-      BASELINE_DEPS,
-    );
+    // #150(2026-12-21 팀장 결정)으로 react-native-compressor 한 줄이 더해진다. 그 줄은 150-compress.test.ts가 본다(QA)
+    const deps = { ...(pkg.dependencies ?? {}) };
+    delete deps["react-native-compressor"];
+    expect({ dependencies: deps, devDependencies: pkg.devDependencies }).toEqual(BASELINE_DEPS);
   });
 });
 
 // 2026-12-15 origin/main(a4d8db4) apps/mobile/package.json 그대로(QA가 복사, 이 이슈에서 바뀌면 안 된다).
 // 2026-12-19 #145 완료 조건에 따라 expo-file-system ~58.0.14 한 줄만 더했다(QA). 그 밖의 줄은 바꾸지 않는다.
+// 2026-12-21 #150: react-native-compressor는 비교에서 빼고 150-compress.test.ts가 본다(QA). 이 표는 그대로.
 const BASELINE_DEPS = {
   dependencies: {
     "@expo-google-fonts/noto-sans-kr": "^0.4.4",

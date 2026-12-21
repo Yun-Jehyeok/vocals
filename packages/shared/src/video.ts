@@ -16,3 +16,39 @@ export function allowedVideoDurationSec(rawSeconds: number): number | null {
   if (rounded < MIN_VIDEO_DURATION_SEC || rounded > MAX_VIDEO_DURATION_SEC) return null;
   return rounded;
 }
+
+/** 앱에서 줄여 올리는 영상의 긴 변 한계(px) (HW-08, 팀장 결정 2026-12-21 #150 (1)) */
+export const VIDEO_720P_LONG_SIDE = 1280;
+/** 앱에서 줄여 올리는 영상의 짧은 변 한계(px) (HW-08, 팀장 결정 2026-12-21 #150 (1)) */
+export const VIDEO_720P_SHORT_SIDE = 720;
+
+/** 720p로 줄일 목표. maxSize는 줄인 긴 변(react-native-compressor `maxSize`) */
+export interface Video720pTarget {
+  width: number;
+  height: number;
+  maxSize: number;
+}
+
+/**
+ * 720p 판정 (HW-08, 팀장 결정 2026-12-21 #150 (1), docs/tech-stack.md 3.3 "앱에서 영상 줄이기").
+ *
+ * 가로·세로 픽셀(방향 상관없이 긴 변·짧은 변)이 긴 변 1280·짧은 변 720 안이면 null(줄이지 않는다).
+ * 넘으면 배율 min(1280 / 긴 변, 720 / 짧은 변)으로 비율을 지켜 줄인 { width, height }(입력과 같은 방향, 반올림)와
+ * maxSize(= 줄인 긴 변)를 돌려준다. 가로·세로가 양의 유한수가 아니면 크기를 모르는 것이라 null이다.
+ */
+export function video720pTarget(width: number, height: number): Video720pTarget | null {
+  const valid = (v: number) => typeof v === "number" && Number.isFinite(v) && v > 0;
+  if (!valid(width) || !valid(height)) return null;
+  const long = Math.max(width, height);
+  const short = Math.min(width, height);
+  if (long <= VIDEO_720P_LONG_SIDE && short <= VIDEO_720P_SHORT_SIDE) return null;
+  const scale = Math.min(VIDEO_720P_LONG_SIDE / long, VIDEO_720P_SHORT_SIDE / short);
+  const longOut = Math.max(1, Math.min(VIDEO_720P_LONG_SIDE, Math.round(long * scale)));
+  const shortOut = Math.max(1, Math.min(VIDEO_720P_SHORT_SIDE, Math.round(short * scale)));
+  const landscape = width >= height;
+  return {
+    width: landscape ? longOut : shortOut,
+    height: landscape ? shortOut : longOut,
+    maxSize: longOut,
+  };
+}
