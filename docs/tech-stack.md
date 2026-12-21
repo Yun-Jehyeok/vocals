@@ -72,6 +72,7 @@
   - Mux(1080p): 저장 월 약 230달러, 재생은 무료 구간 안
   - Cloudflare Stream: 저장 월 약 390달러 + 재생
   - 올린 영상이 720p면 720p로 저장되어 Mux는 더 싸진다. 업로드 설정의 최대 해상도는 720p로 고를 수 없으므로(아래 업로드 설정), 720p로 맞추려면 앱에서 영상을 줄여 올려야 한다.
+  - 앱에서 720p로 줄여 올린다(PM 결정 2026-12-21, #150). 아래 "앱에서 영상 줄이기".
   - 연습 영상은 수강권이 끝나고 1년 뒤 지운다(6장). 그래서 위 예시처럼 끝없이 쌓이지 않는다.
 - **추천: Mux**. 비용이 예측하기 쉬운 쪽을 원하면 Cloudflare Stream도 충분하다.
 
@@ -89,10 +90,18 @@
 
 - 비밀값이 없으면 함수는 `not_configured` 오류를 돌려주고 행을 만들거나 바꾸지 않는다. 앱·서버에 대역(mock)을 두지 않는다. 테스트 안에서만 Mux 호출을 대역으로 바꾼다.
 - 웹훅: 서명 헤더(`mux-signature`)를 `MUX_WEBHOOK_SECRET`으로 확인하고, 서명이 틀리거나 시각이 5분보다 오래되면 아무것도 바꾸지 않고 거절한다. 모르는 영상(`passthrough`)이나 다루지 않는 이벤트는 바꾸지 않고 성공으로 답한다(Mux가 다시 보내지 않게).
-- 업로드 설정: 재생 정책은 `signed`만(public 재생 ID를 만들지 않음), `passthrough` = `videos.id`, 화질 `basic`, 최대 해상도(`max_resolution_tier`) `1080p`, `cors_origin` `"*"`. Mux는 최대 해상도로 `1080p`·`1440p`·`2160p`만 받으므로(720p는 400 `invalid_parameters`) 가장 낮은 허용 값을 쓴다. 실제 저장 해상도는 올린 영상 해상도를 넘지 않는다. `cors_origin`은 Mux 문서상 필수라 넣는다(앱은 브라우저가 아니다). 720p로 낮출지는 `docs/prd.md` 결정 필요 6(팀장 결정 2026-12-14, #129).
+- 업로드 설정: 재생 정책은 `signed`만(public 재생 ID를 만들지 않음), `passthrough` = `videos.id`, 화질 `basic`, 최대 해상도(`max_resolution_tier`) `1080p`, `cors_origin` `"*"`. Mux는 최대 해상도로 `1080p`·`1440p`·`2160p`만 받으므로(720p는 400 `invalid_parameters`) 가장 낮은 허용 값을 쓴다. 실제 저장 해상도는 올린 영상 해상도를 넘지 않는다. `cors_origin`은 Mux 문서상 필수라 넣는다(앱은 브라우저가 아니다). (팀장 결정 2026-12-14, #129). 720p는 앱에서 줄여 올린다(PM 결정 2026-12-21, #150, 아래 "앱에서 영상 줄이기").
 - 업로드 이어 올리기(NFR-03): 앱이 받은 업로드 주소로 파일을 나눠 보내고, 끊기면 앱이 켜져 있는 동안 마지막으로 받아들여진 곳부터 다시 보낸다. 앱을 다시 켜면 새 업로드로 처음부터 올린다.
 - 재생(NFR-04): 토큰은 RS256 서명, 대상 `v`(영상), 유효 1시간. 재생 주소는 `https://stream.mux.com/<재생 ID>.m3u8?token=…`이고 앱은 `expo-video`로 HLS 스트리밍한다. 썸네일 토큰, Mux Data(시청 분석)와 Mux 플레이어 SDK는 쓰지 않는다(시청 정보를 Mux에 더 보내지 않음).
 - 테스트 프로젝트에는 Mux Development 환경을 쓴다. 웹훅 주소(`…/functions/v1/mux-webhook`)와 `MUX_WEBHOOK_SECRET`은 함수를 배포한 뒤 PM이 넣는다.
+
+#### 앱에서 영상 줄이기 (PM 결정 2026-12-21, 팀장 결정 2026-12-21, #150)
+
+- 기준: 긴 변 1280, 짧은 변 720을 넘지 않게 비율을 지켜 줄인다(세로 영상은 720×1280). 이미 그 안이면 줄이지 않고 원본을 올린다. 5분 길이 판정은 고른 직후 원본으로 한다(지금 그대로).
+- 개발용 빌드·출시 앱: iOS·Android 모두 `react-native-compressor`(Expo 설정 플러그인)로 H.264 영상을 만든다. 마이너 의존성 추가라 팀장 결정이다. 설치 때 Expo SDK 58·React Native 0.88(새 아키텍처) 호환을 확인한다(확인 필요). 소리(노래)는 줄이지 않거나 레슨 확인에 충분한 품질이어야 한다(확인 필요, 실기기에서 PM이 듣고 본다).
+- `expo-image-picker`의 `videoExportPreset`(`H264_1280x720`)·`videoQuality`는 iOS 전용이고 `videoExportPreset`은 문서에 deprecated로 표시되어 있어 쓰지 않는다(Expo ImagePicker 문서 v59).
+- Expo Go에는 이 네이티브 모듈이 없다. 모듈이 없는 환경과 줄이기가 실패한 경우에는 원본을 그대로 올린다(업로드를 막지 않음, Mux가 최대 1080p로 저장). 개발용 빌드는 아직 없다(`eas.json` 없음, 번들 ID는 개발용 빌드 이슈에서 정함). 그래서 실제 줄이기는 개발용 빌드가 생긴 뒤 실기기로 확인한다.
+- 줄인 임시 파일은 업로드가 끝나거나 실패하면 지운다.
 
 ### 3.4 결제·본인인증·정산: 포트원 V2 + 파트너 정산
 
@@ -140,12 +149,16 @@
   | `send-pending-pushes` | 보내지 않은 최근 10분의 알림 행을 푸시로 보낸다. 숙제 등록·피드백을 쓴 앱이 부른다. 돌려주는 값에 다른 사람의 알림 정보를 담지 않는다 | `EXPO_ACCESS_TOKEN` |
   | `check-attendance`, `set-fixed-schedule` | 알림 행을 만든 뒤 같은 보내기 동작을 부른다 | `EXPO_ACCESS_TOKEN` |
   | `send-message` | 메시지를 저장한 뒤 채팅 푸시를 보낸다 | `EXPO_ACCESS_TOKEN` |
+  | `scheduled-pushes` | 예약 작업(pg_cron, 5분마다)이 부른다. 출결 미체크 알림 행(`attendance_unchecked`)을 만들고 보내지 않은 최근 10분의 알림을 보낸다(#149). Supabase 로그인 검사(JWT)를 끄고 배포하고, `Authorization: Bearer <CRON_SECRET>`으로 부른 쪽을 확인한다 | `CRON_SECRET`, `EXPO_ACCESS_TOKEN` |
 
 - 보내기는 Expo 푸시 API(`https://exp.host/--/api/v2/push/send`)에 접근 토큰을 붙여 한 번에 100개까지 묶어 보낸다. EAS 프로젝트에서 "향상된 푸시 보안"(접근 토큰 필수)을 켠다.
 - `EXPO_ACCESS_TOKEN`이 없으면 `send-pending-pushes`는 `not_configured`를 돌려주고 아무것도 바꾸지 않는다. 다른 함수는 원래 작업만 하고 푸시를 건너뛴다. 앱·서버에 대역(mock)을 두지 않고 테스트 안에서만 Expo 호출을 대역으로 바꾼다(Mux와 같은 방식).
 - 원격 푸시는 Expo Go로 확인할 수 없다. 실제 기기 확인은 개발용 빌드(EAS Build)와 아래 PM 준비가 끝난 뒤 한다. 그 전에는 서버 함수 테스트(대역)와 앱의 C-06·이동 테스트로 확인한다.
 - PM 준비: EAS 계정·프로젝트(프로젝트 ID, 접근 토큰), 앱 번들 ID 확정(2026-11-23 결정: 개발용 빌드 이슈에서), Apple 개발자 계정과 APNs 키(EAS에 올림), Firebase 프로젝트와 FCM 자격 증명(`google-services.json`, FCM V1 서비스 계정 키를 EAS에 올림). `EXPO_ACCESS_TOKEN`은 Supabase 함수 비밀값으로 PM이 넣는다.
-- 예약 작업(pg_cron)·DB에서 함수 부르기(pg_net)는 쓰지 않는다. 앱이 `send-pending-pushes`를 부르지 못하면 그 푸시는 보내지지 않고 목록(C-06)에만 남는다(`docs/prd.md` 결정 필요 8).
+- 예약 작업(PM 결정 2026-12-21, #149, `docs/prd.md` 결정 필요 8): pg_cron이 5분마다 pg_net으로 `scheduled-pushes`를 부른다. 함수 주소와 `CRON_SECRET`은 DB Vault(`vault.create_secret`)에 두고 예약 작업이 `vault.decrypted_secrets`에서 읽는다. 서비스 롤 키는 DB에 두지 않는다. 앱이 `send-pending-pushes`를 부르지 못해 빠진 푸시도 이 호출로 10분 창 안에 보내진다.
+  - `CRON_SECRET`이 함수에 없으면 함수는 `not_configured`를 돌려주고 아무것도 바꾸지 않는다. `EXPO_ACCESS_TOKEN`만 없으면 알림 행은 만들고 푸시는 보내지 않는다(다른 함수와 같음).
+  - 설정은 테스트 프로젝트에만 한다. 순서(PM): ① 대시보드 Database → Extensions에서 `pg_cron`·`pg_net` 켜기 ② `scheduled-pushes` 배포(JWT 검사 끔) ③ 함수 비밀값 `CRON_SECRET`(무작위 32바이트 이상) 넣기 ④ SQL Editor에서 `supabase/test-project/scheduled-pushes-on.sql`을 맨 앞에 입력 두 줄(함수 주소·`CRON_SECRET` 값)을 붙여 실행 ⑤ `cron.job_run_details`와 `net._http_response`로 확인. 끄기는 `scheduled-pushes-off.sql`. 비밀값은 레포·이슈·채팅에 쓰지 않는다.
+  - 운영 DB에는 운영 프로젝트를 만들 때 PM 승인 뒤에 같은 순서로 한다.
 
 ### 3.7 딥링크: Airbridge DeepLink Plan
 
@@ -191,7 +204,7 @@ docs/
 - 모든 테이블에 DB 정책(RLS)을 켠다. 정책이 없는 테이블은 앱에서 바로 읽힐 수 있으므로, 새 테이블을 만들 때 정책을 함께 만든다.
 - "다른 트레이너의 학생 숙제를 볼 수 없다" 같은 권한 테스트를 CI에서 돌린다. 테스트가 실패하면 merge하지 않는다.
 - 관리자 권한 키(service role key)는 서버 함수에서만 쓰고, 앱과 운영자 웹 코드에는 절대 넣지 않는다.
-- 연습 영상(얼굴이 나옴)은 해외 서비스(Mux)에 저장되므로, 개인정보 처리방침에 해외 이전 사실을 적는다. Supabase 프로젝트 리전은 서울로 둘 수 있는지 확인한다. 처리방침이 없는 파일럿 동안 실제 학생 영상을 올리기 전에 무엇이 필요한지는 `docs/prd.md` 결정 필요 7이다.
+- 연습 영상(얼굴이 나옴)은 해외 서비스(Mux)에 저장되므로, 개인정보 처리방침에 해외 이전 사실을 적는다. Supabase 프로젝트 리전은 서울로 둘 수 있는지 확인한다. 파일럿 동안 안내·동의는 만들지 않고, 실제 파일럿 사용자가 영상을 올리기 전에 처리방침(해외 보관 항목)을 둔다(PM 결정 2026-12-21, `docs/prd.md` 결정 필요 7).
 
 ### 3.12 앱 설정 값과 로그인 연결 (팀장 결정 2026-11-23, #56)
 

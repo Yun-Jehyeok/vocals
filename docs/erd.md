@@ -133,6 +133,11 @@ erDiagram
 - 탈퇴하면 `users.status = withdrawn`, `user_account_records`의 `withdrawn_at = 탈퇴일`, `purge_after = 탈퇴일 + 약 6개월`로 두고, 그날이 지나면 계정 정보와 영상을 지운다. 영상은 용도(`profile`·`example`·`practice`)와 관계없이 지운다(5장). (PM 결정 2026-11-21) 결제·정산 기록은 법정 기간 동안 남긴다. (AUTH-08)
 - 승인 전(`pending`)에는 `link_slug`로 프로필을 열 수 없다. 목록에는 `approved`이면서 `listed = true`인 트레이너만 나온다. (AUTH-05, MKT-01, MKT-07)
 - `link_slug`는 서버가 만들고 아무도 바꿀 수 없다. (TRN-02)
+  - 읽기는 트레이너 본인과 운영자만 한다(PM 결정 2026-12-21, #148, `docs/idea.md` 결정 필요 5). `trainer_profiles`의 `anon`·`authenticated` 읽기 권한은 컬럼 단위이고 `link_slug`만 뺀다(행 정책 `trainer_profiles_select_anon`·`trainer_profiles_select`는 그대로). 그래서 클라이언트는 `link_slug`를 고르거나 조건(`where`)에 쓸 수 없다. `trainer_profiles`에 컬럼을 더하면 읽기 권한 목록에도 더한다.
+    - 링크 진입(C-01·S-01·S-05): DB 함수 `find_trainer_by_link_slug(slug text)`(`anon`·`authenticated`, security definer). 정확히 같은 `link_slug`의 트레이너가 `approved`이고 `users.status = active`일 때만 `user_id`·`is_pilot` 한 줄을 돌려주고, 없음·승인 전·거절·정지·탈퇴는 모두 빈 결과다(구분하지 않음, TRN-02). `link_slug`는 돌려주지 않는다.
+    - T-05: DB 함수 `my_trainer_link_slug()`(`authenticated`, security definer). 부른 사람의 `trainer_profiles.link_slug`만 돌려주고, 트레이너 프로필이 없으면 null이다. 다른 트레이너의 slug를 받는 인자는 없다.
+    - 운영자: 파일럿에는 운영자 화면이 없어 SQL Editor·서버 권한(운영 SQL, #80)으로 읽는다. 운영자 화면이 생기면 그 이슈에서 함수로 연다.
+    - 서버 함수(`join-trainer-link`, `complete-signup`)는 서버 권한 연결이라 바뀌지 않는다.
   - `trainer_profiles` 행을 만들 때 DB 기본값으로 생긴다. 파일럿 승인 SQL(#80)은 `link_slug`를 만들지도 바꾸지도 않고, `display_name`·`region_id`가 비어 있으면 승인하지 않고 멈춘다. (팀장 결정 2026-12-10, #80)
 - 파일럿 운영자 계정(팀장 결정 2026-12-10, #80): 운영자 화면이 생기기 전까지 처리자 컬럼(`reports.handled_by`, `user_restrictions.restricted_by`·`lifted_by`, `messages.hidden_by`)에 넣을 운영자로, 로그인 수단 없는 `users` 행 1개(`role = admin`)를 SQL로 만든다. `auth.users`에는 id와 로그인할 수 없는 이메일만 넣고 `auth.identities`는 만들지 않는다. 운영 DB 적용은 PM 승인 뒤에 한다. (ADM-04)
 - 파일럿 심사원 계정 정리(팀장 결정 2026-12-10, #80): 사용자 id를 지정해 그 사람의 `public` 행만 지우고 `auth.users`·`auth.identities`는 남긴다. 다른 사용자와 이어진 행이 하나라도 있으면 지우지 않고 멈춘다. 탈퇴(AUTH-08)가 아니라 PM 소유 데모 계정의 테스트 데이터 정리다. 운영 DB 적용은 PM 승인 뒤에 한다.
@@ -233,7 +238,7 @@ erDiagram
   - 트레이너: `link_slug`의 트레이너가 `approved`이고 `is_pilot = true`면 `source = trainer_link`, `pilot_free = true`로 만든다. 트레이너가 없거나 `approved`가 아니면(승인 전·거절·정지, 탈퇴 포함) 모두 같은 오류 하나로 돌려준다. `is_pilot = false`면 만들지 않는다(일반 트레이너는 결제로 생긴다, PAY-04).
   - 그 학생·트레이너의 수강 관계가 이미 있으면(어느 `source`든) 새로 만들지 않고 기존 행의 `source`·`pilot_free`도 바꾸지 않는다. 동시에 두 번 불려도 unique 제약으로 하나만 생기고 둘 다 '이미 있음'과 같게 끝난다.
   - 수강권(`tickets`)은 만들지 않는다. 파일럿 수강권은 트레이너가 고정 일정을 입력할 때 발급한다(PLT-03, T-09, 아래 "파일럿 수강권 발급").
-  - 링크로 왔는지는 `link_slug`를 가졌는지로만 판정한다. `trainer_profiles.link_slug`는 지금 누구나 읽을 수 있어, 결제가 시작되면(PLT-07·MKT-06) 이 판정을 다시 본다(`docs/idea.md` 결정 필요).
+  - 링크로 왔는지는 `link_slug`를 가졌는지로만 판정한다. `link_slug`는 트레이너 본인·운영자만 읽으므로(2장, #148) 트레이너 찾기로 온 학생은 slug를 알 수 없다. 결제가 시작되면(PLT-07·MKT-06) 같은 판정을 쓴다.
 - 수강권은 결제 당시의 상품 내용(유형, 횟수, 가격)과 수수료율을 복사해 둔다. 트레이너가 나중에 가격을 바꾸거나 수수료율이 바뀌어도 이미 산 수강권은 그대로다. (제안)
 - 같은 학생이 같은 트레이너의 1:1과 그룹 수강권을 동시에 가질 수 있다. (PAY-08)
 - 정기권은 결제 직후 `waiting_schedule`, 고정 일정이 들어오면 `active`, 횟수 소진·만료·환불이면 `ended`. (PAY-05, 화면 S-06)
@@ -684,11 +689,17 @@ erDiagram
   - `ticket_one_left`: `{ "ticket_id": uuid }` — 수강권 1회 남음(학생, PAY-07). 차감으로 `remaining_sessions`가 1이 될 때 출결 체크 서버 함수가 만든다. 누르면 S-07 수강권 상세로 간다. (팀장 결정 2026-12-09, #73)
   - `schedule_set`: `{ "ticket_id": uuid }` — 트레이너가 첫 고정 일정을 입력함(파일럿 발급 포함, 학생, PAY-05, PLT-03). `schedule_changed`: `{ "ticket_id": uuid }` — 고정 일정이 바뀜(학생, SCH-04). 둘 다 `set-fixed-schedule`이 만들고, 누르면 S-07로 간다. (팀장 결정 2026-12-11, #82)
   - `homework_created`: `{ "homework_id": uuid }` — 숙제 등록(학생, HW-01·HW-03). `homework_targets` insert 뒤 DB 트리거가 그 줄의 학생에게 만든다(대상 학생마다 하나, (숙제, 학생)은 하나라 대상 연결을 다시 시도해도 둘이 되지 않는다). 누르면 S-14로 간다. (팀장 결정 2026-12-11, #85)
-  - 파일럿의 `type`은 위 다섯 개뿐이다. 레슨 전날, 일정 취소, 연습 영상 삭제 예고, 출결 미체크(ATT-04)와 트레이너 쪽 제안 알림은 만들지 않는다(출결 미체크는 `docs/prd.md` 결정 필요 8). 파일럿에서 트레이너가 받는 알림 행은 없다. (#85)
+  - `attendance_unchecked`: `{ "session_id": uuid }` — 출결 미체크(트레이너, ATT-04). (PM 결정 2026-12-21, 팀장 결정 2026-12-21, #149)
+    - 서버 함수 `scheduled-pushes`가 만든다(예약 작업, 아래 "예약 보내기"). 대상 회차: `lesson_sessions.status = scheduled`이고 `ends_at + 1시간 ≤ 지금 < ends_at + 25시간`이고, `attendance = none`이면서 수강권이 `ended`가 아닌 참여 행이 하나 이상 있다(T-06 '미체크'와 같은 기준, `packages/shared` `needsAttendanceCheck`). 사전 취소만 남은 회차, 취소된 회차는 대상이 아니다.
+    - 받는 사람은 그 회차의 트레이너(`lesson_sessions.trainer_id`)이고 `users.status = active`일 때만 만든다. 승인 상태(정지 포함)는 보지 않는다.
+    - 회차마다 한 번만 만든다. 그룹 레슨도 회차에 하나다. 그 뒤 계속 미체크여도 다시 만들지 않는다. 같은 회차에 두 줄이 생기지 않게 DB가 막는다(`type = attendance_unchecked`인 행의 `payload->>'session_id'` 고유, 동시에 불려도 하나).
+    - 누르면 T-12(그 회차 상세)로 간다. 파일럿에는 트레이너 알림 목록(C-06 진입점)이 없다.
+  - 파일럿의 `type`은 위 여섯 개뿐이다. 레슨 전날, 일정 취소, 연습 영상 삭제 예고와 트레이너 쪽 제안 알림은 만들지 않는다. 파일럿에서 트레이너가 받는 알림 행은 `attendance_unchecked`뿐이다. (#85, #149)
 - 푸시 보내기 (팀장 결정 2026-12-11, #85. 함수와 비밀값은 `docs/tech-stack.md` 3.6)
   - `notification_pushes`는 푸시 보내기를 처리한 알림의 표시다. 한 알림에 한 줄(`notification_id`가 PK)이고, 줄이 있으면 다시 보내지 않는다. 받을 기기가 없거나 Expo가 거절해도 줄을 남긴다. 서버만 쓰고 읽는다(RLS 켜고 클라이언트 정책 없음).
   - 공통 보내기 동작: 만든 지 10분이 지나지 않았고 `notification_pushes` 줄이 없는 알림을 가져가며 줄을 만들고(동시에 불려도 한 번만), 받는 사람이 `active`이면 그 사람의 `push_tokens` 모두로 보낸다. 10분이 지난 알림은 보내지 않는다(목록 C-06에는 남는다).
   - 이 동작을 부르는 곳: 알림 행을 만드는 서버 함수(`check-attendance`, `set-fixed-schedule`)는 트랜잭션이 끝난 뒤 부른다. 클라이언트가 직접 쓰고 트리거가 알림을 만드는 경우(숙제 등록, 피드백)는 앱이 쓰기에 성공한 뒤 서버 함수 `send-pending-pushes`를 부른다(로그인한 `active` 사용자, 인자 없음, 다른 사람의 알림 정보를 돌려주지 않는다). 푸시가 실패해도 원래 작업(출결·일정·숙제·피드백)은 성공으로 둔다.
+  - 예약 보내기(PM 결정 2026-12-21, #149): 서버 함수 `scheduled-pushes`를 예약 작업(pg_cron, 5분마다, pg_net)이 부른다. 한 번 불릴 때 ① 위 `attendance_unchecked` 대상 회차의 알림 행을 만들고 ② 공통 보내기 동작을 한다. ②는 앱이 `send-pending-pushes`를 부르지 못해 빠진 다른 알림 행도 보낸다. 10분 창 규칙은 바뀌지 않는다(5분마다 돌아 창 안에 적어도 한 번 본다). 설정은 `docs/tech-stack.md` 3.6.
   - 채팅 새 메시지는 알림 행 없이 `send-message`가 메시지를 저장한 뒤 바로 보낸다. 받는 사람은 위 "채팅 새 메시지" 줄과 같고, 그중 `active`인 사람이다.
   - 푸시 내용: 제목·본문은 종류별 고정 문구이고 이름(트레이너·보낸 사람·방 이름)과 메시지 글은 넣지 않는다(`docs/prd.md` 결정 필요 9). 푸시 `data`는 알림 행이면 `{ "notification_id": uuid, "type": 문자열, "payload": payload }`, 채팅이면 `{ "type": "chat_message", "room_id": uuid }`다. `chat_message`는 `notifications.type` 값이 아니다.
   - Expo가 그 기기 토큰을 `DeviceNotRegistered`로 거절하면 그 `push_tokens` 줄을 지운다. 다른 오류는 다시 보내지 않는다. 보내기 결과 확인(receipt)은 파일럿에서 하지 않는다.
