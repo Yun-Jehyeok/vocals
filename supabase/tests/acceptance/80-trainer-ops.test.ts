@@ -373,10 +373,12 @@ describe("#80 조건 12 [TRN-02, AUTH-05] 승인은 링크·프로필·노출·�
       expect(strip(await rowJson(db, profile(TR.P_OK.slug)))).toEqual(before);
     });
   });
-  it("[AUTH-05] 승인 전에는 anon이 그 link_slug로 프로필을 읽지 못하고, 승인 뒤에는 읽는다", async () => {
+  // #148 QA가 옮김(PM 결정 2026-12-21, docs/erd.md 2장 `link_slug`): anon은 link_slug를 직접 읽거나 조건에 쓰지 못한다.
+  // 링크로 프로필을 여는 것은 DB 함수 find_trainer_by_link_slug(slug)다. 승인 전에는 빈 결과, 승인 뒤에는 그 트레이너 한 줄.
+  it("[AUTH-05] 승인 전에는 anon이 그 link_slug로 프로필을 찾지 못하고(find_trainer_by_link_slug 빈 결과), 승인 뒤에는 찾는다", async () => {
     const sql = opsSql(OPS.trainerApprove);
     await scenario(db, async () => {
-      const q = `select link_slug from public.trainer_profiles where link_slug = '${TR.P_OK.slug}'`;
+      const q = `select user_id, is_pilot from public.find_trainer_by_link_slug('${TR.P_OK.slug}')`;
       const beforeRead = await asRole(db, "anon", q);
       expect(beforeRead.error).toBeNull();
       expect(beforeRead.rows).toHaveLength(0);
@@ -384,7 +386,14 @@ describe("#80 조건 12 [TRN-02, AUTH-05] 승인은 링크·프로필·노출·�
       expect(run.error, describeRun(run)).toBeNull();
       const afterRead = await asRole(db, "anon", q);
       expect(afterRead.error).toBeNull();
-      expect(afterRead.rows).toHaveLength(1);
+      expect(afterRead.rows).toEqual([{ user_id: TR.P_OK.id, is_pilot: false }]);
+      // 승인 뒤에도 anon은 link_slug를 직접 읽거나 조건에 쓸 수 없다(권한 오류)
+      const direct = await asRole(
+        db,
+        "anon",
+        `select user_id from public.trainer_profiles where link_slug = '${TR.P_OK.slug}'`,
+      );
+      expect(direct.error?.code).toBe("42501");
     });
   });
 });

@@ -40,9 +40,11 @@
 import * as routerTesting from "expo-router/testing-library";
 import type * as ReactNativeModule from "react-native";
 import type * as FakeModuleNs from "./63-postgrest-fake";
+import type * as LinkFakeModuleNs from "./148-link-fake";
 import type { Row, Tables } from "./63-postgrest-fake";
 
 type FakeModule = typeof FakeModuleNs;
+type LinkFakeModule = typeof LinkFakeModuleNs;
 
 jest.mock("@supabase/supabase-js", () => mockSupabaseModule());
 jest.mock("expo-web-browser", () => mockWebBrowserModule());
@@ -354,6 +356,10 @@ function deferred<T = void>(): Deferred<T> {
 
 function createDoubles() {
   return {
+    /** #148: 컬럼 읽기 권한(link_slug)으로 실패한 쿼리 */
+    grantViolations: [] as string[],
+    /** #148: rpc 호출 */
+    rpcCalls: [] as { fn: string; args: unknown }[],
     tables: buildWorld({ me: null }) as Tables,
     userId: ME,
     hold: null as { match: (table: string) => boolean; gate: Deferred } | null,
@@ -392,6 +398,9 @@ const d = mockDoubles;
 function mockSupabaseModule() {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { createFrom } = require("./63-postgrest-fake") as FakeModule;
+  // #148: link_slug 컬럼 읽기 권한·DB 함수 대역(148-link-fake.ts)
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { withColumnGrants, linkRpc } = require("./148-link-fake") as LinkFakeModule;
   return {
     createClient: (url: string, _key: string, options?: ClientOptions) => {
       const s = mockDoubles();
@@ -429,16 +438,20 @@ function mockSupabaseModule() {
       const emit = (event: string, value: unknown) => {
         for (const l of [...mockDoubles().listeners]) l(event, value);
       };
-      const from = createFrom(() => mockDoubles().tables, {
-        before: async (table) => {
-          const hold = mockDoubles().hold;
-          if (hold && hold.match(table)) await hold.gate.promise;
-        },
-        fail: (table) => Boolean(mockDoubles().failing?.(table)),
-        onWrite: (table, op, payload) => void mockDoubles().writes.push({ table, op, payload }),
-        applyWrites: true,
-        failWrite: (table, op) => mockDoubles().failWrite?.(table, op) ?? null,
-      });
+      const from = withColumnGrants(
+        createFrom(() => mockDoubles().tables, {
+          before: async (table) => {
+            const hold = mockDoubles().hold;
+            if (hold && hold.match(table)) await hold.gate.promise;
+          },
+          fail: (table) => Boolean(mockDoubles().failing?.(table)),
+          onWrite: (table, op, payload) => void mockDoubles().writes.push({ table, op, payload }),
+          applyWrites: true,
+          failWrite: (table, op) => mockDoubles().failWrite?.(table, op) ?? null,
+        }),
+        () => mockDoubles().tables,
+        (v) => void mockDoubles().grantViolations.push(v),
+      );
       const bucketApi = (bucket: string) => ({
         upload: async (path: string, _body: unknown, opts?: { contentType?: string }) => {
           const st = mockDoubles();
@@ -509,9 +522,18 @@ function mockSupabaseModule() {
         },
         from,
         storage: { from: bucketApi },
-        rpc: async () => ({
-          data: null,
-          error: { message: "QA 대역: #81은 rpc를 쓰지 않는다", code: "PGRST202" },
+        // #148: link_slug는 DB 함수로만 읽는다(find_trainer_by_link_slug·my_trainer_link_slug). 그 밖의 rpc는 PGRST202
+        rpc: linkRpc({
+          tables: () => mockDoubles().tables,
+          caller: async () =>
+            ((await read()) as { user?: { id?: string } } | null)?.user?.id ?? null,
+          onCall: (c) => void mockDoubles().rpcCalls.push(c),
+          before: async () => {
+            const hold = mockDoubles().hold;
+            // 트레이너 찾기를 붙잡는 기존 판정(trainer_profiles 읽기)은 함수 호출에도 그대로 건다
+            if (hold && hold.match("trainer_profiles")) await hold.gate.promise;
+          },
+          fail: () => Boolean(mockDoubles().failing?.("trainer_profiles")),
         }),
         functions: {
           invoke: async (name: string, opts?: { body?: unknown }) => {

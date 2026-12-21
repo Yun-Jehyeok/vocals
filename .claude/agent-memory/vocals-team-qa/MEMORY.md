@@ -153,3 +153,6 @@
 - (#145) 앱 기본 jest 대역 `apps/mobile/__mocks__/expo-file-system.ts`는 file: 주소를 늘 8바이트 JPEG로 준다. 로컬 읽기를 판정하는 테스트는 파일 안에 `jest.mock("expo-file-system")`을 둔다.
 - (#145) 앱 테스트는 exactOptionalPropertyTypes가 켜져 있어 선택 속성에 undefined를 넘기면 typecheck가 실패한다.
 - (#145) /tmp 복사본에서 `ln -s node_modules`는 qa.scope 훅에 막힌다. 옛 코드 재현은 코드 읽기로 판단한다.
+- (#148) Supabase 기본 권한이 함수 실행 권한을 anon에도 준다. 막으려면 `revoke ... from public, anon`까지.
+- (#148) 컬럼 권한 변경 판정은 그 마이그레이션을 뺀 DB와 넣은 DB를 역할별로 비교해 행 범위가 그대로인지 본다(created_at·approved_at 같은 now() 컬럼은 비교에서 뺀다). 테이블 권한이 없는 역할은 오류 코드를 비교한다.
+- (#148) 훅은 /tmp 복사본 안이어도 `supabase/migrations` 경로 쓰기를 막는다. 서버 센서는 복사본 `tests/helpers/db.ts`에 /tmp SQL을 덧붙여 돌린다.

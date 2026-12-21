@@ -20,9 +20,11 @@
 import * as routerTesting from "expo-router/testing-library";
 import type * as ReactNativeModule from "react-native";
 import type * as FakeModuleNs from "./63-postgrest-fake";
+import type * as LinkFakeModuleNs from "./148-link-fake";
 import type { Row, Tables } from "./63-postgrest-fake";
 
 type FakeModule = typeof FakeModuleNs;
+type LinkFakeModule = typeof LinkFakeModuleNs;
 
 jest.mock("@supabase/supabase-js", () => mockSupabaseModule());
 jest.mock("expo-web-browser", () => mockWebBrowserModule());
@@ -212,6 +214,10 @@ function recordingStore(kind: string, writes: { kind: string; key: string; value
 function createDoubles() {
   const storeWrites: { kind: string; key: string; value: string }[] = [];
   return {
+    /** #148: 컬럼 읽기 권한(link_slug)으로 실패한 쿼리 */
+    grantViolations: [] as string[],
+    /** #148: rpc 호출 */
+    rpcCalls: [] as { fn: string; args: unknown }[],
     tables: buildWorld({ me: null }) as Tables,
     userId: ME,
     invokes: [] as { name: string; body: unknown }[],
@@ -241,6 +247,9 @@ const d = mockDoubles;
 function mockSupabaseModule() {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { createFrom } = require("./63-postgrest-fake") as FakeModule;
+  // #148: link_slug 컬럼 읽기 권한·DB 함수 대역(148-link-fake.ts)
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { withColumnGrants, linkRpc } = require("./148-link-fake") as LinkFakeModule;
   return {
     createClient: (url: string, _key: string, options?: ClientOptions) => {
       const storageKey =
@@ -277,7 +286,11 @@ function mockSupabaseModule() {
       const emit = (event: string, value: unknown) => {
         for (const l of [...mockDoubles().listeners]) l(event, value);
       };
-      const from = createFrom(() => mockDoubles().tables, { applyWrites: true });
+      const from = withColumnGrants(
+        createFrom(() => mockDoubles().tables, { applyWrites: true }),
+        () => mockDoubles().tables,
+        (v) => void mockDoubles().grantViolations.push(v),
+      );
       const httpError = (status: number, code: string) => ({
         data: null,
         error: {
@@ -363,9 +376,12 @@ function mockSupabaseModule() {
             remove: async () => ({ data: [], error: null }),
           }),
         },
-        rpc: async () => ({
-          data: null,
-          error: { message: "QA 대역: rpc 없음", code: "PGRST202" },
+        // #148: link_slug는 DB 함수로만 읽는다(find_trainer_by_link_slug·my_trainer_link_slug). 그 밖의 rpc는 PGRST202
+        rpc: linkRpc({
+          tables: () => mockDoubles().tables,
+          caller: async () =>
+            ((await read()) as { user?: { id?: string } } | null)?.user?.id ?? null,
+          onCall: (c) => void mockDoubles().rpcCalls.push(c),
         }),
         functions: {
           invoke: async (name: string, opts?: { body?: unknown }) => {

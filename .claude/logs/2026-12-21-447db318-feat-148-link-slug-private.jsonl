@@ -1,0 +1,2 @@
+{"ts":"2026-12-21T03:49:51.554Z","session":"447db318","event":"block","rule":"qa.scope","role":"qa","tool":"Bash","target":"supabase/migrations/20261221090000_link_slug_private.sql"}
+{"ts":"2026-12-21T03:59:27.190Z","session":"447db318","event":"block","rule":"file.migration","role":"qa","tool":"Bash","target":"."}

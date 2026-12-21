@@ -505,22 +505,40 @@ describe("#122 승인 (카카오 identity 1개)", () => {
     }
   }, 120_000);
 
-  it("AUTH-05 TRN-02 승인 뒤 PM의 로그인 뒤 갈 화면은 T-06이고, anon이 PM의 link_slug로 프로필을 읽는다(승인 전에는 읽지 못한다)", async () => {
+  // #148 QA가 옮김(PM 결정 2026-12-21, docs/erd.md 2장 `link_slug`): anon은 link_slug를 직접 읽지 못하고,
+  // 링크 진입은 DB 함수 find_trainer_by_link_slug(slug)로 한다. 승인 전에는 빈 결과, 승인 뒤에는 PM 한 줄(user_id·is_pilot).
+  it("AUTH-05 TRN-02 승인 뒤 PM의 로그인 뒤 갈 화면은 T-06이고, anon이 PM의 link_slug로 PM을 찾는다(find_trainer_by_link_slug, 승인 전에는 빈 결과)", async () => {
     const db = await freshDb();
     try {
       await readyPm(db);
       const slug = String((await profileOf(db))?.link_slug ?? "");
       expect(slug).not.toBe("");
       expect(await landingOf(db)).toBe("T-02");
-      const q = `select link_slug, display_name from public.trainer_profiles where link_slug = $1`;
+      const q = `select user_id, is_pilot from public.find_trainer_by_link_slug($1)`;
       expect((await queryAs(db, anon, q, [slug])).rows).toHaveLength(0);
 
       expect(await errorOf(() => applySql(db, read(FILE)))).toBeNull();
 
       expect(await landingOf(db)).toBe("T-06");
-      const read2 = await queryAs<{ link_slug: string; display_name: string }>(db, anon, q, [slug]);
-      expect(read2.rows).toHaveLength(1);
-      expect(read2.rows[0]?.display_name).toBe(PM.displayName);
+      const read2 = await queryAs<{ user_id: string; is_pilot: boolean }>(db, anon, q, [slug]);
+      expect(read2.rows).toEqual([{ user_id: PM.id, is_pilot: false }]);
+      // 이름은 공개 컬럼으로 읽는다(link_slug 없이)
+      const name = await queryAs<{ display_name: string }>(
+        db,
+        anon,
+        `select display_name from public.trainer_profiles where user_id = $1`,
+        [PM.id],
+      );
+      expect(name.rows[0]?.display_name).toBe(PM.displayName);
+      // anon은 link_slug를 직접 읽거나 조건에 쓸 수 없다(권한 오류)
+      await expect(
+        queryAs(
+          db,
+          anon,
+          `select link_slug, display_name from public.trainer_profiles where link_slug = $1`,
+          [slug],
+        ),
+      ).rejects.toMatchObject({ code: "42501" });
     } finally {
       await db.close();
     }

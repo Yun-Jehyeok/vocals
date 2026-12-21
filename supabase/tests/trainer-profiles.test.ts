@@ -48,13 +48,24 @@ describe("trainer_profiles 읽기", () => {
     },
   );
 
-  it("anon은 listed = false인 프로필을 링크(link_slug)로 연다 — MKT-07, S-01", async () => {
-    const { rows } = await queryAs<{ user_id: string }>(
+  // #148 QA가 옮김(PM 결정 2026-12-21, docs/erd.md 2장 `link_slug`): 링크 진입은 DB 함수 find_trainer_by_link_slug(slug)다.
+  it("anon은 listed = false인 트레이너를 링크(find_trainer_by_link_slug)로 찾는다 — MKT-07, S-01", async () => {
+    const { rows } = await queryAs<{ user_id: string; is_pilot: boolean }>(
       db,
       anon,
-      `select user_id from public.trainer_profiles where link_slug = 'seed-unlisted'`,
+      `select user_id, is_pilot from public.find_trainer_by_link_slug('seed-unlisted')`,
     );
-    expect(rows.map((row) => row.user_id)).toEqual([SEED.trainerUnlisted]);
+    expect(rows).toEqual([{ user_id: SEED.trainerUnlisted, is_pilot: false }]);
+  });
+
+  it("anon은 link_slug로 trainer_profiles를 거를 수 없다(권한 오류) — MKT-06", async () => {
+    await expect(
+      queryAs(
+        db,
+        anon,
+        `select user_id from public.trainer_profiles where link_slug = 'seed-unlisted'`,
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
   });
 
   it.each([
@@ -73,33 +84,62 @@ describe("trainer_profiles 읽기", () => {
     expect(await visibleProfileIds(admin)).toEqual([...ALL_TRAINER_IDS].sort());
   });
 
-  it("anon도 select *로 읽는다 (숨길 컬럼이 없다)", async () => {
-    const { rows } = await queryAs(db, anon, `select * from public.trainer_profiles`);
+  // #148 QA가 옮김: link_slug가 숨긴 컬럼이 되어 select *는 권한 오류다. link_slug를 뺀 컬럼은 모두 읽는다.
+  it("anon은 select *로 읽을 수 없고(link_slug 권한 없음), link_slug를 뺀 컬럼은 모두 읽는다 — MKT-06", async () => {
+    await expect(queryAs(db, anon, `select * from public.trainer_profiles`)).rejects.toMatchObject({
+      code: "42501",
+    });
+    const { rows } = await queryAs(
+      db,
+      anon,
+      `select user_id, display_name, bio, career, lesson_place, region_id, approval_status, is_pilot, listed, approved_at, created_at
+         from public.trainer_profiles`,
+    );
     expect(rows).toHaveLength(APPROVED_TRAINER_IDS.length);
   });
 });
 
 describe("trainer_profiles 만들기", () => {
-  it("트레이너는 자기 프로필을 만든다. pending, 파일럿 아님, 링크는 서버가 만든다 — AUTH-04, AUTH-05", async () => {
-    const { rows } = await withActor(
+  // #148 QA가 옮김: 클라이언트는 link_slug를 returning으로도 읽지 못한다. 자기 링크는 my_trainer_link_slug()로 읽는다.
+  it("트레이너는 자기 프로필을 만든다. pending, 파일럿 아님, 링크는 서버가 만든다(my_trainer_link_slug로 읽는다) — AUTH-04, AUTH-05", async () => {
+    const { rows, slug } = await withActor(
       db,
       asUser(NEW_USER_ID),
-      (tx) =>
-        tx.query<{
+      async (tx) => {
+        const inserted = await tx.query<{
           approval_status: string;
           is_pilot: boolean;
           listed: boolean;
-          link_slug: string;
         }>(
           `insert into public.trainer_profiles (user_id, display_name)
            values ($1, '새 트레이너')
-           returning approval_status, is_pilot, listed, link_slug`,
+           returning approval_status, is_pilot, listed`,
           [NEW_USER_ID],
-        ),
+        );
+        const mine = await tx.query<{ slug: string | null }>(
+          `select public.my_trainer_link_slug() as slug`,
+        );
+        return { rows: inserted.rows, slug: mine.rows[0]?.slug };
+      },
       { setup: createTrainerUser },
     );
     expect(rows[0]).toMatchObject({ approval_status: "pending", is_pilot: false, listed: true });
-    expect(rows[0]?.link_slug).toMatch(/^[0-9a-f]{12}$/);
+    expect(slug).toMatch(/^[0-9a-f]{12}$/);
+  });
+
+  it("트레이너는 프로필을 만들 때 returning으로 link_slug를 읽을 수 없다(권한 오류) — MKT-06", async () => {
+    await expect(
+      withActor(
+        db,
+        asUser(NEW_USER_ID),
+        (tx) =>
+          tx.query(
+            `insert into public.trainer_profiles (user_id, display_name) values ($1, '새 트레이너') returning link_slug`,
+            [NEW_USER_ID],
+          ),
+        { setup: createTrainerUser },
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
   });
 
   it.each([
