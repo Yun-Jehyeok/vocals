@@ -5,7 +5,9 @@
 //   docs/screens.md C-06(종류별 고정 문구, 줄을 누르면 이동), PRD NOTI-02, HW-01
 //
 // 기대하는 내보내기(@vocals/shared). 이름은 문서에 없어 QA가 정했다. 앱(C-06·푸시 누름)과 서버 함수(푸시 제목·본문)가 같은 것을 쓴다.
-//   NOTIFICATION_TYPES: 정확히 ["homework_created", "feedback_added", "ticket_one_left", "schedule_set", "schedule_changed"](순서 무관)
+//   NOTIFICATION_TYPES: 정확히 ["homework_created", "feedback_added", "ticket_one_left", "schedule_set", "schedule_changed",
+//     "attendance_unchecked"](순서 무관). #149(decisions 2026-12-21, erd 8장 "파일럿의 type은 위 여섯 개뿐")에서 QA가 여섯 개로 옮겼다.
+//     attendance_unchecked의 문구·갈 곳은 149-shared-rules.test.ts가 본다.
 //   NotificationPayloads.homework_created: { homework_id: string }
 //   CHAT_PUSH_TYPE: "chat_message"  — 채팅 푸시 data.type. NOTIFICATION_TYPES에 들지 않는다
 //   notificationText(type: string): string | null
@@ -31,8 +33,9 @@ const dest = (type: string, payload: unknown) =>
 const ID = "00000000-0000-4000-8085-000000000777";
 
 describe("#85 알림 종류 목록 — NOTI-02, HW-01", () => {
-  it("NOTIFICATION_TYPES는 파일럿 다섯 종류뿐(homework_created가 더해짐)", () => {
+  it("NOTIFICATION_TYPES는 파일럿 여섯 종류뿐(homework_created, #149 attendance_unchecked가 더해짐)", () => {
     expect([...(exports_.NOTIFICATION_TYPES as readonly string[])].sort()).toEqual([
+      "attendance_unchecked",
       "feedback_added",
       "homework_created",
       "schedule_changed",
