@@ -30,3 +30,4 @@
 - (#142) 승인 뒤 프로필 수정은 RLS로 이미 열려 있다(trainer_profiles_update에 승인 상태 조건 없음, users는 nickname·profile_image_url 컬럼 권한). 앱 라우트 app/profile-edit.tsx만 pending으로 막혀 있었다. T-23에는 approved·suspended가 모두 온다(packages/shared/src/landing.ts).
 - (#148) `trainer_profiles.link_slug`는 #148부터 컬럼 grant로 숨긴다. 클라이언트는 `find_trainer_by_link_slug`·`my_trainer_link_slug`로만 읽고, `trainer_profiles`에 컬럼을 더하면 읽기 grant 목록에도 더한다.
 - (#149) 예약 작업(pg_cron·pg_net·Vault)은 PGlite에 없어 마이그레이션에 넣지 않고 `supabase/test-project/*.sql`로만 둔다.
+- (#155) 기획 worktree에는 node_modules가 없어 `pnpm check:harness`를 못 돌리고 symlink는 훅에 막힌다. 하네스 검사는 팀장이나 CI에 맡긴다.
