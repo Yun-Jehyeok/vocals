@@ -708,8 +708,9 @@ function mockImagePickerModule() {
       assets: [
         {
           assetId: null,
-          width: 1080,
-          height: 1920,
+          // #150: 720p 이하(줄이지 않음)라 이 파일의 업로드는 고른 원본 그대로다. 줄이기 흐름은 150-app·150-compress(QA)
+          width: 720,
+          height: 1280,
           type: "video",
           mimeType: "video/mp4",
           fileName: "qa76.mp4",
