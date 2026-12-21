@@ -23,7 +23,8 @@
       "bundleIdentifier": "com.bbak.vocals"
     },
     "android": {
-      "package": "com.bbak.vocals"
+      "package": "com.bbak.vocals",
+      "googleServicesFile": "./google-services.json"
     },
     "extra": {
       "router": {
