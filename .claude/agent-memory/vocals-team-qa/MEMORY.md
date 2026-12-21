@@ -165,3 +165,7 @@
 - (#150) 늦게 끝나는 네이티브 모듈은 jest.doMock(virtual)과 resetModules로 테스트마다 모드를 바꾸고, "불러오기 throw"와 "호출 throw"를 둘 다 본다.
 - (#150) 네이티브 모듈 패키지는 실제 JS를 두고 `lib/commonjs/Main.js` 절대경로만 doMock하면 감싸개에서 네이티브까지 가는 값을 실행으로 확인할 수 있다. virtual 대역만으로는 라이브러리 계약 변화를 못 잡는다.
 - (#150) 이 clone은 fetch refspec이 main만 잡는다. 다른 브랜치 worktree는 명시적 refspec fetch 뒤 SHA로 만든다.
+- (#155) expo-dev-client가 직접 의존성이면 `expo start`가 개발용 빌드 모드(`vocals://?__expo_url=…`)가 된다. Expo Go 안내·Maestro APP_URL 명령에는 `--go`가 필요하다.
+- (#155) docs.expo.dev는 프록시가 막는다. eas.json 형식 근거는 npm `@expo/eas-json` 배포본 schema.js(semver.valid)로 본다.
+- (#155) 훅은 /tmp 복사본이라도 명령에 `apps/mobile/app.json` 같은 경로 글자가 있으면 막는다. 설정 정방향 확인은 개발 PR 뒤 판정 때 한다.
+- (#155) pnpm add로 `~58.0.21`을 지정해도 package.json에는 받은 버전(`~58.0.23`)이 저장된다. 의존성 버전 검사는 범위 안인지로 본다.

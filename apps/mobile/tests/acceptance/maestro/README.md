@@ -68,10 +68,12 @@ PM 실기기 체크리스트(48항목) 중 사람 판단·두 번째 폰·개발
 레포 루트에서 앱을 tunnel로 켠다(`apps/mobile/README.md`).
 
 ```powershell
-pnpm --filter @vocals/mobile start:tunnel
+pnpm --filter @vocals/mobile start:tunnel --go
 ```
 
 터미널에 나오는 `exp://…` 주소를 복사해 둔다(이하 `<APP_URL>`). 실행하는 동안 이 터미널은 켜 둔다.
+
+- 끝의 `--go`를 빼지 않는다. 앱에 `expo-dev-client`가 있어서(#155) `--go` 없이 켜면 개발용 빌드용 주소(`vocals://…`)가 나와 Expo Go에서 열리지 않는다.
 
 ### 4. 모드 파일 넣기
 

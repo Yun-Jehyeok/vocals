@@ -913,10 +913,12 @@ describe("#150 의존성·설정 — HW-08 (팀장 결정 2026-12-21 (2))", () =
     expect(pkg().dependencies?.["react-native-compressor"]).toMatch(/^[~^]?\d+\.\d+\.\d+/);
   });
 
-  it("HW-08 react-native-compressor 말고는 의존성이 main(6b71482)과 같다: 다른 추가·제거·버전 변경 없음", () => {
+  it("HW-08 react-native-compressor 말고는 의존성이 main(6b71482)과 같다: 다른 추가·제거·버전 변경 없음(#155 expo-dev-client는 155-dev-build가 본다)", () => {
     const p = pkg();
     const deps = { ...(p.dependencies ?? {}) };
     delete deps["react-native-compressor"];
+    // #155(2026-12-21 팀장 결정 (3))으로 더해지는 한 줄. 그 버전·다른 줄 고정은 155-dev-build.test.ts(QA)
+    delete deps["expo-dev-client"];
     expect({ dependencies: deps, devDependencies: p.devDependencies }).toEqual(BASELINE_DEPS);
   });
 

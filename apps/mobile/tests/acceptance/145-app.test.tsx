@@ -897,12 +897,14 @@ describe("#145 의존성 — AUTH-06", () => {
     expect(pkg().dependencies?.["expo-file-system"]).toMatch(/^~58\.\d+\.\d+$/);
   });
 
-  it("AUTH-06 expo-file-system 말고는 의존성이 main(16f7ea1)과 같다: 다른 추가·제거·버전 변경 없음(#150의 react-native-compressor는 150-compress가 본다)", () => {
+  it("AUTH-06 expo-file-system 말고는 의존성이 main(16f7ea1)과 같다: 다른 추가·제거·버전 변경 없음(#150 react-native-compressor·#155 expo-dev-client는 각 테스트가 본다)", () => {
     const p = pkg();
     const deps = { ...(p.dependencies ?? {}) };
     delete deps["expo-file-system"];
     // #150(2026-12-21 팀장 결정)으로 더해지는 한 줄. 그 버전·다른 줄 고정은 150-compress.test.ts 의존성 검사(QA)
     delete deps["react-native-compressor"];
+    // #155(2026-12-21 팀장 결정 (3))으로 더해지는 한 줄. 그 버전·다른 줄 고정은 155-dev-build.test.ts(QA)
+    delete deps["expo-dev-client"];
     expect({ dependencies: deps, devDependencies: p.devDependencies }).toEqual(BASELINE_DEPS);
   });
 });
