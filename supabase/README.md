@@ -23,7 +23,7 @@ pnpm db:reset
 
 # 로컬 DB에 SQL 실행 (결과는 항상 되돌린다)
 pnpm db:query "select id, role, nickname from public.users"
-pnpm db:query --anon "select user_id, link_slug from public.trainer_profiles"
+pnpm db:query --anon "select * from public.find_trainer_by_link_slug('seed-pilot')"
 pnpm db:query --as 00000000-0000-4000-8000-000000000001 "select id, nickname from public.users"
 ```
 
@@ -128,6 +128,14 @@ supabase migration list --remote                       # Local과 Remote 칸이 
 - `supabase config push`: `config.toml`의 최소 설정으로 원격의 Auth 등 설정을 덮어쓴다.
 - 팀장과 정하지 않은 `supabase migration repair`, `db pull`, `db push --include-all`: 원격의 마이그레이션 이력이나 로컬 파일을 바꾼다.
 - 대시보드(테이블 편집기·SQL 편집기)에서 스키마를 직접 바꾸기. 스키마는 `migrations/`의 새 파일로만 바꾼다.
+
+### `link_slug` 읽기 좁히기 (#148)
+
+마이그레이션 `20261221090000_trainer_link_slug_private.sql`은 `trainer_profiles`의 클라이언트 읽기 권한에서 `link_slug`를 빼고, 앱이 부르는 DB 함수 `find_trainer_by_link_slug`·`my_trainer_link_slug`를 만든다(팀장 결정 2026-12-21, `docs/erd.md` 2장). 새 비밀값·서버 함수 배포는 없다.
+
+1. **DB를 먼저** 올린다: 위 "순서"의 `db push --remote`(`--dry-run` 목록에 이 파일이 있는지 본다). SQL 편집기로 적용해도 된다(대시보드 → SQL 편집기 → New query에 파일 내용을 전부 붙여 넣고 Run). 이 파일은 다시 실행해도 결과가 같아서, SQL 편집기로 적용한 뒤 나중에 `db push`가 이 파일을 다시 올려도 오류가 나지 않는다.
+2. 그다음 앱을 새 버전(#148)으로 바꾼다. 순서를 바꾸면 새 앱은 함수가 없어 링크 진입(C-01·S-05)과 T-05가 실패하고, DB만 바뀐 동안 옛 앱은 `link_slug`를 읽지 못해 같은 화면이 실패한다. 두 단계를 이어서 한다.
+3. 확인(SQL 편집기, postgres 권한): `select * from public.find_trainer_by_link_slug('<승인된 트레이너의 link_slug>');`가 그 트레이너 한 줄을 돌려주는지 본다. 운영 SQL(`ops/`)·테스트 프로젝트 SQL은 서버 권한이라 그대로 `link_slug`를 읽는다.
 
 ## 서버 함수 배포
 
