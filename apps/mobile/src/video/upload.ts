@@ -6,7 +6,11 @@
 // 3) 보내다 끊기면(fetch 실패) "다시 연결하는 중"으로 두고, 기다렸다가 받은 곳을 물은 뒤(Content-Range bytes */전체)
 //    받은 끝 + 1부터 같은 주소로 이어 보낸다. 업로드를 새로 만들지 않는다(앱이 켜져 있는 동안만, 결정 (8)).
 // 4) 다 보내면 "영상 준비 중"으로 두고 videos 행(upload_status)을 다시 읽어 ready/failed를 안다(웹훅이 바꾼다).
+// 0) #150(HW-08, 팀장 결정 2026-12-21, docs/tech-stack.md 3.3 "앱에서 영상 줄이기"): 1)보다 먼저, 고른 영상이 720p보다 크면
+//    react-native-compressor로 줄이고 줄인 파일을 올린다. 모듈이 없거나(Expo Go) 줄이기가 실패하면 안내 없이 원본을 올린다.
+//    줄인 임시 파일은 끝날 때(ready·failed·멈춤) 지우고, 원본은 지우지 않는다.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { video720pTarget } from "@vocals/shared";
 import type { FileMode } from "expo-file-system";
 import { File } from "expo-file-system";
 
@@ -26,6 +30,8 @@ export type UploadFailure =
   | "processing";
 
 export type UploadPhase =
+  /** 720p로 줄이는 중(#150). 아직 videos 행이 없다 */
+  | { kind: "compressing"; percent: number }
   | { kind: "uploading"; percent: number }
   | { kind: "reconnecting"; percent: number }
   | { kind: "processing" }
@@ -258,22 +264,226 @@ async function waitProcessed(
   }
 }
 
+// ---------------------------------------------------------------------------
+// #150 720p로 줄이기
+// ---------------------------------------------------------------------------
+
+/** 줄이는 중 멈춤(token.cancelled)을 살피는 간격(ms). 1초 안에 줄이기를 멈춘다 */
+const CANCEL_POLL_MS = 100;
+
+/** react-native-compressor Video 중 쓰는 부분 */
+interface CompressorVideo {
+  compress: (
+    fileUrl: string,
+    options: Record<string, unknown>,
+    onProgress?: (progress: number) => void,
+  ) => Promise<string>;
+  cancelCompression?: (cancellationId: string) => void;
+}
+
+/**
+ * 줄이기 모듈을 쓰는 곳에서 불러온다. Expo Go처럼 네이티브 모듈이 없으면 불러오는 순간 throw할 수 있어
+ * 파일 맨 위에서 import하지 않는다. 못 불러오거나 Video.compress가 없으면 null(원본을 올린다).
+ */
+function loadCompressor(): CompressorVideo | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require("react-native-compressor") as {
+      Video?: unknown;
+      default?: { Video?: unknown };
+    } | null;
+    const video = (mod?.Video ?? mod?.default?.Video) as Partial<CompressorVideo> | undefined;
+    return video && typeof video.compress === "function" ? (video as CompressorVideo) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 로그에는 오류 이름만 남긴다(경로·id·메시지 없음, HW-12) */
+function errorName(error: unknown): string {
+  const name = error instanceof Error ? error.name : "";
+  return /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(name) ? name : "Error";
+}
+
+function logCompressFailure(error: unknown) {
+  console.warn(`[video] compress failed: ${errorName(error)}`);
+}
+
+const bareUri = (uri: string) => uri.replace(/^file:\/\//, "");
+const sameFile = (a: string, b: string) => bareUri(a) === bareUri(b);
+
+/** 줄인 임시 파일을 지운다. 원본(또는 원본과 같은 주소)은 지우지 않는다. 실패해도 흐름은 그대로 */
+function removeCompressed(out: string, original: string) {
+  if (!out || sameFile(out, original)) return;
+  try {
+    new File(out).delete();
+  } catch {
+    // 지우기 실패는 무시한다(다음에 OS가 캐시를 비운다)
+  }
+}
+
+/** 진행률 0~1 → 0~100 정수 */
+function compressPercent(progress: number): number {
+  if (typeof progress !== "number" || !Number.isFinite(progress)) return 0;
+  return Math.max(0, Math.min(100, Math.round(progress * 100)));
+}
+
+/** work가 끝나거나 token.cancelled가 되면(먼저 오는 쪽) 끝난다 */
+function untilDoneOrCancelled<T>(work: Promise<T>, token: CancelToken): Promise<T | "cancelled"> {
+  return new Promise((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let finished = false;
+    const finish = (value: T | "cancelled") => {
+      if (finished) return;
+      finished = true;
+      if (timer !== null) clearTimeout(timer);
+      resolve(value);
+    };
+    const check = () => {
+      if (token.cancelled) finish("cancelled");
+      else timer = setTimeout(check, CANCEL_POLL_MS);
+    };
+    void work.then(finish);
+    check();
+  });
+}
+
+/** 올릴 파일. temp = 끝나면 지울 줄인 파일(원본이면 null) */
+type Prepared = { kind: "file"; uri: string; temp: string | null } | { kind: "cancelled" };
+
+/**
+ * 720p보다 크면 줄인다(HW-08). 크기를 모르거나 이미 720p 안이면 모듈을 부르지 않고 원본.
+ * 모듈 없음·실패·결과 파일 없음은 원본(안내 없음, HW-09). 멈추면 줄이기를 취소하고 cancelled.
+ */
+async function prepareFile(
+  uri: string,
+  width: number | null,
+  height: number | null,
+  token: CancelToken,
+  onPhase: (phase: UploadPhase) => void,
+): Promise<Prepared> {
+  const original: Prepared = { kind: "file", uri, temp: null };
+  const target = video720pTarget(width ?? Number.NaN, height ?? Number.NaN);
+  if (!target) return original;
+  const video = loadCompressor();
+  if (!video) return original;
+
+  let cancelId: string | null = null;
+  let lastPercent = -1;
+  const report = (percent: number) => {
+    if (percent === lastPercent) return;
+    lastPercent = percent;
+    onPhase({ kind: "compressing", percent });
+  };
+  let running: Promise<string>;
+  try {
+    running = Promise.resolve(
+      video.compress(
+        uri,
+        {
+          compressionMethod: "manual",
+          maxSize: target.maxSize,
+          minimumFileSizeForCompress: 0,
+          getCancellationId: (id: string) => {
+            cancelId = id;
+          },
+        },
+        (progress) => report(compressPercent(progress)),
+      ),
+    );
+  } catch (error) {
+    logCompressFailure(error);
+    return original;
+  }
+  if (lastPercent < 0) report(0);
+
+  const settled = running.then(
+    (out: unknown) => ({ ok: true as const, out }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+  const result = await untilDoneOrCancelled(settled, token);
+  if (result === "cancelled" || token.cancelled) {
+    try {
+      if (cancelId !== null) video.cancelCompression?.(cancelId);
+    } catch {
+      // 취소 실패는 무시한다(결과가 오면 아래에서 지운다)
+    }
+    // 취소 뒤에 결과가 늦게 와도 올리지 않고 지운다
+    void settled.then((late) => {
+      if (late.ok && typeof late.out === "string") removeCompressed(late.out, uri);
+    });
+    return { kind: "cancelled" };
+  }
+  if (!result.ok) {
+    logCompressFailure(result.error);
+    return original;
+  }
+  if (typeof result.out !== "string" || result.out === "") return original;
+  const out = result.out.startsWith("/") ? `file://${result.out}` : result.out;
+  // 원본과 같은 주소면(줄이지 않았다) 그대로 올리고 지우지 않는다
+  if (sameFile(out, uri)) return original;
+  try {
+    const file = new File(out);
+    if (file.exists && file.size > 0) return { kind: "file", uri: out, temp: out };
+    if (file.exists) removeCompressed(out, uri);
+  } catch {
+    // 결과 파일을 확인하지 못하면 원본으로
+  }
+  return original;
+}
+
 /**
  * 고른 영상 하나를 올리고 준비될 때까지 상태를 알린다. 멈추면(token.cancelled) 더 알리지 않는다.
+ * width·height: 고른 영상의 가로·세로(#150). 720p보다 크면 먼저 줄이고(compressing) 줄인 파일을 올린다.
+ *   없거나 모르면 원본. 줄이기가 끝나야 create-video-upload를 부른다(줄이는 중 멈추면 videos 행이 없다).
  * onCreated: videos 행이 생기면 그 id(제출·숙제 붙이기에 쓴다).
  */
 export async function runVideoUpload(input: {
   client: SupabaseClient;
   request: UploadRequest;
   uri: string;
+  width?: number | null;
+  height?: number | null;
   token: CancelToken;
   onPhase: (phase: UploadPhase) => void;
   onCreated: (videoId: string) => void;
 }): Promise<void> {
-  const { client, request, uri, token } = input;
+  const { client, request, token } = input;
   const onPhase = (phase: UploadPhase) => {
     if (!token.cancelled) input.onPhase(phase);
   };
+  const prepared = await prepareFile(
+    input.uri,
+    input.width ?? null,
+    input.height ?? null,
+    token,
+    onPhase,
+  );
+  if (prepared.kind === "cancelled") return;
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (prepared.temp) removeCompressed(prepared.temp, input.uri);
+  };
+  try {
+    if (token.cancelled) return;
+    await uploadFile(client, request, prepared.uri, token, onPhase, input.onCreated, cleanup);
+  } finally {
+    cleanup();
+  }
+}
+
+async function uploadFile(
+  client: SupabaseClient,
+  request: UploadRequest,
+  uri: string,
+  token: CancelToken,
+  onPhase: (phase: UploadPhase) => void,
+  onCreated: (videoId: string) => void,
+  /** 다 보낸 뒤 줄인 파일을 지운다 */
+  sentAll: () => void,
+): Promise<void> {
   onPhase({ kind: "uploading", percent: 0 });
   const upload = await createUpload(client, request);
   if (token.cancelled) return;
@@ -281,7 +491,7 @@ export async function runVideoUpload(input: {
     onPhase({ kind: "failed", reason: "upload" });
     return;
   }
-  input.onCreated(upload.videoId);
+  onCreated(upload.videoId);
 
   const file = openLocalFile(uri);
   if (!file) {
@@ -299,6 +509,7 @@ export async function runVideoUpload(input: {
     onPhase({ kind: "failed", reason: "upload" });
     return;
   }
+  sentAll();
   onPhase({ kind: "processing" });
   const done = await waitProcessed(client, upload.videoId, token);
   if (done) onPhase(done);

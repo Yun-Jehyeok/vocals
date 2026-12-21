@@ -10,6 +10,9 @@ export interface PickedVideo {
   uri: string;
   /** 고른 영상의 길이(초, 반올림). 기기가 알려 주지 않으면 null(서버가 다시 판정한다) */
   durationSec: number | null;
+  /** 고른 영상의 가로·세로 픽셀(asset.width·height). 모르면 null → 줄이지 않고 원본(#150, HW-08) */
+  width: number | null;
+  height: number | null;
 }
 
 export type PickResult =
@@ -43,7 +46,11 @@ export async function pickVideo(source: VideoSource): Promise<PickResult> {
       if (durationSec === null)
         return { kind: "tooLong", seconds: Math.round(asset.duration / 1000) };
     }
-    return { kind: "picked", video: { uri: asset.uri, durationSec } };
+    const size = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
+    return {
+      kind: "picked",
+      video: { uri: asset.uri, durationSec, width: size(asset.width), height: size(asset.height) },
+    };
   } catch {
     return { kind: "error" };
   }

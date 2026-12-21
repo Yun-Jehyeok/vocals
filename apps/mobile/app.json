@@ -16,7 +16,8 @@
           "microphonePermission": false
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "react-native-compressor"
     ]
   }
 }

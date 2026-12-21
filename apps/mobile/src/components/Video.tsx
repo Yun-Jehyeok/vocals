@@ -20,7 +20,7 @@ import { Icon } from "./Icon";
 // UploadProgress
 // ---------------------------------------------------------------------------
 
-/** 진행 막대 높이 8. 올리는 중 primary, 다시 연결하는 중 warning-ink로 멈춤, 준비 중은 퍼센트 없이 busy */
+/** 진행 막대 높이 8. 줄이는 중(#150)·올리는 중 primary, 다시 연결하는 중 warning-ink로 멈춤, 준비 중은 퍼센트 없이 busy */
 export function UploadProgress({ phase }: { phase: UploadPhase }) {
   if (phase.kind === "processing") {
     return (
@@ -35,14 +35,17 @@ export function UploadProgress({ phase }: { phase: UploadPhase }) {
       </View>
     );
   }
-  if (phase.kind !== "uploading" && phase.kind !== "reconnecting") return null;
+  if (phase.kind !== "compressing" && phase.kind !== "uploading" && phase.kind !== "reconnecting")
+    return null;
   // 읽어 주기는 10% 단위(design)
   const spoken = Math.floor(phase.percent / 10) * 10;
   return (
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel="영상 올리기 진행률"
+      accessibilityLabel={
+        phase.kind === "compressing" ? "영상 줄이기 진행률" : "영상 올리기 진행률"
+      }
       accessibilityValue={{ min: 0, max: 100, now: phase.percent, text: `${spoken}%` }}
       style={styles.track}
     >
@@ -65,6 +68,13 @@ type StatusLine = { icon: IconName; text: string; color: string };
 
 function statusLine(phase: UploadPhase): StatusLine {
   switch (phase.kind) {
+    case "compressing":
+      // #150: 올리는 중과 같은 모양(스피너 + 글자 + 막대)
+      return {
+        icon: "upload",
+        text: `영상 줄이는 중 ${phase.percent}%`,
+        color: colors.primaryPressed,
+      };
     case "uploading":
       return { icon: "upload", text: `올리는 중 ${phase.percent}%`, color: colors.primaryPressed };
     case "reconnecting":
@@ -130,7 +140,7 @@ export function VideoUploadRow({
           <Text style={styles.rowTitle}>{title}</Text>
           {meta ? <Text style={styles.caption}>{meta}</Text> : null}
           <View accessibilityLiveRegion="polite" style={styles.statusLine}>
-            {phase.kind === "uploading" ? (
+            {phase.kind === "uploading" || phase.kind === "compressing" ? (
               <ActivityIndicator size="small" color={line.color} />
             ) : (
               <Icon name={line.icon} size={16} color={line.color} />
