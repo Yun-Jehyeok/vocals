@@ -1228,6 +1228,52 @@ describe("#148 완료 조건 14 T-05: approved 트레이너에게 vocals://t/<�
     expect(message).toMatch(/붙여\s?넣/);
     expect(violations()).toEqual([]);
   });
+  // QA 판정 보강(#148): my_trainer_link_slug가 null·빈 글자를 돌려주면 빈 링크(vocals://t/)를 보이거나 복사·공유하지 않고
+  // design T-05 오류 상태("링크를 불러오지 못했어요" + [다시 시도])다. 함수가 연결 오류여도 같다.
+  it.each([
+    ["null", null],
+    ["빈 글자", ""],
+  ])(
+    "TRN-02 T-05: my_trainer_link_slug가 %s이면 빈 링크 없이 오류 상태([다시 시도]), 복사·공유 없음",
+    async (_n, value) => {
+      const app = await loginTrainer();
+      const mine = d().tables.trainer_profiles?.find((p) => p.link_slug === MY_SLUG);
+      expect(mine).toBeDefined();
+      (mine as Record<string, unknown>).link_slug = value;
+      await toT05(app);
+      await app.lib.waitFor(() => expect(allText(app)).toContain("링크를 불러오지 못했어요"), {
+        timeout: 3000,
+      });
+      expect(mySlugCalls().length).toBeGreaterThan(0);
+      expect(allText(app)).not.toContain("vocals://t/");
+      expect(buttons(app, /^다시 시도$/).length).toBeGreaterThan(0);
+      expect(enabled(app, COPY)).toHaveLength(0);
+      expect(enabled(app, SHARE)).toHaveLength(0);
+      expect(d().clipboard).toEqual([]);
+      expect(d().shares).toEqual([]);
+      expect(violations()).toEqual([]);
+      // slug가 생기면 [다시 시도]로 링크가 보인다
+      (mine as Record<string, unknown>).link_slug = MY_SLUG;
+      await pressButton(app, /^다시 시도$/);
+      await app.lib.waitFor(() => expect(allText(app)).toContain(linkOf(MY_SLUG)), {
+        timeout: 3000,
+      });
+    },
+  );
+  it("TRN-02 T-05: 함수 호출이 연결 오류면 오류 상태, [다시 시도]로 링크가 보인다", async () => {
+    const app = await loginTrainer();
+    await toT23(app);
+    d().failing = (table) => table === "trainer_profiles";
+    await pressButton(app, T23_SHARE);
+    await app.lib.waitFor(() => expect(allText(app)).toContain("링크를 불러오지 못했어요"), {
+      timeout: 3000,
+    });
+    expect(allText(app)).not.toContain("vocals://t/");
+    d().failing = null;
+    await pressButton(app, /^다시 시도$/);
+    await app.lib.waitFor(() => expect(allText(app)).toContain(linkOf(MY_SLUG)), { timeout: 3000 });
+    expect(violations()).toEqual([]);
+  });
   it("ADM-02 suspended 트레이너의 T-05는 지금처럼 안내만(링크 글자·복사·공유 없음)", async () => {
     const app = await loginTrainer("suspended");
     await toT05(app);
