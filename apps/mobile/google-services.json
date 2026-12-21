@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "429333471595",
+    "project_id": "vocals-8236d",
+    "storage_bucket": "vocals-8236d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:429333471595:android:888d75d4b6858b3067ec2e",
+        "android_client_info": {
+          "package_name": "com.bbak.vocals"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD0cFIWD6QJTdl0nwDqJEBFxQNzixuTaM4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
