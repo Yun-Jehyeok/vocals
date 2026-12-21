@@ -161,3 +161,7 @@
 - (#149) pg_cron·vault·pg_net 설정 SQL은 PG16에 대역 스키마를 만들고 pg_extension 줄은 `allow_system_table_mods`로 넣어 실행해 본다.
 - (#149) 동시성 대조 시험에서 인덱스를 지웠다 다시 만들 때는 먼저 중복 행을 지운다(아니면 23505로 인덱스 없는 상태가 남는다).
 - (#149) `inTx` 한 트랜잭션 안에서는 DB `now()`가 고정이다. 시각 경계 테스트는 회차를 `now() - interval`로 만들고 같은 트랜잭션에서 함수를 부른다.
+- (#150) 영상 업로드 렌더 테스트를 새로 쓸 때는 76-app 대역을 통째로 옮겨 쓰고, 안 쓰는 도우미는 지운다(no-unused-vars).
+- (#150) 늦게 끝나는 네이티브 모듈은 jest.doMock(virtual)과 resetModules로 테스트마다 모드를 바꾸고, "불러오기 throw"와 "호출 throw"를 둘 다 본다.
+- (#150) 네이티브 모듈 패키지는 실제 JS를 두고 `lib/commonjs/Main.js` 절대경로만 doMock하면 감싸개에서 네이티브까지 가는 값을 실행으로 확인할 수 있다. virtual 대역만으로는 라이브러리 계약 변화를 못 잡는다.
+- (#150) 이 clone은 fetch refspec이 main만 잡는다. 다른 브랜치 worktree는 명시적 refspec fetch 뒤 SHA로 만든다.
