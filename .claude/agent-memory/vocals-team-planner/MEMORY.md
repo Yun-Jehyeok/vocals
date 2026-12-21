@@ -28,3 +28,5 @@
 - (#138) 사진 실패 문구가 T-03과 C-05에서 다르다.
 - (#134) planner.scope가 node_modules 링크를 막는다. 문서 검사는 `node --experimental-strip-types scripts/check-req-trace.ts`와 메인 체크아웃 prettier로 돌린다.
 - (#142) 승인 뒤 프로필 수정은 RLS로 이미 열려 있다(trainer_profiles_update에 승인 상태 조건 없음, users는 nickname·profile_image_url 컬럼 권한). 앱 라우트 app/profile-edit.tsx만 pending으로 막혀 있었다. T-23에는 approved·suspended가 모두 온다(packages/shared/src/landing.ts).
+- (#148) `trainer_profiles.link_slug`는 #148부터 컬럼 grant로 숨긴다. 클라이언트는 `find_trainer_by_link_slug`·`my_trainer_link_slug`로만 읽고, `trainer_profiles`에 컬럼을 더하면 읽기 grant 목록에도 더한다.
+- (#149) 예약 작업(pg_cron·pg_net·Vault)은 PGlite에 없어 마이그레이션에 넣지 않고 `supabase/test-project/*.sql`로만 둔다.
