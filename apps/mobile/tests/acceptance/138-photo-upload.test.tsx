@@ -851,7 +851,7 @@ describe("#138 C6 화면 문구·흐름 그대로 — AUTH-06 (screens C-05, T-0
 // ===========================================================================
 
 describe("#138 C7 의존성 — AUTH-06", () => {
-  it("AUTH-06 apps/mobile/package.json 의존성이 기준선과 같다: 추가·제거·메이저 변경 없음(#145의 expo-file-system ~58.0.14 하나만 더해짐)", () => {
+  it("AUTH-06 apps/mobile/package.json 의존성이 기준선과 같다: 추가·제거·메이저 변경 없음(#145의 expo-file-system ~58.0.14 하나만 더해짐, #150·#155 줄은 각 테스트가 봄)", () => {
     const pkg = JSON.parse(readFileSync(join(__dirname, "..", "..", "package.json"), "utf8")) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
@@ -859,6 +859,8 @@ describe("#138 C7 의존성 — AUTH-06", () => {
     // #150(2026-12-21 팀장 결정)으로 react-native-compressor 한 줄이 더해진다. 그 줄은 150-compress.test.ts가 본다(QA)
     const deps = { ...(pkg.dependencies ?? {}) };
     delete deps["react-native-compressor"];
+    // #155(2026-12-21 팀장 결정 (3))으로 expo-dev-client 한 줄이 더해진다. 그 줄은 155-dev-build.test.ts가 본다(QA)
+    delete deps["expo-dev-client"];
     expect({ dependencies: deps, devDependencies: pkg.devDependencies }).toEqual(BASELINE_DEPS);
   });
 });
