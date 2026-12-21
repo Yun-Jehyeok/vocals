@@ -18,11 +18,12 @@ export const NOTIFICATION_TEXTS: Readonly<Record<NotificationType | ChatPushType
     ticket_one_left: "수강권이 1회 남았어요",
     schedule_set: "레슨 일정이 정해졌어요",
     schedule_changed: "레슨 일정이 바뀌었어요",
+    attendance_unchecked: "출결 체크가 남았어요",
     chat_message: "새 메시지가 왔어요",
   });
 
 /**
- * 알림 종류의 고정 문구 (NOTI-02, CHAT-08, C-06). 다섯 알림 종류와 `chat_message`에만 문구가 있고,
+ * 알림 종류의 고정 문구 (NOTI-02, CHAT-08, ATT-04, C-06). 여섯 알림 종류와 `chat_message`에만 문구가 있고,
  * 그 밖의 값(옛 종류·빈 값·대소문자가 다른 값)은 null.
  */
 export function notificationText(type: string): string | null {
@@ -49,6 +50,7 @@ export const NOTIFICATION_PUSH_BODIES: Readonly<Record<NotificationType | ChatPu
     ticket_one_left: "눌러서 남은 레슨을 확인해 보세요.",
     schedule_set: "눌러서 다가오는 레슨을 확인해 보세요.",
     schedule_changed: "눌러서 바뀐 일정을 확인해 보세요.",
+    attendance_unchecked: "눌러서 끝난 레슨의 출결을 체크해 주세요.",
     chat_message: "눌러서 채팅방에서 확인해 보세요.",
   });
 
@@ -60,11 +62,15 @@ export function notificationPushBody(type: string): string | null {
     : null;
 }
 
-/** 알림 행을 눌렀을 때 갈 곳 (C-06). S-07이 생기기 전까지 앱은 S-07을 S-04로 보낸다 */
+/**
+ * 알림 행을 눌렀을 때 갈 곳 (C-06). S-07이 생기기 전까지 앱은 S-07을 S-04로 보낸다.
+ * T-12는 트레이너의 회차 상세(attendance_unchecked, ATT-04)
+ */
 export type NotificationDestination =
   | { screen: "S-14"; homework_id: string }
   | { screen: "S-16"; submission_id: string }
-  | { screen: "S-07"; ticket_id: string };
+  | { screen: "S-07"; ticket_id: string }
+  | { screen: "T-12"; session_id: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -80,6 +86,7 @@ function uuidKey(payload: unknown, key: string): string | null {
  * - `homework_created` `{ homework_id }` → S-14 숙제 상세
  * - `feedback_added` `{ submission_id }` → S-16 피드백 보기
  * - `ticket_one_left`·`schedule_set`·`schedule_changed` `{ ticket_id }` → S-07 수강권 상세
+ * - `attendance_unchecked` `{ session_id }` → T-12 회차 상세(트레이너, ATT-04, #149)
  * 모르는 종류(`chat_message` 포함, 알림 행이 아니다), payload가 객체가 아니거나 필요한 키가 uuid 문자열이 아니면 null
  * (앱은 이동하지 않고 "볼 수 없는 알림이에요"를 보인다).
  */
@@ -101,6 +108,10 @@ export function notificationDestination(
     case "schedule_changed": {
       const id = uuidKey(payload, "ticket_id");
       return id === null ? null : { screen: "S-07", ticket_id: id };
+    }
+    case "attendance_unchecked": {
+      const id = uuidKey(payload, "session_id");
+      return id === null ? null : { screen: "T-12", session_id: id };
     }
     default:
       return null;

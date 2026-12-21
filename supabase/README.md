@@ -2,13 +2,13 @@
 
 - `migrations/` — DB 스키마 (`docs/erd.md` 기준). 실제 Supabase에 그대로 적용할 수 있는 SQL이다.
 - `seed.sql` — 로컬 개발·테스트용 더미 데이터. 원격(테스트·운영) DB에는 넣지 않는다.
-- `test-project/` — 테스트 프로젝트(`vocals-test`) 전용 더미 데이터와 지우는 SQL(이슈 #63). PM이 직접 적용한다(아래 "테스트 프로젝트 더미 데이터"). 로컬 `pnpm db:reset`·CI는 쓰지 않는다.
+- `test-project/` — 테스트 프로젝트(`vocals-test`) 전용 더미 데이터와 지우는 SQL(이슈 #63), 예약 푸시 켜기·끄기 SQL(이슈 #149). PM이 직접 적용한다(아래 "테스트 프로젝트 더미 데이터", "예약 푸시 (#149)"). 로컬 `pnpm db:reset`·CI는 쓰지 않는다.
 - `ops/` — 파일럿 운영 SQL(트레이너 승인·파일럿 지정·신고 처리·심사원 계정 정리, 이슈 #80). 운영 프로젝트 ref가 정해진 뒤 PM이 직접 적용한다. 절차는 `ops/README.md`. 로컬 `pnpm db:reset`·CI는 쓰지 않는다.
 - `config.toml` — Supabase CLI 설정. 테스트 프로젝트에 마이그레이션을 올릴 때만 쓴다(아래 "테스트 프로젝트에 올리기").
 - `tests/` — 권한(RLS)·스키마 테스트와 로컬 DB용 Supabase shim
 - `tests/acceptance/` — 이슈별 인수 테스트. QA만 쓴다(아래 "인수 테스트")
 - `scripts/` — 로컬 DB 명령, ERD 드리프트 센서
-- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81), `set-fixed-schedule`(고정 일정 입력과 파일럿 수강권 발급, 이슈 #82), `create-video-upload`·`video-playback`·`mux-webhook`(영상 업로드·재생, Mux, 이슈 #76), `open-direct-chat`·`send-message`(1:1 대화 열기·메시지 보내기, 이슈 #84)이 있다. `functions/_shared/`는 Mux 함수 셋이 함께 쓰는 코드다. 배포는 PM이 한다(아래 "서버 함수 배포").
+- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81), `set-fixed-schedule`(고정 일정 입력과 파일럿 수강권 발급, 이슈 #82), `create-video-upload`·`video-playback`·`mux-webhook`(영상 업로드·재생, Mux, 이슈 #76), `open-direct-chat`·`send-message`(1:1 대화 열기·메시지 보내기, 이슈 #84), 푸시 함수(이슈 #85), `scheduled-pushes`(예약 작업이 부르는 출결 미체크 알림·빠진 푸시 보내기, 이슈 #149)가 있다. `functions/_shared/`는 Mux 함수 셋이 함께 쓰는 코드다. 배포는 PM이 한다(아래 "서버 함수 배포").
 
 ## 로컬 DB
 
@@ -157,6 +157,7 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
 | `register-push-token`   | `functions/register-push-token/`   | 로그인한 활성 사용자의 Expo 푸시 토큰(`ExponentPushToken[…]`·`ExpoPushToken[…]`, 200자 이하)과 플랫폼(`ios`·`android`)을 `push_tokens`에 등록한다. 같은 토큰 줄이 다른 계정에 있으면 부른 사람의 줄로 옮긴다(NOTI-01, 이슈 #85). 비밀값 없음.                                                                                                                                                                                                                                              |
 | `unregister-push-token` | `functions/unregister-push-token/` | 로그아웃 직전 앱이 부른다. 그 토큰 줄이 부른 사람의 것일 때만 지운다(NOTI-01, 이슈 #85). 비밀값 없음.                                                                                                                                                                                                                                                                                                                                                                                      |
 | `send-pending-pushes`   | `functions/send-pending-pushes/`   | 숙제 등록·피드백 쓰기에 성공한 앱이 부른다(인자 없음). 만든 지 10분 안이고 `notification_pushes` 표시가 없는 알림을 표시하며 받는 사람(활성)의 모든 기기로 보낸다. 내용은 종류별 고정 문구와 `data` `{ notification_id, type, payload }`뿐이고 돌려주는 값은 `{ ok: true }`뿐이다. `EXPO_ACCESS_TOKEN`이 없으면 `not_configured`(HTTP 503)(NOTI-01, NOTI-02, 이슈 #85).                                                                                                                    |
+| `scheduled-pushes`      | `functions/scheduled-pushes/`      | 테스트 프로젝트의 pg_cron이 5분마다 pg_net으로 부른다(앱이 부르지 않는다). 종료 1시간~25시간 사이이고 출결을 체크하지 않은 회차마다 그 트레이너에게 `attendance_unchecked` 알림 행을 하나 만들고(같은 회차는 고유 인덱스로 한 줄), 이어서 만든 지 10분 안이고 `notification_pushes` 표시가 없는 알림을 모두 보낸다. **JWT 검사를 끄고 배포한다**(`config.toml`의 `[functions.scheduled-pushes] verify_jwt = false`). 대신 `Authorization: Bearer <CRON_SECRET>`을 확인한다: 틀리면 401 `unauthorized`, `CRON_SECRET`이 없으면 503 `not_configured`(ATT-04, NOTI-01, NOTI-02, 이슈 #149). |
 
 - 함수마다 `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*`·`76-*`·`79-*`·`81-*`·`82-*`·`84-*`·`85-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
 - 함수가 읽는 값은 Supabase가 배포된 함수에 넣어 주는 환경 변수(`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`)와, Mux 함수 셋(#76)이 읽는 Mux 비밀값 5개다. Mux 비밀값은 PM이 대시보드 Secrets 화면에 넣는다(아래 "Mux 연결 (#76)"). 레포·`.env`에는 넣지 않는다. 키 이름만 루트 `.env.example`에 있다.
@@ -201,14 +202,15 @@ supabase functions deploy send-message --project-ref lzymeasuarakudsbsvpt       
 supabase functions deploy register-push-token --project-ref lzymeasuarakudsbsvpt   # 기기 토큰 등록(이슈 #85)
 supabase functions deploy unregister-push-token --project-ref lzymeasuarakudsbsvpt # 기기 토큰 해제(이슈 #85)
 supabase functions deploy send-pending-pushes --project-ref lzymeasuarakudsbsvpt   # 알림 푸시 보내기(이슈 #85)
-supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 열두 함수가 ACTIVE인지 확인
+supabase functions deploy scheduled-pushes --project-ref lzymeasuarakudsbsvpt      # 예약 푸시(이슈 #149). JWT 검사는 config.toml이 끈다
+supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 열세 함수가 ACTIVE인지 확인
 ```
 
 - `--project-ref`는 매번 `lzymeasuarakudsbsvpt`로 직접 적는다. 출력 첫머리나 대시보드 주소(`/project/lzymeasuarakudsbsvpt/functions`)의 ref가 다르면 멈춘다.
 - CLI 3.x가 `--project-ref`는 폐기 예정이니 `--remote=<ref>`를 쓰라고 경고해도 위 명령을 그대로 쓴다(경고일 뿐 배포는 된다).
 - Docker가 없으면 CLI가 파일을 올리고 서버에서 번들한다. 서버 번들러는 확장자를 추측하지 않으므로 `packages/shared`와 함수 폴더의 상대 import는 `.ts`까지 적는다(#73).
 - 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/<함수 이름>`이다. 앱은 `supabase.functions.invoke("check-attendance", …)`·`supabase.functions.invoke("complete-signup", …)`·`supabase.functions.invoke("join-trainer-link", …)`·`supabase.functions.invoke("set-fixed-schedule", …)`·`supabase.functions.invoke("create-video-upload", …)`·`supabase.functions.invoke("video-playback", …)`·`supabase.functions.invoke("open-direct-chat", …)`·`supabase.functions.invoke("send-message", …)`·`supabase.functions.invoke("register-push-token", …)`·`supabase.functions.invoke("unregister-push-token", …)`·`supabase.functions.invoke("send-pending-pushes")`로 부른다. `mux-webhook`은 앱이 부르지 않고 Mux가 부른다.
-- `mux-webhook`은 레포 루트에서 배포해야 `supabase/config.toml`의 `verify_jwt = false`가 적용된다. 배포 뒤 대시보드 → Edge Functions → `mux-webhook` → Details에서 "Enforce JWT verification"이 꺼져 있는지 본다. 켜져 있으면 플래그를 붙여 다시 배포하지 말고 팀장에게 알린다. 다른 열한 함수는 켜져 있어야 한다.
+- `mux-webhook`·`scheduled-pushes`는 레포 루트에서 배포해야 `supabase/config.toml`의 `verify_jwt = false`가 적용된다. 배포 뒤 대시보드 → Edge Functions → 그 함수 → Details에서 "Enforce JWT verification"이 꺼져 있는지 본다. 켜져 있으면 플래그를 붙여 다시 배포하지 말고 팀장에게 알린다. 다른 열한 함수는 켜져 있어야 한다.
 - 다시 배포하면 같은 이름의 함수가 새 코드로 바뀐다(DB는 바뀌지 않는다).
 
 ### Mux 연결 (#76)
@@ -233,6 +235,43 @@ supabase functions list --project-ref lzymeasuarakudsbsvpt                     #
 4. Supabase 대시보드 → 테스트 프로젝트(`/project/lzymeasuarakudsbsvpt`) → Edge Functions → Secrets에 이름 `EXPO_ACCESS_TOKEN`, 값은 그 접근 토큰을 넣는다. 함수가 요청마다 읽으므로 다시 배포하지 않아도 된다.
 5. 확인: 개발용 빌드 앱에서 로그인한 뒤 `push_tokens`에 그 사용자 줄이 생겼는지, 숙제를 내거나 출결을 기록한 뒤 `notification_pushes`에 줄이 생기고 기기에 알림이 왔는지 본다. `send-pending-pushes`가 503이면 비밀값이 빠진 것이다. 값은 팀장에게 보내지 말고 상태 코드만 알린다.
 
+### 예약 푸시 (#149)
+
+출결 미체크 알림(ATT-04)과, 앱이 `send-pending-pushes`를 부르지 못해 빠진 푸시를 보내는 예약 작업이다(`docs/tech-stack.md` 3.6, `docs/decisions.md` 2026-12-21). pg_cron이 5분마다 pg_net으로 `scheduled-pushes`를 부르고, 판단은 함수가 한다. pg_cron·pg_net·Vault·작업은 마이그레이션에 없다. 테스트 프로젝트에서만 아래 SQL로 켠다(운영 DB는 승인 항목으로 따로 묻는다).
+
+- 켜는 파일 `supabase/test-project/scheduled-pushes-on.sql`, 끄는 파일 `supabase/test-project/scheduled-pushes-off.sql`
+- 함수 비밀값: `CRON_SECRET`(예약 작업이 보내는 값과 같은 값), `EXPO_ACCESS_TOKEN`(#85에서 넣은 것 그대로). `CRON_SECRET`이 없으면 함수는 503 `not_configured`이고 아무것도 만들지 않는다. `EXPO_ACCESS_TOKEN`이 없으면 알림 행만 만들고 보내지 않는다.
+- 비밀값은 파일·명령 인자·이슈·채팅에 적지 않는다(`supabase secrets set`도 쓰지 않는다). 대시보드 Secrets 화면과 SQL Editor에만 붙여 넣고, SQL Editor에 쓴 두 줄은 실행 뒤 지운다(쿼리를 저장하지 않는다).
+
+순서(테스트 프로젝트만):
+
+1. 대시보드 → 테스트 프로젝트 → Database → Extensions에서 `pg_cron`, `pg_net`을 켠다.
+2. 마이그레이션 `20261221120000_attendance_unchecked_notification.sql`(같은 회차의 `attendance_unchecked` 한 줄 고유 인덱스)을 올린다(위 "테스트 프로젝트에 올리기").
+3. 위 "순서"대로 `scheduled-pushes`를 배포하고 "Enforce JWT verification"이 꺼졌는지 본다.
+4. 비밀값을 만든다: 자기 컴퓨터 터미널에서 `openssl rand -hex 32`를 실행해 나온 64자를 복사한다. 대시보드 → Edge Functions → Secrets에 이름 `CRON_SECRET`, 값은 그 글자를 넣는다. 함수가 요청마다 읽으므로 다시 배포하지 않아도 된다.
+5. 대시보드 → SQL Editor에서 새 쿼리를 열고, 맨 앞에 아래 두 줄을 쓴 뒤(꺾쇠 자리를 채운다) 그 아래에 `scheduled-pushes-on.sql` 내용을 **전부** 붙여 넣고 한 번에 Run 한다. 두 줄과 파일이 한 번의 Run(한 트랜잭션)에 있어야 `set local` 값이 읽힌다. 일부만 골라 실행하면 입력이 없다며 멈춘다(아무것도 바뀌지 않는다).
+
+   ```sql
+   set local vocals.scheduled_pushes_url = 'https://<프로젝트 ref>.supabase.co/functions/v1/scheduled-pushes';
+   set local vocals.cron_secret = '<4에서 만든 값>';
+   ```
+
+   - `<프로젝트 ref>`는 위 "서버 함수 배포"의 테스트 프로젝트 ref다.
+   - 결과가 `vocals-scheduled-pushes`, `*/5 * * * *` 한 줄이면 됐다. 다시 실행해도 작업과 Vault 비밀은 하나씩이다(값만 바뀐다). `CRON_SECRET`을 바꿨으면 5를 새 값으로 다시 실행한다.
+   - "Extensions" 안내와 함께 멈추면 1을 하지 않은 것이다. 입력 두 줄 안내와 함께 멈추면 두 줄이 빠졌거나 비었다.
+6. 확인(5분쯤 뒤):
+
+   ```sql
+   select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;
+   select status_code from net._http_response order by created desc limit 5;
+   ```
+
+   `cron.job_run_details`의 `status`가 `succeeded`이고 `net._http_response`의 `status_code`가 200이면 된다. 401이면 `CRON_SECRET`과 5의 값이 다른 것, 503이면 `CRON_SECRET`이 빠진 것, 404면 함수 주소가 틀렸거나 배포되지 않은 것이다. 값은 팀장에게 보내지 말고 상태 코드만 알린다.
+
+7. 끄기: SQL Editor에서 `scheduled-pushes-off.sql` 내용을 전부 붙여 넣고 Run 한다. 작업과 Vault 비밀 두 개를 지운다. 이미 없어도 오류 없이 끝난다. 확장·함수·`CRON_SECRET`·만든 알림 행은 그대로다.
+
+- 실기기 푸시 확인은 개발용 빌드 뒤에 한다(위 "Expo 푸시 연결 (#85)"). 그 전에도 6의 상태 코드와 `notifications`의 `attendance_unchecked` 줄로 동작을 볼 수 있다.
+
 ### 실패하면
 
 - 다시 시도하거나 다른 플래그를 붙이지 않는다. 함수 코드·`deno.json`·`config.toml`을 고치지 않는다.
@@ -241,7 +280,7 @@ supabase functions list --project-ref lzymeasuarakudsbsvpt                     #
 ### 하지 말 것
 
 - 운영 프로젝트(생기면)나 다른 프로젝트에 배포하기. `--project-ref`를 빼고 배포하지 않는다.
-- `--no-verify-jwt` 붙이기, 대시보드에서 "Enforce JWT verification" 끄기: 로그인하지 않은 요청도 함수까지 들어온다. 예외는 `mux-webhook` 하나이고, 플래그가 아니라 `config.toml`로만 끈다.
+- `--no-verify-jwt` 붙이기, 대시보드에서 "Enforce JWT verification" 끄기: 로그인하지 않은 요청도 함수까지 들어온다. 예외는 `mux-webhook`·`scheduled-pushes` 둘이고, 플래그가 아니라 `config.toml`로만 끈다.
 - `supabase secrets set`으로 비밀 값 넣기(명령 기록에 값이 남는다. Mux·Expo 비밀값은 위 "Mux 연결 (#76)"·"Expo 푸시 연결 (#85)"처럼 대시보드 Secrets 화면에 넣는다), 대시보드 함수 편집기에서 코드를 직접 고치기. 코드는 레포 PR로만 바꾼다.
 - Mux 웹훅 주소를 다른 프로젝트 함수로 바꾸기, Mux Production 환경 키를 테스트 프로젝트에 넣기.
 - `supabase functions delete`, `supabase config push`

@@ -53,6 +53,32 @@ export function needsAttendanceCheck(
   return attendees.some((a) => a.attendance === "none" && attendeeTicketOpen(a));
 }
 
+/** 출결 미체크 알림을 보내기 시작하는 때: 레슨 종료 뒤 이 시간 (ATT-04, PM 결정 2026-12-21) */
+export const ATTENDANCE_REMINDER_DELAY_MS = 60 * 60 * 1000;
+
+/**
+ * 출결 미체크 알림을 만들지 않는 오래된 회차의 경계: 레슨 종료 뒤 이 시간
+ * (ATT-04, 팀장 결정 2026-12-21 #149 — 예약 작업을 처음 켰을 때 오래된 회차에 한꺼번에 보내지 않는다)
+ */
+export const ATTENDANCE_REMINDER_LIMIT_MS = 25 * 60 * 60 * 1000;
+
+/**
+ * 출결 미체크 알림(attendance_unchecked) 대상 회차 (ATT-04, ATT-03, 이슈 #149).
+ * needsAttendanceCheck와 같은 기준(scheduled, 수강권이 ended가 아닌 미체크 행이 있다)이고
+ * ends_at + 1시간 ≤ now < ends_at + 25시간. 서버 함수 scheduled-pushes가 같은 기준을 SQL로 고른다.
+ */
+export function needsAttendanceReminder(
+  input: {
+    session: { status: "scheduled" | "canceled"; ends_at: string };
+    attendees: readonly { attendance: string; ticket?: { status: TicketStatus } | null }[];
+  },
+  now: Date,
+): boolean {
+  if (!needsAttendanceCheck(input, now)) return false;
+  const elapsed = now.getTime() - new Date(input.session.ends_at).getTime();
+  return elapsed >= ATTENDANCE_REMINDER_DELAY_MS && elapsed < ATTENDANCE_REMINDER_LIMIT_MS;
+}
+
 /**
  * T-13에서 고를 수 있는 출결 값 (ATT-01, screens T-13).
  * 일반·일회권 회차는 출석·결석, 보강 회차는 보강·결석. 사전 취소·미체크는 고르는 값이 아니다.
