@@ -23,7 +23,19 @@
       "bundleIdentifier": "com.bbak.vocals"
     },
     "android": {
-      "package": "com.bbak.vocals"
-    }
+      "package": "com.bbak.vocals",
+      "googleServicesFile": "./google-services.json"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "ddd1311a-7777-42d1-bfbc-0abb9f2cdf2d"
+      }
+    },
+    "owner": "dbswpgur2"
   }
 }

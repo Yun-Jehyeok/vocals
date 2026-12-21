@@ -9,10 +9,11 @@
 // 개발에게 드리는 계약. 다르게 하려면 `[질문] 받는 역할: QA`
 // ---------------------------------------------------------------------------
 // app.json(expo)
-//   - ios는 { bundleIdentifier: "com.bbak.vocals" } 하나만. android는 package: "com.bbak.vocals"
-//     (+ google-services.json이 레포에 들어온 뒤의 googleServicesFile: "./google-services.json"만 허용, 이번엔 넣지 않음).
-//   - 그 밖의 키는 main(b27305e) 그대로. owner·extra·updates·runtimeVersion을 더하지 않는다(PM `eas init` 커밋 전).
-//     PM의 eas init 결과를 커밋할 때 이 파일의 "eas init 전" 검사를 QA가 함께 고친다(Acceptance: qa).
+//   - ios는 { bundleIdentifier: "com.bbak.vocals" } 하나만. android는 package: "com.bbak.vocals"와
+//     googleServicesFile: "./google-services.json" 두 키(#158: google-services.json이 레포에 들어와 반드시 연결).
+//   - #158(PM eas init 커밋 bb21789) 뒤: owner·extra.eas.projectId는 PM의 eas init 값 그대로, extra는 eas·router 두 키만
+//     (router = { asyncRoutes: { web: true } }, eas init이 씀). updates·runtimeVersion은 여전히 없다.
+//   - 그 밖의 키는 main(b27305e) 그대로. google-services.json 내용·expo config 검사는 158-firebase-config.test.ts.
 //   - `npx expo config --json --type public`으로 해석한 설정에도 같은 값이 나와야 한다.
 // eas.json(apps/mobile/eas.json, JSON)
 //   - 최상위 키는 cli·build만. cli = { appVersionSource: "remote" }(그 밖의 cli 키는 허용, version 등).
@@ -87,18 +88,16 @@ describe("#155 app.json 번들 ID — NFR-01 (완료 조건 1)", () => {
     expect((appExpo().android as Json | undefined)?.package).toBe(BUNDLE_ID);
   });
 
-  it("NFR-01 ios에는 bundleIdentifier만, android에는 package(+파일이 있을 때 googleServicesFile)만 있다", () => {
+  it("NFR-01 ios에는 bundleIdentifier만, android에는 package·googleServicesFile 두 키만 있다(#158)", () => {
     expect(Object.keys((appExpo().ios as Json | undefined) ?? {})).toEqual(["bundleIdentifier"]);
     const android = (appExpo().android as Json | undefined) ?? {};
-    expect(
-      Object.keys(android).filter((k) => !["package", "googleServicesFile"].includes(k)),
-    ).toEqual([]);
+    expect(Object.keys(android).sort()).toEqual(["googleServicesFile", "package"]);
   });
 
-  it("NOTI-01 android.googleServicesFile이 있으면 ./google-services.json이고 그 파일이 레포에 있다(파일 없이 값만 있으면 빌드 실패, tech-stack 3.9)", () => {
+  it("NOTI-01 android.googleServicesFile이 ./google-services.json이고 그 파일이 레포에 있다(#158, tech-stack 3.9)", () => {
     const file = ((appExpo().android as Json | undefined) ?? {}).googleServicesFile;
-    if (file === undefined) return;
     expect(file).toBe("./google-services.json");
+    expect(existsSync(join(APP_DIR, "google-services.json"))).toBe(true);
     expect(git(["ls-files", "apps/mobile/google-services.json"]).trim()).toBe(
       "apps/mobile/google-services.json",
     );
@@ -125,10 +124,8 @@ describe("#155 app.json 번들 ID — NFR-01 (완료 조건 1)", () => {
 });
 
 describe("#155 app.json 기존 값 그대로 — NFR-01 (완료 조건 2)", () => {
-  it("NFR-01 ios·android(와 eas init이 쓸 키)를 뺀 expo 값이 main(b27305e)과 같다: name·slug·scheme·plugins 등", () => {
-    expect(
-      omit(appExpo(), ["ios", "android", "owner", "extra", "updates", "runtimeVersion"]),
-    ).toEqual(BASELINE_EXPO);
+  it("NFR-01 ios·android·owner·extra(아래에서 따로 본다)를 뺀 expo 값이 main(b27305e)과 같다: name·slug·scheme·plugins 등, 새 키 없음", () => {
+    expect(omit(appExpo(), ["ios", "android", "owner", "extra"])).toEqual(BASELINE_EXPO);
   });
 
   it("NFR-01 plugins에 expo-notifications·react-native-compressor가 그대로 있다", () => {
@@ -141,14 +138,26 @@ describe("#155 app.json 기존 값 그대로 — NFR-01 (완료 조건 2)", () =
   });
 });
 
-describe("#155 app.json에 eas init·EAS Update 값이 없다(PM eas init 커밋 전) — NFR-01 (완료 조건 3)", () => {
-  it.each(["owner", "updates", "runtimeVersion"])("NFR-01 expo.%s가 없다", (key) => {
+describe("#155/#158 app.json eas init 값은 PM 값 그대로, EAS Update 값은 없다 — NFR-01 (#155 완료 조건 3, #158 완료 조건 2)", () => {
+  it.each(["updates", "runtimeVersion"])("NFR-01 expo.%s가 없다(EAS Update 안 씀)", (key) => {
     expect(Object.keys(appExpo())).not.toContain(key);
   });
 
-  it("NFR-01 expo.extra.eas.projectId가 없다(가짜 값 금지)", () => {
+  it("NFR-01 expo.owner가 PM eas init 값(bb21789) 그대로다", () => {
+    expect(appExpo().owner).toBe(EAS_INIT.owner);
+  });
+
+  it("NFR-01 expo.extra.eas.projectId가 PM eas init 값(bb21789) 그대로이고 uuid 형식이다(가짜 값 금지)", () => {
     const extra = appExpo().extra as { eas?: { projectId?: unknown } } | undefined;
-    expect(extra?.eas?.projectId).toBeUndefined();
+    expect(extra?.eas?.projectId).toMatch(UUID);
+    expect(extra?.eas?.projectId).toBe(EAS_INIT.projectId);
+  });
+
+  it("NFR-01 expo.extra는 eas·router 두 키뿐이고 값이 eas init이 쓴 그대로다", () => {
+    expect(appExpo().extra).toEqual({
+      router: { asyncRoutes: { web: true } },
+      eas: { projectId: EAS_INIT.projectId },
+    });
   });
 });
 
@@ -432,6 +441,10 @@ describe("#155 Expo Go 시작 명령에 --go가 붙어 있다 — NFR-01 (완료
     for (const c of cmds) expect(c).toMatch(/\s--go(\s|$)/);
   });
 });
+
+// 2026-12-21 PM eas init 커밋(bb21789)의 owner·extra.eas.projectId 그대로(QA가 복사, 공개 식별자 — 비밀값 아님)
+const EAS_INIT = { owner: "dbswpgur2", projectId: "ddd1311a-7777-42d1-bfbc-0abb9f2cdf2d" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // 2026-12-21 origin/main(b27305e) apps/mobile/app.json expo 그대로(QA가 복사)
 const BASELINE_EXPO = {
