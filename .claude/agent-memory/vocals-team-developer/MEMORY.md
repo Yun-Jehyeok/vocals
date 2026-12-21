@@ -125,3 +125,5 @@
 - (#150) `react-native-compressor` 2.x는 Nitro 기반이라 `react-native-nitro-modules` peer가 필요하다. 의존성 하나만 추가하는 범위에서는 1.19.4(TurboModule)를 쓴다.
 - (#150) jest에서 실제 `react-native-compressor`는 require 순간 "not linked"로 throw한다. 앱 코드는 try 안 require로 원본 처리한다.
 - (#150) heredoc으로 소스를 쓰는 명령과 pnpm을 한 명령에 섞으면, 본문에 `docs/` 글자가 있을 때 opaque-write 훅이 막는다. 쓰기는 Edit 도구로.
+- (#155) 이 클라우드 환경은 프록시가 api.expo.dev를 막아 `npx expo install`이 실패한다. Expo 패키지는 `pnpm --filter @vocals/mobile add <pkg>@<bundledNativeModules 범위>`로 넣는다.
+- (#155) expo-dev-client가 직접 의존성이면 `expo start`가 개발용 빌드 모드가 된다. Expo Go로 볼 때는 `--go`를 붙인다.
