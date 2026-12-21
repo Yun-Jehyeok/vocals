@@ -169,3 +169,6 @@
 - (#155) docs.expo.dev는 프록시가 막는다. eas.json 형식 근거는 npm `@expo/eas-json` 배포본 schema.js(semver.valid)로 본다.
 - (#155) 훅은 /tmp 복사본이라도 명령에 `apps/mobile/app.json` 같은 경로 글자가 있으면 막는다. 설정 정방향 확인은 개발 PR 뒤 판정 때 한다.
 - (#155) pnpm add로 `~58.0.21`을 지정해도 package.json에는 받은 버전(`~58.0.23`)이 저장된다. 의존성 버전 검사는 범위 안인지로 본다.
+- (#158) 명령 글자에 `app.json`이 들어가면 node·python으로 읽기만 해도 qa.scope 훅이 막는다. 값은 Read 도구로 보고 테스트는 Edit로 고친다.
+- (#158) 저장소를 통째로 복사한 /tmp 사본은 `rm -rf`가 마이그레이션 보호 훅에 막힌다. 실험용 사본은 필요한 폴더만 복사한다.
+- (#158) 외부 도구가 내려준 설정 파일이 format:check에 걸리면 파일을 고치지 말고 `.prettierignore`에 정확한 경로 한 줄만(하네스 파일 아님).

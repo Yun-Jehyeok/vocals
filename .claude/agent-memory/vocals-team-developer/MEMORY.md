@@ -127,3 +127,4 @@
 - (#150) heredoc으로 소스를 쓰는 명령과 pnpm을 한 명령에 섞으면, 본문에 `docs/` 글자가 있을 때 opaque-write 훅이 막는다. 쓰기는 Edit 도구로.
 - (#155) 이 클라우드 환경은 프록시가 api.expo.dev를 막아 `npx expo install`이 실패한다. Expo 패키지는 `pnpm --filter @vocals/mobile add <pkg>@<bundledNativeModules 범위>`로 넣는다.
 - (#155) expo-dev-client가 직접 의존성이면 `expo start`가 개발용 빌드 모드가 된다. Expo Go로 볼 때는 `--go`를 붙인다.
+- (#158) Firebase가 내려준 google-services.json은 prettier format:check에 걸린다. 파일은 그대로 두고 `.prettierignore`에 정확한 경로 한 줄만 넣는다(하네스 파일 아님).
