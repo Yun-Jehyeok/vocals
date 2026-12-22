@@ -7,7 +7,7 @@ import { formatSeoulDate, formatSeoulTime12, formatSeoulTime24 } from "@vocals/s
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useStudent } from "../account/AccountProvider";
 import { useAuth } from "../auth/AuthProvider";
 import { AppBar } from "../components/AppBar";
@@ -22,6 +22,7 @@ import type { HomeworkDetailData } from "../data/student";
 import { loadHomeworkDetail } from "../data/student";
 import { duration } from "../lib/format";
 import { useLoader, useSkeleton } from "../lib/useLoader";
+import { exampleVideoWidth } from "../lib/videoWidth";
 import { useGoToTab } from "../navigation/StudentShell";
 import { colors, radii, shadows, sizes, spacing, typography } from "../theme";
 
@@ -101,7 +102,9 @@ function Detail({
   // 그 자리에서 재생 중인 예시 영상(homework_videos.id). 다른 카드를 누르면 앞 영상은 썸네일로 돌아간다
   const [playing, setPlaying] = useState<string | null>(null);
   const many = homework.examples.length > 1;
-  const cardWidth = many ? 300 : 350;
+  // #160: 1개는 화면 안 너비 꽉 채움, 2개 이상은 min(300, 화면 안 너비). 고정 350은 좁은 화면에서 오른쪽이 잘렸다
+  const { width: windowWidth } = useWindowDimensions();
+  const cardWidth = exampleVideoWidth(windowWidth, spacing.screenX, homework.examples.length);
   const sessionLabel = homework.session_starts_at
     ? `${formatSeoulDate(homework.session_starts_at)} 레슨`
     : null;
