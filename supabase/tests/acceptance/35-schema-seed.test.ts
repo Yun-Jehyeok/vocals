@@ -49,6 +49,8 @@ const ERD_COLUMNS: Record<(typeof BUNDLE4_TABLES)[number], string[]> = {
     "ticket_id",
     "purge_after",
     "purge_notified_at",
+    // #172 보관 기간 뒤 삭제 배치: Mux 자산을 지운 때
+    "purged_at",
     "created_at",
   ],
   homeworks: ["id", "session_id", "trainer_id", "description", "due_at", "created_at"],
