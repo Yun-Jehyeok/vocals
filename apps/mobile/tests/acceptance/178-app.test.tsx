@@ -1382,6 +1382,34 @@ describe("#178 완료 조건 9 T-08 [보강 만들기]는 보강할 수 있는 �
     expect(fields(app, /레슨 길이/)).toHaveLength(0);
     expect(d().invokes).toEqual([]);
   });
+  // 팀장 결정(2026-12-22 QA 판정 때): [보강 만들기]는 끝나지 않은 수강권이면 유형과 상관없이 같은 규칙(erd 4장).
+  // design.md의 "1:1" 표현은 디자인이 나중에 맞춘다. 서버는 178-manage-session "그룹 수강권 학생의 보강"에서 판정.
+  it("SCH-08: 그룹 수강권(남은 6 − 예정 미체크 4 = 2)도 [보강 만들기]를 누를 수 있고 T-14가 열린다", async () => {
+    const tables = buildTrainerWorld();
+    const GC = id(61);
+    tables.group_classes = [
+      {
+        id: GC,
+        trainer_id: ME,
+        name: "QA토요반",
+        capacity: 4,
+        duration_min: P_MINUTES,
+        created_at: kst("2026-10-01T10:00:00"),
+      },
+    ];
+    const tk = (tables.tickets ?? []).find((t) => t.id === TK.P) as Row;
+    tk.lesson_type = "group";
+    tk.group_class_id = GC;
+    const app = await loginToTrainerHome(tables);
+    await openStudent(app, S.P);
+    const node = exactText(app, MAKEUP)[0];
+    expect(node).toBeTruthy();
+    expect(isDisabledButton(node)).toBe(false);
+    expect(allText(app)).not.toMatch(NO_MAKEUP_REASON);
+    await press(app, node);
+    await app.lib.waitFor(() => expect(fields(app, /레슨 길이/).length).toBe(1), { timeout: 3000 });
+    expect(alertCalls().some((c) => alertMentions(c, /준비 중/))).toBe(false);
+  });
 });
 
 describe("#178 완료 조건 10 T-14 보강 만들기: 날짜·시각·레슨 길이 → makeup 회차, T-08로 돌아간다 — SCH-08 (결정 T3·T4)", () => {
