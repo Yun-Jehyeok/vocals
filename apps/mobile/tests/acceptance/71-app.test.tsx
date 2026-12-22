@@ -1191,11 +1191,17 @@ describe("#71 T-11 일정 — SCH-09 (팀장 결정 4)", () => {
     });
   });
 
-  it("C5 '주간 캘린더' 전환은 '준비 중'", async () => {
+  // #181부터 '주간 캘린더'는 '준비 중'이 아니라 주간 캘린더를 연다. 캘린더 판정은 181-app.test.tsx.
+  it("C5 '주간 캘린더' 전환은 '준비 중' 안내를 띄우지 않고 데이터를 쓰지 않는다(#181)", async () => {
     const app = await loginToTrainerHome();
     await press(app, tab(app, "일정"));
     await app.screen.findAllByText(/11월 30일 \(월\)/, {}, { timeout: 3000 });
-    await expectPreparing(app, app.screen.getAllByText(/캘린더/)[0], /11월 30일/);
+    const before = preparingCount(app);
+    const writes = d().writes.length;
+    await press(app, app.screen.getAllByText(/캘린더/)[0]);
+    await flush(app);
+    expect(preparingCount(app)).toBe(before);
+    expect(d().writes.slice(writes)).toEqual([]);
   });
 
   it("C5 빈 화면(회차 없음)·로딩·오류", async () => {

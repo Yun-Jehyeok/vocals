@@ -1,8 +1,11 @@
-// T-11 일정(SCH-09, ATT-03, design T-11, 2026-12-08 결정 4): 제목 → 목록 / 주간 캘린더(목록만, 캘린더는 "준비 중")
-// → 다가오는 레슨(가까운 순) → 지난 레슨(최근 순). 회차 줄을 누르면 T-12.
+// T-11 일정(SCH-09, ATT-03, design T-11): 제목 → 목록 / 주간 캘린더
+// → 목록: 다가오는 레슨(가까운 순) → 지난 레슨(최근 순). 회차 줄을 누르면 T-12.
 // 두 섹션 모두 날짜 머리 아래에 그날 회차를 카드 목록으로 묶는다.
+// 주간 캘린더(#181)는 같은 탭 화면의 다른 보기(WeekCalendar). 탭을 다시 열면 목록으로 시작한다(팀장 결정 T3):
+// 보기 상태는 이 화면에만 두고, 다른 탭으로 가면 이 화면이 내려가 처음 값(목록)으로 돌아온다.
 import { formatSeoulDate, isSameSeoulDay } from "@vocals/shared";
-import { useRouter } from "expo-router";
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTrainer } from "../../account/AccountProvider";
@@ -13,32 +16,34 @@ import { Card, SectionHeader } from "../../components/Layout";
 import { Skeleton, SkeletonBlock } from "../../components/Skeleton";
 import { StateView } from "../../components/StateView";
 import type { TrainerSession } from "../../data/trainer";
-import { loadMySessions, sessionNeedsCheck } from "../../data/trainer";
-import { timeRange } from "../../lib/format";
-import { markUserRequest } from "../../lib/loadingClock";
-import { showPreparing } from "../../lib/preparing";
+import { loadMySessions } from "../../data/trainer";
 import { useLoader, useSkeleton } from "../../lib/useLoader";
 import { useTrainerData } from "../../navigation/TrainerShell";
 import { radii, spacing, typography, colors } from "../../theme";
-import {
-  Badges,
-  CANCELED_BADGE,
-  MAKEUP_SESSION_BADGE,
-  Chevron,
-  KindIcon,
-  ListRow,
-  isEnded,
-  sessionKindBadge,
-  sessionWho,
-  trainerStyles as ts,
-} from "./common";
+import { isEnded, trainerStyles as ts } from "./common";
+import { ScheduleSessionRow, WeekCalendar } from "./WeekCalendar";
 
 const VIEWS = [
   { key: "list", label: "목록" },
   { key: "calendar", label: "주간 캘린더" },
 ] as const;
 
+type ScheduleView = (typeof VIEWS)[number]["key"];
+
 export function ScheduleScreen() {
+  const [view, setView] = useState<ScheduleView>("list");
+  const header = (
+    <View style={styles.header}>
+      <Text accessibilityRole="header" style={styles.pageTitle}>
+        일정
+      </Text>
+      <SegmentedControl options={VIEWS} selectedKey={view} onSelect={setView} />
+    </View>
+  );
+  return view === "calendar" ? <WeekCalendar header={header} /> : <ScheduleList header={header} />;
+}
+
+function ScheduleList({ header }: { header: ReactNode }) {
   const trainer = useTrainer();
   const { client } = useAuth();
   const { version } = useTrainerData();
@@ -56,20 +61,6 @@ export function ScheduleScreen() {
     <RefreshControl refreshing={loader.refreshing} onRefresh={loader.refresh} />
   );
 
-  const header = (
-    <View style={styles.header}>
-      <Text accessibilityRole="header" style={styles.pageTitle}>
-        일정
-      </Text>
-      <SegmentedControl
-        options={VIEWS}
-        selectedKey="list"
-        onSelect={(key) => {
-          if (key === "calendar") showPreparing("주간 캘린더");
-        }}
-      />
-    </View>
-  );
   const contentStyle = [
     ts.content,
     { paddingTop: insets.top + spacing.space6, paddingBottom: spacing.space8 },
@@ -156,56 +147,12 @@ function SessionCard({ sessions, now }: { sessions: TrainerSession[]; now: Date 
           </Text>
           <Card style={ts.listCard}>
             {day.sessions.map((s, i) => (
-              <SessionRow key={s.id} session={s} now={now} divider={i > 0} />
+              <ScheduleSessionRow key={s.id} session={s} now={now} divider={i > 0} />
             ))}
           </Card>
         </View>
       ))}
     </View>
-  );
-}
-
-function SessionRow({
-  session: s,
-  now,
-  divider,
-}: {
-  session: TrainerSession;
-  now: Date;
-  divider: boolean;
-}) {
-  const router = useRouter();
-  const canceled = s.status === "canceled";
-  return (
-    <ListRow
-      divider={divider}
-      onPress={() => {
-        markUserRequest();
-        router.push(`/session/${s.id}`);
-      }}
-      leading={<KindIcon group={Boolean(s.group_class_id)} />}
-      trailing={
-        <View style={styles.trailing}>
-          <Badges
-            badges={[sessionKindBadge(s), s.kind === "makeup" ? MAKEUP_SESSION_BADGE : null]}
-          />
-          <Chevron />
-        </View>
-      }
-    >
-      <View style={ts.rowLine}>
-        <Text style={canceled ? ts.rowTitleMuted : ts.rowTitle}>
-          {timeRange(s.starts_at, s.ends_at)}
-        </Text>
-        <Badges
-          badges={[
-            canceled ? CANCELED_BADGE : null,
-            !canceled && sessionNeedsCheck(s, now) ? { label: "미체크", tone: "warning" } : null,
-          ]}
-        />
-      </View>
-      <Text style={ts.meta}>{sessionWho(s)}</Text>
-    </ListRow>
   );
 }
 
@@ -223,7 +170,6 @@ function ScheduleSkeleton() {
 const styles = StyleSheet.create({
   header: { gap: spacing.space4 },
   pageTitle: { ...typography.title1, color: colors.ink },
-  trailing: { flexDirection: "row", alignItems: "center", gap: spacing.space1 },
   days: { gap: spacing.space4 },
   day: { gap: spacing.space2 },
   skeleton: { gap: spacing.space3 },

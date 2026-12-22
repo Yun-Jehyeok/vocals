@@ -20,6 +20,7 @@ import {
   isNewSubmission,
   isSameSeoulDay,
   needsAttendanceCheck,
+  seoulWeekRange,
 } from "@vocals/shared";
 import { must } from "../lib/useLoader";
 import type { Section } from "./student";
@@ -143,6 +144,28 @@ export async function loadMySessions(
       .order("starts_at"),
   ) as SessionRow[];
   return rows.map(toSession);
+}
+
+/**
+ * T-11 주간 캘린더(SCH-09, #181): 그 주(Asia/Seoul 월요일 0시부터 다음 월요일 0시 전)에 시작하는 내 회차, 시작 순.
+ * 다른 트레이너의 회차는 RLS로 오지 않지만, 혹시 와도 트레이너 화면에는 내 회차만 둔다(완료 조건 8).
+ */
+export async function loadMyWeekSessions(
+  client: SupabaseClient,
+  trainerId: string,
+  weekStart: string,
+): Promise<TrainerSession[]> {
+  const { from, to } = seoulWeekRange(weekStart);
+  const rows = must(
+    await client
+      .from("lesson_sessions")
+      .select(SESSION_SELECT)
+      .eq("trainer_id", trainerId)
+      .gte("starts_at", from)
+      .lt("starts_at", to)
+      .order("starts_at"),
+  ) as SessionRow[];
+  return rows.filter((r) => r.trainer_id === trainerId).map(toSession);
 }
 
 // ---------------------------------------------------------------------------

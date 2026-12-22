@@ -89,3 +89,62 @@ export function seoulInstant(date: string, time = "00:00"): string {
   const [hh, mm] = time.split(":").map(Number) as [number, number];
   return new Date(Date.UTC(y, m - 1, d, hh, mm) - SEOUL_OFFSET_MS).toISOString();
 }
+
+// ---------------------------------------------------------------------------
+// 주 계산(SCH-09, #181 T-11 주간 캘린더). 주는 Asia/Seoul 월요일 0시부터 다음 월요일 0시 전까지(팀장 결정 T1).
+// 날짜는 "YYYY-MM-DD"(Asia/Seoul 달력 날짜)로 주고받는다.
+// ---------------------------------------------------------------------------
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function parseDate(date: string): number {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return Date.UTC(y, m - 1, d);
+}
+
+function dateString(utcMidnight: number): string {
+  const x = new Date(utcMidnight);
+  return `${String(x.getUTCFullYear()).padStart(4, "0")}-${pad2(x.getUTCMonth() + 1)}-${pad2(x.getUTCDate())}`;
+}
+
+/** 달력 날짜에 n일을 더한다(SCH-09). "2026-12-28" + 6 → "2027-01-03" */
+export function addCalendarDays(date: string, days: number): string {
+  return dateString(parseDate(date) + days * DAY_MS);
+}
+
+/** 그 시각이 든 Asia/Seoul 주의 월요일 날짜(SCH-09, 결정 T1 월요일 시작) */
+export function seoulWeekStart(at: string | Date): string {
+  const p = seoulParts(at);
+  const sinceMonday = (p.weekday + 6) % 7;
+  return addCalendarDays(seoulDate(at), -sinceMonday);
+}
+
+/** 월요일부터 일요일까지 날짜 7개(SCH-09) */
+export function seoulWeekDays(weekStart: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => addCalendarDays(weekStart, i));
+}
+
+/** 주의 순간 범위 [from, to): 월요일 0시(KST)부터 다음 월요일 0시(KST) 전까지, ISO(UTC)(SCH-09) */
+export function seoulWeekRange(weekStart: string): { from: string; to: string } {
+  return { from: seoulInstant(weekStart), to: seoulInstant(addCalendarDays(weekStart, 7)) };
+}
+
+/**
+ * 주 제목(SCH-09, design WeekNav): "11월 23일 – 29일", 달이 바뀌면 "11월 30일 – 12월 6일",
+ * 해가 바뀌어도 연도 없이 "12월 28일 – 1월 3일"
+ */
+export function formatSeoulWeekTitle(weekStart: string): string {
+  const [, m1, d1] = weekStart.split("-").map(Number) as [number, number, number];
+  const [, m2, d2] = addCalendarDays(weekStart, 6).split("-").map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  return `${m1}월 ${d1}일 – ${m1 === m2 ? "" : `${m2}월 `}${d2}일`;
+}
+
+/** 날짜 머리 "11월 25일 (수)"(SCH-09, 달력 날짜 기준) */
+export function formatCalendarDate(date: string): string {
+  const [, m, d] = date.split("-").map(Number) as [number, number, number];
+  return `${m}월 ${d}일 (${WEEKDAYS[new Date(parseDate(date)).getUTCDay()]})`;
+}
