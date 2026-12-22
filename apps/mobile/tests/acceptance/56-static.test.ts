@@ -48,9 +48,12 @@ const PUBLIC_ENV_NAMES = [
   // #124 테스트 전용 이메일 로그인 켜기(C-02, 개발 모드 전용, tech-stack 3.12 docs PR #125)
   "EXPO_PUBLIC_DEV_EMAIL_LOGIN",
   "EXPO_PUBLIC_EAS_PROJECT_ID",
+  // #182 이용약관·개인정보 처리방침 공개 웹 주소(C-07·C-02, P1 A, tech-stack 3.12 docs PR #183)
+  "EXPO_PUBLIC_PRIVACY_URL",
   "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   "EXPO_PUBLIC_SUPABASE_URL",
   "EXPO_PUBLIC_SUPPORT_EMAIL",
+  "EXPO_PUBLIC_TERMS_URL",
 ];
 const rel = (path: string) => relative(REPO_DIR, path);
 
