@@ -35,7 +35,7 @@
 //   - [이전 제출]·[다음 제출] = role button(이름에 그 글자). 누를 수 없으면 disabled.
 //   - T-17 '제출됨' 학생 줄을 누르면 T-18, '미제출' 줄은 눌러도 아무 일 없다("준비 중" 안내 없음). T-06 "새 숙제 제출" 줄 → T-18.
 //   - T-18 뒤로 가기 = AppBar "뒤로 가기"(role button).
-// S-04 "새로 온 피드백" 줄을 누르는 동작은 #83 완료 조건에 없다(63-app C15 그대로 "준비 중"). 이 파일은 S-16을 열었다 돌아온 뒤 줄이 빠지는 것만 본다.
+// S-04 "새로 온 피드백" 줄을 누르는 동작은 #83 완료 조건에 없다(#176에서 S-16을 열게 됐다 — 176-app.test.tsx). 이 파일은 S-16을 열었다 돌아온 뒤 줄이 빠지는 것만 본다.
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import * as routerTesting from "expo-router/testing-library";
