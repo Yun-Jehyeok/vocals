@@ -919,6 +919,8 @@ describe("#150 의존성·설정 — HW-08 (팀장 결정 2026-12-21 (2))", () =
     delete deps["react-native-compressor"];
     // #155(2026-12-21 팀장 결정 (3))으로 더해지는 한 줄. 그 버전·다른 줄 고정은 155-dev-build.test.ts(QA)
     delete deps["expo-dev-client"];
+    // #164 T1 A(EAS Update)로 더해지는 한 줄. 그 버전은 164-pilot-build.test.ts(QA)
+    delete deps["expo-updates"];
     expect({ dependencies: deps, devDependencies: p.devDependencies }).toEqual(BASELINE_DEPS);
   });
 
@@ -927,11 +929,15 @@ describe("#150 의존성·설정 — HW-08 (팀장 결정 2026-12-21 (2))", () =
     expect(names).toContain("react-native-compressor");
   });
 
-  it("HW-08 app.json의 다른 plugins 항목은 main 그대로다", () => {
+  // expo-image-picker 권한 문구는 #164(HW-09 [새로 촬영])가 바꾼다 → 164-pilot-build.test.ts
+  it("HW-08 app.json의 다른 plugins 항목은 main 그대로다(expo-image-picker는 이름만)", () => {
+    const name = (p: unknown) => (Array.isArray(p) ? p[0] : p);
     const rest = (appJson().expo?.plugins ?? []).filter(
-      (p) => (Array.isArray(p) ? p[0] : p) !== "react-native-compressor",
+      (p) => name(p) !== "react-native-compressor",
     );
-    expect(rest).toEqual(BASELINE_PLUGINS);
+    expect(rest.map((p) => (name(p) === "expo-image-picker" ? name(p) : p))).toEqual(
+      BASELINE_PLUGINS.map((p) => (name(p) === "expo-image-picker" ? name(p) : p)),
+    );
   });
 });
 

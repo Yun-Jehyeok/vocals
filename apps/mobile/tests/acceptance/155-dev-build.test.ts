@@ -88,8 +88,10 @@ describe("#155 app.json 번들 ID — NFR-01 (완료 조건 1)", () => {
     expect((appExpo().android as Json | undefined)?.package).toBe(BUNDLE_ID);
   });
 
-  it("NFR-01 ios에는 bundleIdentifier만, android에는 package·googleServicesFile 두 키만 있다(#158)", () => {
-    expect(Object.keys((appExpo().ios as Json | undefined) ?? {})).toEqual(["bundleIdentifier"]);
+  it("NFR-01 ios에는 bundleIdentifier와 뒤 이슈가 더한 키(#164 config, #163 usesAppleSignIn)만, android에는 package·googleServicesFile 두 키만 있다(#158)", () => {
+    const iosKeys = Object.keys((appExpo().ios as Json | undefined) ?? {});
+    expect(iosKeys).toContain("bundleIdentifier");
+    for (const k of iosKeys) expect(["bundleIdentifier", "config", "usesAppleSignIn"]).toContain(k);
     const android = (appExpo().android as Json | undefined) ?? {};
     expect(Object.keys(android).sort()).toEqual(["googleServicesFile", "package"]);
   });
@@ -124,8 +126,20 @@ describe("#155 app.json 번들 ID — NFR-01 (완료 조건 1)", () => {
 });
 
 describe("#155 app.json 기존 값 그대로 — NFR-01 (완료 조건 2)", () => {
-  it("NFR-01 ios·android·owner·extra(아래에서 따로 본다)를 뺀 expo 값이 main(b27305e)과 같다: name·slug·scheme·plugins 등, 새 키 없음", () => {
-    expect(omit(appExpo(), ["ios", "android", "owner", "extra"])).toEqual(BASELINE_EXPO);
+  // #164(파일럿 배포 빌드)가 version·expo-image-picker 문구·updates·runtimeVersion을 바꾼다. 그 값은 164-pilot-build.test.ts가 본다.
+  it("NFR-01 ios·android·owner·extra와 #164가 바꾸는 version·plugins·updates·runtimeVersion을 뺀 expo 값이 main(b27305e)과 같다: name·slug·scheme 등, 새 키 없음", () => {
+    const changedBy164 = ["version", "plugins", "updates", "runtimeVersion"];
+    expect(omit(appExpo(), ["ios", "android", "owner", "extra", ...changedBy164])).toEqual(
+      omit(BASELINE_EXPO, changedBy164),
+    );
+  });
+
+  it("NFR-01 main(b27305e)의 plugins가 순서대로 모두 남아 있다(expo-image-picker 옵션은 #164가 바꿈)", () => {
+    const names = ((appExpo().plugins as unknown[]) ?? []).map((p) =>
+      Array.isArray(p) ? p[0] : p,
+    );
+    const baseline = BASELINE_EXPO.plugins.map((p) => (Array.isArray(p) ? p[0] : p));
+    expect(names.filter((n) => baseline.includes(n))).toEqual(baseline);
   });
 
   it("NFR-01 plugins에 expo-notifications·react-native-compressor가 그대로 있다", () => {
@@ -138,11 +152,8 @@ describe("#155 app.json 기존 값 그대로 — NFR-01 (완료 조건 2)", () =
   });
 });
 
-describe("#155/#158 app.json eas init 값은 PM 값 그대로, EAS Update 값은 없다 — NFR-01 (#155 완료 조건 3, #158 완료 조건 2)", () => {
-  it.each(["updates", "runtimeVersion"])("NFR-01 expo.%s가 없다(EAS Update 안 씀)", (key) => {
-    expect(Object.keys(appExpo())).not.toContain(key);
-  });
-
+// #155 완료 조건 3의 "updates·runtimeVersion 없음"은 #164(EAS Update, T1 A)가 바꿨다 → 164-pilot-build.test.ts
+describe("#155/#158 app.json eas init 값은 PM 값 그대로 — NFR-01 (#155 완료 조건 3, #158 완료 조건 2)", () => {
   it("NFR-01 expo.owner가 PM eas init 값(bb21789) 그대로다", () => {
     expect(appExpo().owner).toBe(EAS_INIT.owner);
   });
@@ -200,10 +211,10 @@ describe("#155 eas.json development 프로필 — NFR-01 (완료 조건 4)", () 
     expect(Object.keys(eas()).sort()).toEqual(["build", "cli"]);
   });
 
-  it("NFR-01 EAS Update 값(channel·runtimeVersion)이 eas.json 어디에도 없다", () => {
-    const keys = allKeys(eas());
-    expect(keys).not.toContain("channel");
-    expect(keys).not.toContain("runtimeVersion");
+  // channel은 #164가 preview·production에 더한다(development에는 없음) → 164-pilot-build.test.ts
+  it("NFR-01 development 프로필에 channel이 없고, eas.json 어디에도 runtimeVersion이 없다(app.json에 둔다)", () => {
+    expect(Object.keys(dev())).not.toContain("channel");
+    expect(allKeys(eas())).not.toContain("runtimeVersion");
   });
 });
 
@@ -217,9 +228,10 @@ describe("#155 eas.json에 env가 없다 — NFR-01 (완료 조건 5, tech-stack
   });
 });
 
-describe("#155 eas.json에 preview·production 프로필이 없다 — NFR-01 (완료 조건 6)", () => {
-  it("NFR-01 build 프로필은 development 하나뿐이다", () => {
-    expect(Object.keys((eas().build as Json | undefined) ?? {})).toEqual(["development"]);
+// #155 완료 조건 6 "preview·production 없음"은 #164가 두 프로필을 더해 바뀌었다. 프로필 목록은 164-pilot-build.test.ts가 본다.
+describe("#155 eas.json development 프로필 유지 — NFR-01 (완료 조건 6, #164 이후)", () => {
+  it("NFR-01 build에 development 프로필이 있다", () => {
+    expect(Object.keys((eas().build as Json | undefined) ?? {})).toContain("development");
   });
 });
 
@@ -250,12 +262,13 @@ describe("#155 expo-dev-client 의존성 — NFR-01 (완료 조건 7)", () => {
     expect(Object.keys(pkg().devDependencies ?? {})).not.toContain("expo-dev-client");
   });
 
-  it("NFR-01 expo-dev-client 말고는 의존성이 main(b27305e)과 같다: 다른 추가·제거·버전 변경 없음, expo-updates 없음", () => {
+  it("NFR-01 expo-dev-client(#155)·expo-updates(#164) 말고는 의존성이 main(b27305e)과 같다: 다른 추가·제거·버전 변경 없음", () => {
     const p = pkg();
     const deps = { ...(p.dependencies ?? {}) };
     delete deps["expo-dev-client"];
+    // #164 T1 A(EAS Update)로 더해지는 한 줄. 그 버전은 164-pilot-build.test.ts(QA)
+    delete deps["expo-updates"];
     expect({ dependencies: deps, devDependencies: p.devDependencies }).toEqual(BASELINE_DEPS);
-    expect(Object.keys(p.dependencies ?? {})).not.toContain("expo-updates");
   });
 
   it("NFR-01 pnpm-lock.yaml의 apps/mobile 항목에 같은 범위의 expo-dev-client가 있고, 설치된 패키지가 58.x다", () => {
