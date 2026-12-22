@@ -1082,6 +1082,61 @@ describe("#172 완료 조건 10 [AUTH-08] 결제·환불 행이 이어진 계정
       },
     );
   });
+
+  // 경계(개발이 짚은 빈칸): 결제 행이 이어진 탈퇴 계정의 영상에 예고 기록 + 30일이 지났을 때.
+  // 해석: 완료 조건 3 (나)(HW-14 예고 규칙)는 올린 사람의 상태와 상관없이 적용되고, 완료 조건 10·erd 2장의 건너뜀은
+  //   "계정" 단계다(erd 2장 대상 계정, 5장 실제 삭제). active 학생이었어도 지워질 영상이 탈퇴·결제로 더 오래 남지 않는다.
+  //   기획 확인 대기(`[질문] 받는 역할: 기획`, PR #174 판정 댓글). 다르게 정하면 QA가 고친다.
+  it("AUTH-08·HW-14 결제 행이 이어진 탈퇴 학생(WPAY)이라도 예고 기록 + 30일이 지난 영상은 지우고, 계정은 그대로 건너뛴다", async () => {
+    await inWorld(
+      async ({ tx, run, mux, storage, auth }) => {
+        const user = await userRow(tx, Q.WPAY);
+        const record = await recordRow(tx, Q.WPAY);
+        const files = filesOf(storage, BUCKET, Q.WPAY);
+        const result = await run();
+        expectOk(result);
+        expect(await purgedAtOf(tx, "videos", V172.WPAY)).not.toBeNull();
+        expect(muxGets(mux)).toContain("qa172-wpay");
+        expect(await userRow(tx, Q.WPAY)).toEqual(user);
+        expect(await recordRow(tx, Q.WPAY)).toEqual(record);
+        expect(filesOf(storage, BUCKET, Q.WPAY)).toEqual(files);
+        expect(auth.calls.map((c) => c.userId)).not.toContain(Q.WPAY);
+        expect(result.accounts.skipped).toBe(3);
+        // 영상이 모두 purged_at을 가져도 결제 행 때문에 계정 단계는 다음 실행에서도 시작하지 않는다
+        const again = await run();
+        expectOk(again);
+        expect(again.accounts.skipped).toBe(3);
+        expect(await recordRow(tx, Q.WPAY)).toEqual(record);
+        expect(auth.calls.map((c) => c.userId)).not.toContain(Q.WPAY);
+      },
+      {
+        setup: async (tx) => {
+          await tx.query(
+            `update public.videos set purge_notified_at = now() - interval '31 days' where id = $1`,
+            [V172.WPAY],
+          );
+        },
+      },
+    );
+  });
+
+  it("AUTH-08·HW-14 결제 행이 이어진 탈퇴 학생(WPAY) 영상의 예고가 29일 전이면 지우지 않는다(경계 짝)", async () => {
+    await inWorld(
+      async ({ tx, run, mux }) => {
+        expectOk(await run());
+        expect(await purgedAtOf(tx, "videos", V172.WPAY)).toBeNull();
+        expect(muxGets(mux)).not.toContain("qa172-wpay");
+      },
+      {
+        setup: async (tx) => {
+          await tx.query(
+            `update public.videos set purge_notified_at = now() - interval '29 days' where id = $1`,
+            [V172.WPAY],
+          );
+        },
+      },
+    );
+  });
 });
 
 // ===========================================================================
