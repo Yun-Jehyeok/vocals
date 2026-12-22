@@ -1572,9 +1572,15 @@ describe("#134 완료 조건 1 학생 탭바 [내 정보]는 '준비 중' 대신
 describe("#134 완료 조건 2 S-19에는 '준비 중이에요' 안내를 띄우는 줄이 없다 — AUTH-07", () => {
   it("AUTH-07 S-19 줄을 하나씩 누르면 모두 다른 화면이 열리고 '준비 중이에요' 안내·로그아웃이 없다", async () => {
     const first = await loginAndOpenMe("student");
-    const names = rowButtons(first, /./).map((b) => textOf(b).trim());
+    // [로그아웃]은 확인 창을 띄운다(완료 조건 3·5가 본다). textOf가 접근성 이름과 글을 이어 붙여 LOGOUT(^…$)에 안 걸리므로 여기서 뺀다
+    const names = rowButtons(first, /./)
+      .map((b) => textOf(b).trim())
+      .filter((n) => !/로그아웃/.test(n));
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) {
+      // 한 it 안에서 다시 로그인한다: 앞 줄의 세션이 남지 않게 테스트 대역을 새로 만든다
+      await stopApp();
+      (globalThis as unknown as Record<string, Doubles | undefined>)[DOUBLES_KEY] = createDoubles();
       const app = await loginAndOpenMe("student");
       const row = rowButtons(app, /./).find((b) => textOf(b).trim() === name);
       if (!row) throw new Error(`S-19에 "${name}" 줄(role button)이 없다`);
