@@ -1766,14 +1766,13 @@ describe("#63 S-04 홈 — SCH-09, HW-11, PAY-07, NOTI-02", () => {
     expect(tabSelected(app, "레슨")).toBe(true);
   });
 
-  it("C15 다가오는 레슨 줄·'일정 전체 보기'·재결제 배너·새로 온 피드백 줄은 '준비 중' 안내만, 알림 read_at을 쓰지 않는다", async () => {
+  // 새로 온 피드백 줄은 #176부터 S-16을 연다(팀장 결정 2026-12-22) — 176-app.test.tsx가 본다.
+  it("C15 다가오는 레슨 줄·'일정 전체 보기'·재결제 배너는 '준비 중' 안내만, 알림 read_at을 쓰지 않는다", async () => {
     const app = await loginToHome();
     const stay = new RegExp(ME_NICKNAME);
     await expectPreparing(app, app.screen.getAllByText(/11월 24일 \(화\)/)[0], stay);
     await expectPreparing(app, app.screen.getByText(/일정 전체 보기/), stay);
     await expectPreparing(app, app.screen.getAllByText(/1회 남았어요/)[0], stay);
-    const feedbackRows = app.screen.getAllByText(HW_TITLE.DONE);
-    await expectPreparing(app, feedbackRows[feedbackRows.length - 1], stay);
     expect(d().writes).toEqual([]);
     expect(d().rpcCalls).toEqual([]);
   });
