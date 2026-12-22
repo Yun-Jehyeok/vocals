@@ -107,7 +107,15 @@ const DOMAIN_ENUMS: Record<string, readonly string[]> = {
 const ERD_COLUMNS: Record<string, string[]> = {
   users: ["id", "role", "nickname", "profile_image_url", "status", "created_at"],
   user_private_profiles: ["user_id", "legal_name", "birth_date", "phone", "created_at"],
-  user_account_records: ["user_id", "identity_key", "withdrawn_at", "purge_after", "created_at"],
+  user_account_records: [
+    "user_id",
+    "identity_key",
+    "withdrawn_at",
+    "purge_after",
+    // #172 보관 기간 뒤 삭제 배치: 실제 삭제가 끝난 때
+    "purged_at",
+    "created_at",
+  ],
   trainer_profiles: [
     "user_id",
     "display_name",
@@ -233,6 +241,7 @@ const ERD_COLUMNS: Record<string, string[]> = {
     "ticket_id",
     "purge_after",
     "purge_notified_at",
+    "purged_at",
     "created_at",
   ],
   homeworks: ["id", "session_id", "trainer_id", "description", "due_at", "created_at"],

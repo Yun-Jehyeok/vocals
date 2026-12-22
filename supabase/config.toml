@@ -27,3 +27,8 @@ verify_jwt = false
 # 대신 함수가 Authorization 헤더를 함수 비밀값 CRON_SECRET과 비교한다(docs/tech-stack.md 3.6, supabase/README.md).
 [functions.scheduled-pushes]
 verify_jwt = false
+
+# purge-expired(이슈 #172)는 테스트 프로젝트의 pg_cron이 매일 pg_net으로 부르므로 JWT 검사를 끈다.
+# 대신 함수가 Authorization 헤더를 함수 비밀값 CRON_SECRET과 비교한다(docs/tech-stack.md 3.2, supabase/README.md).
+[functions.purge-expired]
+verify_jwt = false

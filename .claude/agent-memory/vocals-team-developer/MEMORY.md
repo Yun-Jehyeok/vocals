@@ -132,3 +132,4 @@
 - `npx expo install`은 프록시에 막힌다. `pnpm --filter @vocals/mobile add <pkg>@<bundledNativeModules 범위>`로 넣고, 138·145 의존성 기준선은 QA에게 넘긴다(#164).
 - 새 private DB 함수가 public.users·enrollments를 직접 조회하면 #32·#35·#41·#45 인수 테스트에 걸린다. 여러 테이블 쓰기는 서버 함수 core.ts의 db.transaction으로 한다(#169).
 - 명령 글자에 함수 배포 명령이나 docs/ 경로가 들어가면(heredoc·주석 포함) 훅에 막힌다. 그런 파일은 Edit·Write 도구로 고친다(#169). worktree에서는 pnpm install·add가 그대로 된다(store 공유). devimages-cdn.apple.com은 프록시가 막는다(#163).
+- supabase/README.md 코드 블록에 set local 줄을 더할 때는 줄 끝에 -- 주석을 붙인다. 63·71·79·122·124 테스트가 첫 "주석 없는 set local 줄"을 입력으로 집는다. pglite 확장 프로토콜은 SQL이 쓰는 것보다 인자를 많이 주면 08P01로 실패한다(#172).
