@@ -1,4 +1,5 @@
-// 앱 설정 값(docs/tech-stack.md 3.12). 공개 값(Supabase 두 개 + 문의처 이메일 #79 + EAS 프로젝트 ID #85 + 테스트 전용 로그인 켜기 #124)만 읽는다. 없으면 대체 값 없이 null(CLAUDE.md: mock 금지).
+// 앱 설정 값(docs/tech-stack.md 3.12). 공개 값(Supabase 두 개 + 문의처 이메일 #79 + EAS 프로젝트 ID #85 + 테스트 전용 로그인 켜기 #124
+// + 이용약관·개인정보 처리방침 주소 #182)만 읽는다. 없으면 대체 값 없이 null(CLAUDE.md: mock 금지).
 // Expo는 `process.env.EXPO_PUBLIC_…`를 점 표기로 직접 쓴 곳만 빌드 때 값으로 바꾸므로 구조 분해하지 않는다.
 
 export interface SupabaseConfig {
@@ -18,6 +19,21 @@ export function readSupabaseConfig(): SupabaseConfig | null {
 export function readSupportEmail(): string | null {
   const email = process.env.EXPO_PUBLIC_SUPPORT_EMAIL?.trim();
   return email ? email : null;
+}
+
+/**
+ * 이용약관 주소(#182 NFR-02, PM P1 A). C-07 줄·C-02 약관 낱말이 이 주소를 연다. 없거나 공백만이면 null(C-07에 줄 없음,
+ * C-02는 "준비 중" 안내). 읽을 때마다 env를 본다(구조 분해하지 않는다).
+ */
+export function readTermsUrl(): string | null {
+  const url = process.env.EXPO_PUBLIC_TERMS_URL?.trim();
+  return url ? url : null;
+}
+
+/** 개인정보 처리방침 주소(#182 NFR-02, PM P1 A). readTermsUrl과 같다 */
+export function readPrivacyUrl(): string | null {
+  const url = process.env.EXPO_PUBLIC_PRIVACY_URL?.trim();
+  return url ? url : null;
 }
 
 /**

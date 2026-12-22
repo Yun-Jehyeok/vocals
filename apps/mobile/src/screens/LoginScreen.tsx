@@ -1,5 +1,6 @@
 // C-02 로그인(docs/design.md C-02 아트보드: 기본·로딩·오류). 카카오 버튼만(결정 3).
-// 약관 두 낱말은 링크 모양, 누르면 "준비 중" 안내(결정 4). 카카오 창을 닫으면 오류 없이 기본 상태(결정 8).
+// 약관 두 낱말은 링크 모양. 주소 값(EXPO_PUBLIC_TERMS_URL·EXPO_PUBLIC_PRIVACY_URL, #182)이 있으면 그 주소를 C-07과 같은 방법으로
+// 열고, 없으면 "준비 중" 안내(결정 4). 카카오 창을 닫으면 오류 없이 기본 상태(결정 8).
 // 개발 모드 + EXPO_PUBLIC_DEV_EMAIL_LOGIN이면 약관 줄 아래에 테스트 전용 이메일 로그인 상자(#124, screens C-02).
 // 탈퇴 성공으로 오면(#169) 로그인 버튼 묶음 맨 위에 “탈퇴했어요” 안내. 로그인 버튼을 누르거나 C-02를 떠나면 사라진다.
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +12,8 @@ import { Button } from "../components/Button";
 import { InlineAlert, TextField } from "../components/Form";
 import { Icon } from "../components/Icon";
 import { SocialLoginButton } from "../components/SocialLoginButton";
-import { readDevEmailLogin } from "../config";
+import { readDevEmailLogin, readPrivacyUrl, readTermsUrl } from "../config";
+import { openDocument } from "../lib/openDocument";
 import { colors, fontFamilies, radii, spacing, typography } from "../theme";
 
 type Phase = "idle" | "loading" | "error";
@@ -20,6 +22,12 @@ const DEV_EMAIL_FAILURE = "이메일 로그인에 실패했어요. 이메일과 
 
 function showPreparing(document: string) {
   Alert.alert("준비 중이에요", `${document} 문서는 준비 중이에요.`);
+}
+
+/** 약관 낱말: 주소가 있으면 그 주소를 열고(#182), 없으면 "준비 중" 안내 */
+function openOrPreparing(document: string, url: string | null) {
+  if (url) void openDocument(url);
+  else showPreparing(document);
 }
 
 export function LoginScreen() {
@@ -98,7 +106,7 @@ export function LoginScreen() {
           <Text
             accessibilityRole="link"
             style={styles.link}
-            onPress={() => showPreparing("이용약관")}
+            onPress={() => openOrPreparing("이용약관", readTermsUrl())}
           >
             이용약관
           </Text>
@@ -106,7 +114,7 @@ export function LoginScreen() {
           <Text
             accessibilityRole="link"
             style={styles.link}
-            onPress={() => showPreparing("개인정보 처리방침")}
+            onPress={() => openOrPreparing("개인정보 처리방침", readPrivacyUrl())}
           >
             개인정보 처리방침
           </Text>

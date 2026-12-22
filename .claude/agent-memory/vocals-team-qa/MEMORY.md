@@ -184,6 +184,9 @@
 - git push -q는 출력이 없다. 푸시 뒤 git fetch로 원격을 확인하고 이미 올라간 커밋은 amend하지 않는다. 루트 pnpm check는 약 15분이라 /tmp로 출력을 보내 백그라운드로 돌린다(#172).
 - PGlite 동시 테스트는 연결이 하나라 실제로는 순서대로 돈다. for update 잠금 판정은 /usr/lib/postgresql/16 바이너리로 /tmp 임시 클러스터를 띄워 확인한다(su postgres 안에서 절대경로, 새 폴더 이름 사용)(#178).
 - vitest it.each에서 기본값 있는 헬퍼에 undefined를 넘기면 기본값이 들어가 "키 없음" 칸이 성공으로 바뀐다. 키가 없는 body는 직접 쓴다(#178). 학생 탭 렌더 테스트에서 배지는 accessibilityElementsHidden 안에 있으니 aria-hidden·display none만 뺀다. 가상 목록은 테스트에서 첫 10개만 그리니 계약에 적는다(#179).
+- react-native `Linking`·`AppState` 대역(spyOn)은 `jest.resetModules` 뒤(startApp 안, doMock 다음)에 건다. beforeEach에서 걸면 getter가 새 모듈 인스턴스를 줘서 앱의 호출이 기록되지 않는다 (#182)
+- jest에서 `Constants.expoConfig`는 빈 `{}`(같은 객체)다. 앱 버전을 판정하려면 그 객체에 version을 넣고 afterEach에서 지운다 (#182)
+- tech-stack 3.12에 EXPO_PUBLIC_ 키가 더해지면 56-static `PUBLIC_ENV_NAMES`와 124-static `TABLE_NAMES` 두 곳을 함께, 정렬 순서로 고친다 (#182)
 - 개발 전 인수 테스트는 main에서 첫 관문(세그먼트 선택 등)에서 모두 실패해 하네스 깊은 곳을 검증하지 못한다. /tmp 복사본(.git 제외)에 임시 구현을 넣어 통과·변이를 확인하면 계약 오류를 미리 잡는다 (#181)
 - T-08·T-12는 탭 위 스택이라 열려 있으면 탭바가 없다. 다른 탭으로 가려면 먼저 testRouter.back()을 한다 (#181)
 - 시간대 테스트는 NOW를 서울 월요일 이른 아침(UTC로는 일요일)으로 잡아야 기기 시간대 버그를 잡는다 (#181)
@@ -192,3 +195,8 @@
 - 앱 인수 테스트의 `allText`는 글자 조각을 `"\n"`으로 잇는다. "줄 처음" 판정은 `\s`가 아니라 `(^|\n)`로 한다. `${a} · ${b}` 한 조각 안의 " · "에도 `\s·`가 맞는다 (#180)
 - 루트 `pnpm check`는 supabase vitest와 jest가 함께 돌아 메모리 부족(SIGKILL)·시간 초과로 엉뚱한 묶음이 실패할 수 있다. 그러면 그 묶음만 따로 돌려 확인하고 check를 한 번 더 돌린다. 백그라운드 timeout은 넉넉히(약 1시간) (#180, #181)
 - 테스트 파일을 고치는 중에 돌린 `pnpm check` 결과는 근거로 쓰지 않는다. 커밋한 뒤 최종 head에서 다시 돌린다 (#180)
+- 머지 충돌에 앱 코드(`apps/mobile/src/...`)나 docs가 섞여 있으면 QA는 그 파일을 풀 수 없다(역할 훅). QA는 테스트만 풀고, 앱 코드는 개발·docs는 기획·메모리는 팀장이 푼 뒤 QA가 Acceptance 트레일러로 머지 커밋한다 (#182)
+- 화면 줄 목록이 비어 `it.each([])`가 되면 "그 화면에 해당 줄이 없다"는 판정 하나로 바꾼다(줄을 이름으로 모아 하나씩 누르고 주소 변화·안내 없음을 본다) (#182)
+- 앱 인수 테스트에서 한 it 안에 로그인을 여러 번 하면 반복마다 `stopApp()`과 `createDoubles()`로 대역을 새로 만든다. 그러지 않으면 앞 세션이 남아 C-02가 뜨지 않는다 (#182)
+- `textOf`는 접근성 이름과 글을 이어 붙이므로 `^…$` 정규식 필터가 빠진다. `rowButtons(/./)`처럼 넓게 고를 때는 포함 검사로 거른다 (#182)
+- 루트 pnpm check는 mobile jest만 약 400초 걸린다. 백그라운드로 돌릴 때 제한 시간을 30분 이상 잡는다 (#182)

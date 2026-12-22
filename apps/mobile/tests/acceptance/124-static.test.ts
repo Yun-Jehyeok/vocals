@@ -7,13 +7,15 @@ import { join, relative } from "node:path";
 const APP_DIR = join(__dirname, "..", "..");
 const REPO_DIR = join(APP_DIR, "..", "..");
 const FLAG = "EXPO_PUBLIC_DEV_EMAIL_LOGIN";
-/** docs/tech-stack.md 3.12 표의 다섯 이름(docs PR #125) */
+/** docs/tech-stack.md 3.12 표의 이름(정렬, docs PR #125, #182에서 약관 주소 두 이름 더함 docs PR #183) */
 const TABLE_NAMES = [
   "EXPO_PUBLIC_DEV_EMAIL_LOGIN",
   "EXPO_PUBLIC_EAS_PROJECT_ID",
+  "EXPO_PUBLIC_PRIVACY_URL",
   "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   "EXPO_PUBLIC_SUPABASE_URL",
   "EXPO_PUBLIC_SUPPORT_EMAIL",
+  "EXPO_PUBLIC_TERMS_URL",
 ];
 const SKIP = new Set(["node_modules", ".expo", "tests", "ios", "android"]);
 const read = (path: string) => readFileSync(path, "utf8");

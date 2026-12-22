@@ -30,9 +30,12 @@ export function SkeletonBlock({
 export function Skeleton({
   children,
   style,
+  label = LOADING_LABEL,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** 스크린 리더가 읽는 이름(기본 "불러오는 중"). C-07 알림 권한 확인은 "확인하는 중"(#182) */
+  label?: string;
 }) {
   const [opacity] = useState(() => new Animated.Value(1));
   const [reduceMotion, setReduceMotion] = useState(true);
@@ -74,7 +77,7 @@ export function Skeleton({
   return (
     <Animated.View
       accessible
-      accessibilityLabel={LOADING_LABEL}
+      accessibilityLabel={label}
       accessibilityRole="progressbar"
       style={[styles.group, { opacity }, style]}
     >
