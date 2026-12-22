@@ -69,9 +69,12 @@ export function ListRow({
   leading,
   children,
   trailing,
+  accessibilityLabel,
 }: {
   divider: boolean;
   onPress?: (() => void) | undefined;
+  /** 버튼 줄의 읽는 이름(주간 캘린더 회차 카드, #181) */
+  accessibilityLabel?: string | undefined;
   leading?: ReactNode;
   children: ReactNode;
   trailing?: ReactNode;
@@ -87,6 +90,7 @@ export function ListRow({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       style={({ pressed }) => [styles.row, divider && styles.rowDivider, pressed && styles.pressed]}
     >
