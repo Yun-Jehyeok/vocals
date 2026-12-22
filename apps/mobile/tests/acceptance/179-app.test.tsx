@@ -897,7 +897,7 @@ function expectOrder(text: string, items: string[]) {
     ]);
 }
 /** 아래로 끝까지 내린다: 스크롤 요소의 onScroll(끝에 닿음)과 onEndReached를 부른다 */
-async function scrollToEnd(app: App) {
+async function scrollToEnd(app: App, times = 1) {
   const targets: Node[] = [];
   const walk = (n: Node | string) => {
     if (typeof n === "string" || hidden(app, n)) return;
@@ -907,26 +907,33 @@ async function scrollToEnd(app: App) {
   };
   walk(rootOf(app));
   await app.lib.act(async () => {
-    for (const n of targets) {
-      const onScroll = n.props.onScroll as ((e: unknown) => void) | undefined;
-      onScroll?.({
-        nativeEvent: {
-          contentOffset: { x: 0, y: 9200 },
-          contentSize: { width: 400, height: 10000 },
-          layoutMeasurement: { width: 400, height: 800 },
-          contentInset: { top: 0, left: 0, bottom: 0, right: 0 },
-          zoomScale: 1,
-        },
-      });
-      const onEndReached = n.props.onEndReached as ((e: unknown) => void) | undefined;
-      onEndReached?.({ distanceFromEnd: 0 });
-    }
+    // times > 1: 같은 프레임에 끝 도달 이벤트가 여러 번 오는 경우(빠른 스크롤)
+    for (let i = 0; i < times; i++)
+      for (const n of targets) {
+        const onScroll = n.props.onScroll as ((e: unknown) => void) | undefined;
+        onScroll?.({
+          nativeEvent: {
+            contentOffset: { x: 0, y: 9200 },
+            contentSize: { width: 400, height: 10000 },
+            layoutMeasurement: { width: 400, height: 800 },
+            contentInset: { top: 0, left: 0, bottom: 0, right: 0 },
+            zoomScale: 1,
+          },
+        });
+        const onEndReached = n.props.onEndReached as ((e: unknown) => void) | undefined;
+        onEndReached?.({ distanceFromEnd: 0 });
+      }
   });
   await flush(app);
 }
 const lessonPath = (sessionId: string) => routeFor(S11_ROUTE, sessionId);
 async function openLesson(app: App, sessionId: string) {
-  await app.lib.act(async () => app.lib.testRouter.push(lessonPath(sessionId) as never));
+  // testRouter.push는 안쪽 act 직후 주소를 단정한다. 바깥 act 안에서 그 Promise를 기다리면
+  // 이동이 아직 반영되지 않아 '/home'으로 실패하므로 돌려주지 않는다(63·105·116·120·149와 같은 방식).
+  // 도착 주소는 아래 waitFor로 본다.
+  await app.lib.act(async () => {
+    app.lib.testRouter.push(lessonPath(sessionId) as never);
+  });
   await flush(app);
   await app.lib.waitFor(() => expect(pathname(app)).toBe(lessonPath(sessionId)), {
     timeout: 3000,
@@ -1049,6 +1056,19 @@ describe("#179 완료 조건 3 다가오는 레슨(끝나지 않은 회차, 이�
     );
     // 같은 회차를 두 번 그리지 않는다
     expect(rowTexts(app, DATE.O8)).toHaveLength(1);
+    expectReadOnly();
+  });
+
+  it("C3 결정 T2 끝 도달이 한 번에 여러 번 와도(빠른 스크롤) 다음 묶음을 한 번만 붙여 같은 회차가 두 번 보이지 않는다", async () => {
+    const app = await login(ME, { manyPast: true });
+    await openSchedule(app);
+    await scrollToEnd(app, 3);
+    await app.lib.waitFor(() => expect(rowTexts(app, DATE.O1)).toHaveLength(1), {
+      timeout: 3000,
+    });
+    await scrollToEnd(app, 2);
+    await flush(app);
+    for (const date of [DATE.O8, DATE.O7, DATE.O1]) expect(rowTexts(app, date)).toHaveLength(1);
     expectReadOnly();
   });
 });
@@ -1352,6 +1372,25 @@ describe("#179 완료 조건 10 트레이너가 시간을 바꾸거나 취소하
     await press(app, tab(app, "레슨"));
     if (!selected(exactButton(app, "일정"))) await press(app, exactButton(app, "일정"));
     await waitSchedule(app);
+    await app.lib.waitFor(() => expect(rowTexts(app, DATE.N27)).toHaveLength(1), {
+      timeout: 3000,
+    });
+    expect(row(app, DATE.N27)).toMatch(time(20, 0));
+    expect(allText(app)).not.toContain(DATE.N26);
+    expect(row(app, DATE.N23, time(19, 0))).toContain("취소됨");
+  });
+
+  it("C10 SCH-09 S-10 → S-11에서 뒤로 돌아오면 다시 읽어 바뀐 시간(11/27 오후 8:00)과 '취소됨'이 보인다(docs/design.md #179 진입·전환)", async () => {
+    const app = await login(ME);
+    await openSchedule(app);
+    await pressRow(app, DATE.N26);
+    await app.lib.waitFor(() => expect(pathname(app)).toBe(lessonPath(SS.NEXT)), {
+      timeout: 3000,
+    });
+    trainerChanges();
+    await press(app, buttons(app, BACK)[0]);
+    await waitSchedule(app);
+    expect(selected(exactButton(app, "일정"))).toBe(true);
     await app.lib.waitFor(() => expect(rowTexts(app, DATE.N27)).toHaveLength(1), {
       timeout: 3000,
     });
