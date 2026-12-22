@@ -73,6 +73,7 @@ erDiagram
         string identity_key UK "중복 가입 확인용 연계정보"
         timestamp withdrawn_at
         timestamp purge_after "탈퇴 후 약 6개월"
+        timestamp purged_at "보관 기간 뒤 삭제가 끝난 때"
     }
     trainer_profiles {
         uuid user_id PK, FK
@@ -151,14 +152,15 @@ erDiagram
   - 지우지 않는 것(삭제일까지): `auth.users`·`auth.identities`, `users`(닉네임·사진), 프로필 사진 파일(`profile-images`), Mux 영상, 숙제·제출·피드백, 채팅 참여 행·메시지, 수강 관계. 보관 중 다른 사람에게는 "탈퇴한 사용자"로 보인다.
   - 탈퇴한 트레이너는 트레이너 찾기(S-20)에 나오지 않고 S-01은 '볼 수 없음'이다(링크 진입은 이미 `find_trainer_by_link_slug`가 막음).
   - 삭제일이 지난 뒤 실제로 지우는 배치(계정·`public` 행·Storage 사진·Mux 자산)는 아래 "보관 기간 뒤 삭제 배치"(#172)다.
-- 보관 기간 뒤 삭제 배치(#172, 결정 대기 D1~D6: 답이 없으면 추천대로. 보관 기간은 #169 P1을 따르고 배치는 저장된 `purge_after`만 읽는다): 예약 작업이 하루 한 번 서버 함수 `purge-expired`를 부른다(`docs/tech-stack.md` 3.2). (AUTH-08, HW-14)
+- 보관 기간 뒤 삭제 배치(#172, D1 A는 PM 확정 2026-12-22, D2~D5(팀장)·D6(PM 답 대기)은 답이 없으면 추천대로. 보관 기간은 #169 P1을 따르고 배치는 저장된 `purge_after`만 읽는다): 예약 작업이 하루 한 번 서버 함수 `purge-expired`를 부른다(`docs/tech-stack.md` 3.2). (AUTH-08, HW-14)
   - 대상 계정: `users.status = withdrawn`, `user_account_records.purge_after` ≤ 지금, `purged_at` 없음, `role ≠ admin`. 그 사용자와 이어진 결제·환불·정산 행이 있으면 건너뛴다(법정 보관은 결제 이슈에서, `docs/prd.md` 결정 필요 4).
   - 순서: 그 사람이 올린 영상의 Mux 자산(5장 "보관 기한") → Storage `profile-images/<user_id>/` 폴더 전체 → `public` 행(한 트랜잭션) → `auth.users` soft delete(관리 API, 신원·세션 삭제, 행은 남아 `users.id` FK를 지킴) → `user_account_records.purged_at`. 중간에 실패하면 `purged_at` 없이 남고 다음 실행에서 처음부터 다시 한다. 이미 지워진 것은 성공으로 본다.
   - 지우는 `public` 행: `user_private_profiles`, `trainer_business_profiles`, `trainer_genres`, `trainer_profile_videos`, `push_tokens`, 받은 `notifications`·`notification_pushes`, 보낸 `messages`, 자기 `chat_members`, 쓴 `reviews`(그 답글 포함)·`review_replies`, 자기가 들어간 `blocks`.
   - 남기고 비우는 행: `users`(닉네임 `탈퇴한 사용자`, 사진 null, `status = withdrawn` 그대로), `trainer_profiles`(사람이 쓴 글을 비우고 `listed = false`), `user_account_records`(`identity_key = null`, `purged_at`).
   - 바꾸지 않는 행: 수강 관계·수강권·회차·출결·숙제·대상·제출·피드백, 상대방 메시지·채팅방, 다른 학생이 쓴 후기, 신고·이용 제한, `videos` 행. 다른 사람에게는 계속 "탈퇴한 사용자"로 보인다.
   - 삭제가 끝난 계정의 소셜 계정으로 다시 로그인하면 새 가입이다(결정 D6 추천 A).
-  - 새 컬럼 `user_account_records.purged_at`(삭제 끝난 때)은 코드 PR의 마이그레이션과 함께 다이어그램에 더한다.
+  - 지우는 범위는 결정 D1 A(PM 확정 2026-12-22): 탈퇴한 사람의 개인정보·올린 영상·보낸 메시지·쓴 후기만 지우고, 함께 쓰는 기록은 "탈퇴한 사용자"로 남긴다.
+  - 새 컬럼 `user_account_records.purged_at`(삭제 끝난 때)은 #172 마이그레이션으로 더했다.
 - 정지(`suspended`)된 트레이너의 프로필은 본인, 운영자, 그 트레이너와 수강 관계(`enrollments`)가 있는 학생만 본다. 프로필 화면(S-01)에 함께 나오는 장르(`trainer_genres`)와 판매 중인 상품(`lesson_products`)도 같은 기준이다. (ADM-02)
 - 프로필 영상은 3개까지다. (TRN-07)
 - `trainer_profile_videos` (TRN-07, ADM-02, AUTH-07)
@@ -407,6 +409,7 @@ erDiagram
         uuid ticket_id FK "연습 영상이면 그 수강권"
         timestamp purge_after "삭제 예정일"
         timestamp purge_notified_at "삭제 예고 알림 보낸 때"
+        timestamp purged_at "Mux 자산을 지운 때"
     }
     homeworks {
         uuid id PK
@@ -452,7 +455,7 @@ erDiagram
   - 횟수 소진(`used_up`)의 종료일은 마지막 차감을 기록한 시각이고, `purge_after`는 그 시각의 1년 뒤 같은 날짜·시각(Asia/Seoul 기준, 2월 29일이면 2월 28일)이다. 이미 더 이른 `purge_after`(탈퇴)가 있으면 그대로 둔다. (팀장 결정 2026-12-09, #73)
   - 예시 영상과 프로필 영상은 수강권 종료 규칙으로는 지우지 않는다. 올린 사람이 탈퇴하면 용도와 관계없이 탈퇴 규칙(약 6개월, 2장)을 따르고, 연습 영상은 두 날짜 중 빠른 날을 쓴다. 그래서 `purge_after`는 용도와 관계없이 넣을 수 있다. (탈퇴 부분은 PM 결정 2026-11-21)
   - 수강권 종료·탈퇴로 영상·제출·피드백 행이 바로 지워지거나 바뀌지 않는다.
-  - 실제 삭제(#172, 2장 "보관 기간 뒤 삭제 배치"): `purge_after` ≤ 지금이고 `purged_at`이 없으며, 올린 사람이 탈퇴했거나 `purge_notified_at`이 있고 30일이 지난 영상의 Mux 자산을 `storage_key`(재생 ID)로 찾아 지우고 `videos.purged_at`을 쓴다(결정 D3 추천 A). 예고 기록이 없는 수강권 종료 영상은 예고 알림 이슈 전까지 지우지 않는다. 영상 행과 숙제·제출 연결은 남기고 `storage_key`도 그대로 둔다. `storage_key`가 없는 행은 Mux를 부르지 않는다. 새 컬럼 `videos.purged_at`은 코드 PR의 마이그레이션과 함께 다이어그램에 더한다.
+  - 실제 삭제(#172, 2장 "보관 기간 뒤 삭제 배치"): `purge_after` ≤ 지금이고 `purged_at`이 없으며, 올린 사람이 탈퇴했거나 `purge_notified_at`이 있고 30일이 지난 영상의 Mux 자산을 `storage_key`(재생 ID)로 찾아 지우고 `videos.purged_at`을 쓴다(결정 D3 추천 A). 예고 기록이 없는 수강권 종료 영상은 예고 알림 이슈 전까지 지우지 않는다. 영상 행과 숙제·제출 연결은 남기고 `storage_key`도 그대로 둔다. `storage_key`가 없는 행은 Mux를 부르지 않는다. 새 컬럼 `videos.purged_at`(Mux 자산을 지운 때)은 #172 마이그레이션으로 더했다.
 - 숙제 영상은 해당 트레이너, 숙제를 받은 학생, 운영자만 볼 수 있다. 그룹 숙제라도 다른 학생의 제출은 보이지 않는다. (HW-12, NFR-04) `videos` 행 기준으로는 다음과 같다.
   - 올린 사람은 자기 영상을 상태와 관계없이 본다. 운영자는 모두 본다.
   - 예시 영상: 올린 트레이너, 그 영상이 붙은 숙제의 대상 학생. 보관함에서 숨겨도 이미 붙은 숙제의 대상 학생은 계속 본다.
