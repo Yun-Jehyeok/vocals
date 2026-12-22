@@ -138,3 +138,4 @@
 - 학생 화면의 "이 수강권 회차"는 `session_attendees.ticket_id`로 거른다(`lesson_sessions`에는 ticket_id가 없다). 근거: docs/erd.md 4장 (#180)
 - 백그라운드 `pnpm check`를 돌리는 동안 파일을 고치면 결과에 고치는 도중의 코드가 섞인다. 고친 뒤에는 바뀐 테스트를 다시 돌린다 (#180)
 - 앱(apps/mobile) 테스트는 jest다. `pnpm jest --ci <파일>`로 돌리고, vitest로 돌리면 "expect is not defined"로 모든 스위트가 실패한다 (#180)
+- 합치기 지시에 docs/ 충돌이 들어 있어도 개발 역할은 훅에 막힌다. docs 충돌은 기획, 테스트 충돌은 QA 몫이다 (#182)
