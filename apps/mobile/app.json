@@ -3,7 +3,10 @@
     "name": "vocals",
     "slug": "vocals",
     "scheme": "vocals",
-    "version": "0.0.0",
+    "version": "0.1.0",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "plugins": [
@@ -11,9 +14,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "프로필 사진을 고르려면 사진 보관함 접근이 필요해요.",
-          "cameraPermission": false,
-          "microphonePermission": false
+          "photosPermission": "프로필 사진과 숙제 영상을 고르려면 사진 보관함 접근이 필요해요.",
+          "cameraPermission": "숙제 영상을 촬영하려면 카메라 접근이 필요해요.",
+          "microphonePermission": "숙제 영상을 소리와 함께 촬영하려면 마이크 접근이 필요해요."
         }
       ],
       "expo-notifications",
@@ -22,11 +25,17 @@
     ],
     "ios": {
       "bundleIdentifier": "com.bbak.vocals",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "usesAppleSignIn": true
     },
     "android": {
       "package": "com.bbak.vocals",
       "googleServicesFile": "./google-services.json"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ddd1311a-7777-42d1-bfbc-0abb9f2cdf2d"
     },
     "extra": {
       "router": {

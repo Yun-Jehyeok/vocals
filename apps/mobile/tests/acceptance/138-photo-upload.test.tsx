@@ -863,6 +863,8 @@ describe("#138 C7 의존성 — AUTH-06", () => {
     delete deps["expo-dev-client"];
     // #163(2026-12-22 PM 결정)으로 expo-apple-authentication 한 줄이 더해진다. 그 줄은 163-app.test.tsx가 본다(QA)
     delete deps["expo-apple-authentication"];
+    // #164(2026-12-22 팀장 결정 T1 A)으로 expo-updates 한 줄이 더해진다. 그 줄은 164-pilot-build.test.ts가 본다(QA)
+    delete deps["expo-updates"];
     expect({ dependencies: deps, devDependencies: pkg.devDependencies }).toEqual(BASELINE_DEPS);
   });
 });

@@ -129,3 +129,4 @@
 - (#155) expo-dev-client가 직접 의존성이면 `expo start`가 개발용 빌드 모드가 된다. Expo Go로 볼 때는 `--go`를 붙인다.
 - (#158) Firebase가 내려준 google-services.json은 prettier format:check에 걸린다. 파일은 그대로 두고 `.prettierignore`에 정확한 경로 한 줄만 넣는다(하네스 파일 아님).
 - 메인 체크아웃 node_modules가 lockfile보다 오래될 수 있다. mobile 인수 테스트가 이유 없이 실패하면 루트에서 `pnpm install --frozen-lockfile`부터 돌린다(#160).
+- `npx expo install`은 프록시에 막힌다. `pnpm --filter @vocals/mobile add <pkg>@<bundledNativeModules 범위>`로 넣고, 138·145 의존성 기준선은 QA에게 넘긴다(#164).
