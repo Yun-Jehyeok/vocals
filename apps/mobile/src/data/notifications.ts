@@ -68,20 +68,22 @@ export async function markNotificationRead(
 }
 
 /**
- * 갈 곳(S-14 숙제·S-16 제출·T-12 회차)을 내가 볼 수 있는가. S-07(→ S-04)은 언제나 볼 수 있다.
+ * 갈 곳(S-14 숙제·S-16 제출·S-07 수강권·T-12 회차)을 내가 볼 수 있는가. RLS로 0행이면 볼 수 없다.
+ * S-07은 #180부터 그 수강권(payload.ticket_id): 다른 학생의 수강권·없는 수강권은 0행이다(NOTI-02).
  * T-12는 트레이너의 attendance_unchecked(ATT-04, #149): 다른 트레이너의 회차·지워진 회차는 RLS로 0행이다.
  */
 export async function destinationViewable(
   client: SupabaseClient,
   destination: NotificationDestination,
 ): Promise<boolean> {
-  if (destination.screen === "S-07") return true;
   const [table, id] =
     destination.screen === "S-14"
       ? ["homeworks", destination.homework_id]
       : destination.screen === "S-16"
         ? ["submissions", destination.submission_id]
-        : ["lesson_sessions", destination.session_id];
+        : destination.screen === "S-07"
+          ? ["tickets", destination.ticket_id]
+          : ["lesson_sessions", destination.session_id];
   const rows = must(await client.from(table).select("id").eq("id", id).limit(1)) as unknown[];
   return rows.length > 0;
 }

@@ -33,3 +33,6 @@
 - 디자인 아티팩트 publish_files는 /tmp 아래 파일을 받지 않는다. /home/user 아래로 복사해 보낸다(#169).
 - 인수 테스트의 exactText 계약 때문에 시트·새 화면 제목에 버튼과 같은 글자를 쓰지 않는다("회차 일정 바꾸기"·"보강 회차 만들기"). 캔버스의 다른 사람 파일은 edit_version으로 일부만 바꾸고 새 파일만 publish_files로 보낸다. 학생 화면 끝 시각에도 오전/오후를 붙인다(#178·#179).
 - 새 아트보드는 기존 화면 마크업(S-19 묶음·ListItem·아이콘 path 등)을 복사해 만들면 디자인 시스템과 맞고 빠르다. 아이콘을 새로 그리지 말고 있는 것을 쓴다 (#182)
+- 화면 캔버스에 새 행을 붙일 때는 canvas.json을 다시 읽고 맨 아래 board의 y+h를 기준으로 삼는다(다른 이슈가 같은 때 행을 더할 수 있다). 행 사이 120, 제목 note 아래 260 (#181, #182)
+- 화면 캔버스는 Design(canvas) 타입이라 파일 경로가 project/<ID>.dc.html이다. 새 아트보드는 publish_files(patch)로 올리고, 다른 사람 파일과 canvas.json은 edit_version으로 한 파일씩 일부만 고친다(canvas.json은 boards 끝·order 끝·notes 끝 세 곳) (#180)
+- 이슈 댓글은 `gh issue comment`(GraphQL)가 막히니 `gh api repos/Yun-Jehyeok/vocals/issues/<n>/comments -F body=@file`로 단다 (#180)

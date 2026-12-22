@@ -264,6 +264,10 @@ interface WorldOptions {
   noListedTrainers?: boolean;
   /** 이 트레이너들의 후기를 비운다 */
   noReviewsFor?: string[];
+  /** 탈퇴한 트레이너: 프로필이 RLS로 0행(#169 trainer_profiles_select)이라 읽히지 않는다(#180) */
+  profileGoneFor?: string[];
+  /** 프로필은 읽히지만 display_name이 null인 트레이너(#180) */
+  nullNameFor?: string[];
 }
 
 function buildWorld(o: WorldOptions = {}): Tables {
@@ -305,7 +309,10 @@ function buildWorld(o: WorldOptions = {}): Tables {
       approval_status: "suspended",
       approved_at: kst("2026-08-01T10:00:00"),
     }),
-  ].filter((p) => !o.noListedTrainers || p.user_id === T.U || p.user_id === T.S);
+  ]
+    .filter((p) => !o.noListedTrainers || p.user_id === T.U || p.user_id === T.S)
+    .filter((p) => !o.profileGoneFor?.includes(p.user_id as string))
+    .map((p) => (o.nullNameFor?.includes(p.user_id as string) ? { ...p, display_name: null } : p));
 
   const genres = [
     genreRow(T.A, 1),
@@ -1153,7 +1160,8 @@ const S04 = {
   waitingTodo: "지금 해야 할 숙제가 없어요. 레슨이 끝나면 트레이너가 숙제를 올려요.",
   noFeedback: "아직 새 피드백이 없어요.",
   endedLead: "지금 듣고 있는 수강권이 없어요.",
-  endedCard: "수강권이 끝났어요. 다시 배우고 싶다면 수강권에서 다시 결제할 수 있어요.",
+  // #180(T3·P1 A): 파일럿에는 결제 문구가 없다. 문구 전체는 180-app.test.tsx 완료 조건 8이 본다
+  endedCard: /수강권이 끝났어요/,
   endedTodo: "지금 해야 할 숙제가 없어요.",
   viewTickets: "수강권 보기",
   findOther: /다른 트레이너 찾기/,
@@ -1767,13 +1775,7 @@ describe("#63 S-04 홈 — SCH-09, HW-11, PAY-07, NOTI-02", () => {
 
   // 새로 온 피드백 줄은 #176부터 S-16을 연다(팀장 결정 2026-12-22) — 176-app.test.tsx가 본다.
   // 다가오는 레슨 줄(→ S-11)·'일정 전체 보기'(→ 레슨 탭 일정 보기)는 #179부터 '준비 중'이 아니다 — 179-app.test.tsx가 본다.
-  it("C15 재결제 배너는 '준비 중' 안내만, 알림 read_at을 쓰지 않는다", async () => {
-    const app = await loginToHome();
-    const stay = new RegExp(ME_NICKNAME);
-    await expectPreparing(app, app.screen.getAllByText(/1회 남았어요/)[0], stay);
-    expect(d().writes).toEqual([]);
-    expect(d().rpcCalls).toEqual([]);
-  });
+  // '1회 남음' 배너는 #180부터 '준비 중'이 아니라 그 수강권의 S-07을 연다 — 180-app.test.tsx 완료 조건 7·8이 본다.
 
   it("C16 빈 화면(일정 대기): 세 섹션이 모두 비었고 끝나지 않은 수강권이 있으면 '수강을 시작했어요.'·'일정 대기' 카드·빈 섹션 문구 (design S-04, #63)", async () => {
     const app = await login({ tickets: "waiting", noHomework: true });
@@ -1806,10 +1808,29 @@ describe("#63 S-04 홈 — SCH-09, HW-11, PAY-07, NOTI-02", () => {
     expect(text).not.toMatch(/소진|만료|환불/);
   });
 
-  it("C16 수강권 모두 끝남: [수강권 보기]는 '준비 중' 안내, [다른 트레이너 찾기]는 찾기 탭(S-20)", async () => {
+  it.each([
+    ["프로필이 읽히지 않는(탈퇴, RLS 0행)", { profileGoneFor: [T.B] }],
+    ["display_name이 null인", { nullNameFor: [T.B] }],
+  ])(
+    "C16 #180 PAY-03 AUTH-08 수강권 모두 끝남: %s 트레이너의 '종료' 카드 이름은 '탈퇴한 사용자'(빈 이름·' · 수강권'으로 시작하는 줄이 없다)",
+    async (_label, extra) => {
+      const app = await login({ tickets: "allEnded", noHomework: true, ...extra });
+      await app.screen.findByText(S04.endedLead, {}, { timeout: 3000 });
+      expect(app.screen.getAllByText(S04.endedCard)).toHaveLength(3);
+      const text = allText(app);
+      expect(text).toMatch(/(^|\n)탈퇴한 사용자 · /);
+      expect(text).not.toContain("윤가람");
+      expect(text).toContain("한소리");
+      // allText는 글자 조각을 "\n"으로 잇는다. 이름이 비면 카드 제목 조각이 " · "로 시작한다.
+      expect(text).not.toMatch(/(^|\n)[ \t]*· /);
+    },
+  );
+
+  // [수강권 보기]는 #180부터 '준비 중'이 아니라 그 트레이너의 최근 수강권 S-07을 연다 — 180-app.test.tsx 완료 조건 7이 본다.
+  it("C16 수강권 모두 끝남: [다른 트레이너 찾기]는 찾기 탭(S-20)", async () => {
     const app = await login({ tickets: "allEnded", noHomework: true });
     await app.screen.findByText(S04.endedLead, {}, { timeout: 3000 });
-    await expectPreparing(app, app.screen.getAllByText(S04.viewTickets)[0], S04.endedLead);
+    expect(app.screen.getAllByText(S04.viewTickets).length).toBeGreaterThan(0);
     await press(app, app.screen.getByText(S04.findOther));
     expect(await app.screen.findByText(/^트레이너 \d+명$/)).toBeOnTheScreen();
     expect(tabSelected(app, "찾기")).toBe(true);

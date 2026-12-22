@@ -135,3 +135,6 @@
 - supabase/README.md 코드 블록에 set local 줄을 더할 때는 줄 끝에 -- 주석을 붙인다. 63·71·79·122·124 테스트가 첫 "주석 없는 set local 줄"을 입력으로 집는다. pglite 확장 프로토콜은 SQL이 쓰는 것보다 인자를 많이 주면 08P01로 실패한다(#172).
 - 팀장이 준 브랜치가 main보다 뒤면 먼저 origin/main을 merge한다(#178). README의 배포 줄은 Edit 도구로 고친다. expo-router testRouter.push는 자기 안에서 act를 돌리니 act(async () => { testRouter.push(x); })로 Promise를 돌려주지 않게 부른다(#179).
 - 앱 코드에 EXPO_PUBLIC_ 키를 새로 더하면 56-static·124-static의 고정 이름 목록이 깨진다. 그 목록은 인수 테스트라 QA에 갱신을 요청한다 (#182)
+- 학생 화면의 "이 수강권 회차"는 `session_attendees.ticket_id`로 거른다(`lesson_sessions`에는 ticket_id가 없다). 근거: docs/erd.md 4장 (#180)
+- 백그라운드 `pnpm check`를 돌리는 동안 파일을 고치면 결과에 고치는 도중의 코드가 섞인다. 고친 뒤에는 바뀐 테스트를 다시 돌린다 (#180)
+- 앱(apps/mobile) 테스트는 jest다. `pnpm jest --ci <파일>`로 돌리고, vitest로 돌리면 "expect is not defined"로 모든 스위트가 실패한다 (#180)

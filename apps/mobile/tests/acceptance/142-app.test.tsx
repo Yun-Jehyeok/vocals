@@ -784,11 +784,9 @@ const S19_EDIT = /프로필 수정/;
 const T23_EDIT = /프로필 편집/;
 const T23_SHARE = /링크 공유/;
 const LOGOUT = /^로그아웃$/;
-/** S-19에서 계속 "준비 중"인 줄(완료 조건 1). #182: "설정"은 C-07을 연다(182-settings-app 완료 조건 1) */
-const S19_PREPARING: [string, RegExp][] = [
-  ["수강권", /수강권/],
-  ["결제 내역", /결제 내역/],
-];
+// S-19에서 계속 "준비 중"인 줄(완료 조건 1)은 이제 없다.
+// #180: [수강권]은 S-06을 열고 [결제 내역]은 파일럿에서 숨긴다(T4) — 180-app.test.tsx 완료 조건 1·11.
+// #182: [설정]은 C-07을 연다 — 182-settings-app 완료 조건 1. "S-19에 준비 중 줄이 없다"는 134-app 완료 조건 2가 본다.
 /** T-23에서 계속 "준비 중"인 줄(완료 조건 16). #182: "설정"은 C-07을 연다(182-settings-app 완료 조건 1) */
 const T23_PREPARING: [string, RegExp][] = [
   ["레슨 상품", /상품/],
@@ -1034,22 +1032,6 @@ describe("#142 완료 조건 1 S-19 [프로필 수정]은 '준비 중' 대신 �
     expect(preparingCount(app)).toBe(before);
     expect(buttons(app, PHOTO).length).toBeGreaterThan(0);
   });
-  it.each(S19_PREPARING)(
-    "AUTH-07 S-19 '%s' 줄은 여전히 '준비 중이에요' 안내만 띄우고 S-19에 남는다",
-    async (name, re) => {
-      const app = await loginToS19();
-      const row = rowButtons(app, re)[0];
-      if (!row) throw new Error(`S-19에 "${name}" 줄이 없다`);
-      const before = preparingCount(app);
-      const path = pathname(app);
-      const writes = d().writes.length;
-      await press(app, row);
-      await app.lib.waitFor(() => expect(preparingCount(app)).toBeGreaterThan(before));
-      expect(pathname(app)).toBe(path);
-      expect(input(app, NICK)).toBeNull();
-      expect(d().writes.length).toBe(writes);
-    },
-  );
 });
 
 describe("#142 완료 조건 2 프로필 수정 화면을 열면 저장된 닉네임·사진이 채워져 있다 — AUTH-06", () => {

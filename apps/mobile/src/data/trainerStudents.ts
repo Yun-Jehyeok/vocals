@@ -9,7 +9,7 @@ import type {
   LessonSessionStatus,
   TicketStatus,
 } from "@vocals/shared";
-import { homeworkTitle, makeupAvailable } from "@vocals/shared";
+import { fixedScheduleAt, homeworkTitle, makeupAvailable, sortFixedSlots } from "@vocals/shared";
 import { must } from "../lib/useLoader";
 
 interface TicketBase {
@@ -217,30 +217,17 @@ type FixedScheduleRow = {
   fixed_schedule_slots: FixedSlot[];
 };
 
-/** 오늘(서울 날짜 "YYYY-MM-DD")에 걸린 고정 일정의 요일·시각 */
+/** 오늘(서울 날짜 "YYYY-MM-DD")에 걸린 고정 일정의 요일·시각 (SCH-01, 규칙은 packages/shared fixedScheduleAt) */
 function currentSlots(schedules: FixedScheduleRow[], today: string): FixedSlot[] {
-  const current = schedules
-    .filter(
-      (s) => s.effective_from <= today && (s.effective_to === null || s.effective_to >= today),
-    )
-    .sort((a, b) => b.effective_from.localeCompare(a.effective_from))[0];
-  if (!current) return [];
-  return sortSlots(current.fixed_schedule_slots);
-}
-
-function sortSlots(slots: FixedSlot[]): FixedSlot[] {
-  return [...slots].sort(
-    (a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time),
-  );
+  const { current } = fixedScheduleAt(schedules, today);
+  return current ? sortFixedSlots(current.fixed_schedule_slots) : [];
 }
 
 /** 오늘(서울 날짜) 뒤에 시작하는 고정 일정 중 가장 이른 것 (SCH-04 적용일이 뒤인 수정) */
 function upcomingSchedule(schedules: FixedScheduleRow[], today: string): StudentTicket["upcoming"] {
-  const next = schedules
-    .filter((s) => s.effective_from > today)
-    .sort((a, b) => a.effective_from.localeCompare(b.effective_from))[0];
+  const { upcoming: next } = fixedScheduleAt(schedules, today);
   return next
-    ? { effective_from: next.effective_from, slots: sortSlots(next.fixed_schedule_slots) }
+    ? { effective_from: next.effective_from, slots: sortFixedSlots(next.fixed_schedule_slots) }
     : null;
 }
 
