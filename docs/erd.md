@@ -143,6 +143,14 @@ erDiagram
 - 파일럿 심사원 계정 정리(팀장 결정 2026-12-10, #80): 사용자 id를 지정해 그 사람의 `public` 행만 지우고 `auth.users`·`auth.identities`는 남긴다. 다른 사용자와 이어진 행이 하나라도 있으면 지우지 않고 멈춘다. 탈퇴(AUTH-08)가 아니라 PM 소유 데모 계정의 테스트 데이터 정리다. 운영 DB 적용은 PM 승인 뒤에 한다.
 - 정지(`suspended`)된 트레이너도 자기 `trainer_profiles`, `trainer_genres` 등 프로필 내용을 고칠 수 있다. 공개 범위만 좁아진다. (ADM-02)
 - 탈퇴한 사용자(`users.status = withdrawn`)는 자기 정보를 고칠 수 없다: `users`의 닉네임·프로필 사진, 트레이너 프로필·장르·사업자 정보 모두. (AUTH-07)
+- 탈퇴 처리(팀장 결정 2026-12-22, #169 T1~T8. 보관 기간은 PM 답 대기 #169 P1): 서버 함수 `delete-account`가 부른 본인(`student`·`trainer`, `active`)만 탈퇴시킨다. 클라이언트는 탈퇴 관련 값을 직접 쓰지 않는다. DB 쪽은 한 트랜잭션이다. (AUTH-07, AUTH-08)
+  - `users.status = withdrawn`, `user_account_records.withdrawn_at = 지금`, `purge_after` = 탈퇴 시각의 6개월 뒤 같은 날짜·시각(Asia/Seoul, 그 달에 없는 날짜면 그 달 마지막 날). `user_account_records` 행이 없으면 만든다.
+  - 그 사용자가 올린 `videos` 모두(용도 무관)의 `purge_after`를 위 값과 기존 값 중 빠른 날로 둔다(5장).
+  - 끝나지 않은 수강권(`waiting_schedule`·`active`)을 끝낸다: 학생이면 자기 수강권, 트레이너면 자기 학생들의 수강권. `status = ended`, `end_reason = withdrawn`(새 enum 값, 다이어그램에는 코드 PR의 마이그레이션과 함께 더한다). 그 수강권의 아직 시작하지 않은 `scheduled` 회차는 `canceled`. 그 수강권의 연습 영상 `purge_after`는 종료 + 1년(종료일 = 탈퇴 시각)과 그 영상의 기존 값 중 빠른 날이다(5장 "두 날짜 중 빠른 날"). 학생이 탈퇴했으면 바로 위에서 정한 탈퇴 값이 기존 값이라 탈퇴 값이 남는다. 트레이너가 탈퇴해도 학생이 올린 연습 영상에 트레이너의 탈퇴 값은 쓰지 않는다(탈퇴 규칙은 올린 사람 기준, 5장). 단체 채팅방 참여 행은 기존 트리거대로 `ticket_ended`가 된다(메시지는 그대로 "탈퇴한 사용자", 2026-12-11 결정 (8)). 그룹 수강권(`group_class_id` 있음)과 그룹 반 회차는 #169 범위 밖이다. 파일럿 수강권은 1:1(`private`)뿐이므로(2026-12-11 #82 결정 (2)·(7)) 한 학생 탈퇴로 그룹 회차를 취소할지는 그룹 반을 만드는 이슈에서 정하고, #169는 그룹 반 회차를 바꾸지 않는다. 결제한 수강권 처리(환불)는 결제를 붙일 때 `docs/prd.md` 결정 필요 3·환불 규칙과 함께 정한다.
+  - 그 사용자의 `push_tokens`를 모두 지우고, 모든 기기의 로그인 세션을 끝낸다.
+  - 지우지 않는 것(삭제일까지): `auth.users`·`auth.identities`, `users`(닉네임·사진), 프로필 사진 파일(`profile-images`), Mux 영상, 숙제·제출·피드백, 채팅 참여 행·메시지, 수강 관계. 보관 중 다른 사람에게는 "탈퇴한 사용자"로 보인다.
+  - 탈퇴한 트레이너는 트레이너 찾기(S-20)에 나오지 않고 S-01은 '볼 수 없음'이다(링크 진입은 이미 `find_trainer_by_link_slug`가 막음).
+  - 삭제일이 지난 뒤 실제로 지우는 배치(계정·`public` 행·Storage 사진·Mux 자산)는 후속 이슈다. 첫 `purge_after` 전에 만든다.
 - 정지(`suspended`)된 트레이너의 프로필은 본인, 운영자, 그 트레이너와 수강 관계(`enrollments`)가 있는 학생만 본다. 프로필 화면(S-01)에 함께 나오는 장르(`trainer_genres`)와 판매 중인 상품(`lesson_products`)도 같은 기준이다. (ADM-02)
 - 프로필 영상은 3개까지다. (TRN-07)
 - `trainer_profile_videos` (TRN-07, ADM-02, AUTH-07)

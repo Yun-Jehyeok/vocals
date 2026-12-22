@@ -303,7 +303,7 @@ docs/
   - 요청 범위는 `EMAIL`만. 이름은 요청하지 않는다. 닉네임은 C-05에서 사용자가 쓴다. Apple은 이름·이메일을 첫 로그인 때만 주지만 앱이 둘 다 쓰지 않으므로 문제가 없다. 이메일("이메일 가리기"면 `@privaterelay.appleid.com`)은 `auth.users`에만 남고 앱·`public` 테이블은 읽거나 저장하지 않는다. 사용자에게 메일을 보내지 않으므로 Apple 개인 메일 중계 등록은 하지 않는다.
   - 버튼은 `AppleAuthentication.isAvailableAsync()`가 true인 iOS에서만 보인다. Android에는 없다(AUTH-01).
   - 같은 사람이 카카오와 애플로 따로 로그인하면 계정이 둘이 된다. 연결 화면은 없다. Supabase 자동 연결(같은 확인된 이메일)은 기본값 그대로.
-  - 탈퇴(AUTH-07) 때 Apple 토큰 취소(지침 5.1.1(v))는 탈퇴 기능과 함께 출시 전에 한다. 그때 Apple 비공개 키(.p8)와 Supabase Secret Key가 필요해진다.
+  - 탈퇴(AUTH-07) 때 Apple 토큰 취소(지침 5.1.1(v), Apple "Offering account deletion in your app": Sign in with Apple을 쓰는 앱은 REST API로 토큰을 취소한다). 신원 토큰(identity token)으로는 취소할 수 없고 `authorizationCode`를 서버에서 교환한 refresh token이 필요하다. 방식(팀장 결정 2026-12-22, #169 T1·T2): 탈퇴 때 앱이 기기 애플 확인 창을 다시 띄워 새 `authorizationCode`를 받아 `delete-account`에 넘기고, 서버가 `https://appleid.apple.com/auth/token`으로 교환한 뒤 바로 `/auth/revoke`로 취소한다. refresh token은 저장하지 않는다. `client_id`는 `com.bbak.vocals`, `client_secret`은 서버가 만드는 ES256 JWT(Team ID·Key ID·.p8). 필요한 값은 Edge Function 비밀값 `APPLE_TEAM_ID`·`APPLE_KEY_ID`·`APPLE_PRIVATE_KEY`(PM이 Apple 개발자 계정에서 Sign in with Apple을 켠 키를 만들어 넣음). Supabase 대시보드의 Apple Secret Key(OAuth)는 여전히 비워 둔다. 비밀값이 없거나(Apple 계정 전, Expo Go `host.exp.Exponent`) 취소가 실패해도 탈퇴는 진행하고 함수 로그에 남긴다. 사용자가 애플 확인 창을 취소하면 탈퇴하지 않는다.
   - PM 설정: Supabase 대시보드 → Authentication → Sign In / Providers → Apple 켜기 → Client IDs에 `com.bbak.vocals`. 테스트 프로젝트에는 아이폰 Expo Go 확인용 `host.exp.Exponent`도 넣는다(Apple 개발자 계정 없이 확인 가능, 팀장 결정 2026-12-22 #163 T3). 운영 프로젝트에는 `com.bbak.vocals`만. 네이티브 로그인만 쓰므로 Secret Key(OAuth)는 비워 둔다.
 - **앱 scheme**: `vocals`. 돌아오는 주소는 `vocals://auth/callback`.
 - **Supabase Auth Redirect URLs**(대시보드 Authentication → URL Configuration)
