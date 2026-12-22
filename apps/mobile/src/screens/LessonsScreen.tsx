@@ -1,8 +1,10 @@
-// S-13 숙제 목록(레슨 탭, HW-11, design S-13): 제목 "레슨" → 숙제 / 일정 → 트레이너 칩(전체·트레이너 이름)
-// → 미제출(마감 지남 → 마감 임박 → 마감 가까운 순) / 제출됨. 숙제를 누르면 S-14. '일정' 보기는 "준비 중" 안내(이슈 #63).
+// 레슨 탭(design S-13·S-10): 제목 "레슨" → 숙제 / 일정 → 트레이너 칩(전체·트레이너 이름) → 고른 보기.
+// S-13 숙제(HW-11): 미제출(마감 지남 → 마감 임박 → 마감 가까운 순) / 제출됨. 숙제를 누르면 S-14.
+// S-10 일정(#179, SCH-09): 같은 탭 안의 보기(결정 T1). 칩은 두 보기가 함께 쓰고 오가도 유지된다.
+// 고른 보기는 학생 화면 틀(StudentShell)에 남는다. S-11에서 돌아오거나 탭을 다시 열면 일정을 다시 읽는다.
 import { formatSeoulDate } from "@vocals/shared";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStudent } from "../account/AccountProvider";
@@ -14,11 +16,13 @@ import { Skeleton, SkeletonBlock } from "../components/Skeleton";
 import { StateView } from "../components/StateView";
 import type { MyHomework } from "../data/student";
 import { loadMyHomeworks } from "../data/student";
+import { loadMyTrainers } from "../data/studentSchedule";
 import { markUserRequest } from "../lib/loadingClock";
-import { showPreparing } from "../lib/preparing";
 import { useLoader, useSkeleton } from "../lib/useLoader";
+import { useLessonsView } from "../navigation/StudentShell";
 import { colors, radii, spacing, typography } from "../theme";
 import { HomeworkRow } from "./HomeScreen";
+import { ScheduleBody, nearEnd, useStudentSchedule } from "./ScheduleView";
 
 export function LessonsScreen() {
   const student = useStudent();
@@ -30,17 +34,54 @@ export function LessonsScreen() {
     async () => {
       if (!client || !studentId) throw new Error("no client");
       const now = new Date();
-      return { now, homeworks: await loadMyHomeworks(client, studentId, now) };
+      const [homeworks, trainers] = await Promise.all([
+        loadMyHomeworks(client, studentId, now),
+        // 칩에 쓰는 수강 트레이너. 못 읽으면 숙제를 낸 트레이너만 칩으로 둔다
+        loadMyTrainers(client, studentId).catch(() => []),
+      ]);
+      return { now, homeworks, trainers };
     },
     `${Boolean(client)}:${studentId}`,
   );
   const showSkeleton = useSkeleton(loader.state);
   const [trainerId, setTrainerId] = useState<string | null>(null);
+  const [view, setView] = useLessonsView();
+  const schedule = useStudentSchedule(studentId, trainerId, view === "schedule");
+  const [pulling, setPulling] = useState(false);
+
+  // S-11·S-14에서 돌아오면 일정을 다시 읽는다(#178의 시간 변경·취소가 바로 보이게). 처음 열 때는 위 읽기가 한다
+  const firstFocus = useRef(true);
+  const latest = useRef({ view, refresh: schedule.refresh });
+  useEffect(() => {
+    latest.current = { view, refresh: schedule.refresh };
+  });
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      if (latest.current.view === "schedule") void latest.current.refresh();
+    }, []),
+  );
 
   const data = loader.state.status === "ready" ? loader.state.data : null;
   const all = data ? [...data.homeworks.pending, ...data.homeworks.submitted] : [];
-  // 칩: 숙제를 낸 트레이너(처음 나온 순서)
-  const trainers = [...new Map(all.map((h) => [h.trainer_id, h.trainer_name])).entries()];
+  // 칩: 숙제 보기는 숙제를 낸 트레이너(처음 나온 순서, S-13), 일정 보기는 수강 트레이너 + 숙제를 낸 트레이너(S-10).
+  // 고른 트레이너는 어느 보기에서도 칩으로 남는다(결정 T1)
+  const homeworkTrainers = new Map(all.map((h) => [h.trainer_id, h.trainer_name]));
+  const scheduleTrainers = new Map([
+    ...(data?.trainers ?? []).map((t) => [t.id, t.name] as const),
+    ...homeworkTrainers,
+  ]);
+  const chipSource = view === "schedule" ? scheduleTrainers : homeworkTrainers;
+  if (trainerId !== null && !chipSource.has(trainerId)) {
+    const name = scheduleTrainers.get(trainerId);
+    if (name !== undefined) chipSource.set(trainerId, name);
+  }
+  const trainers = [...chipSource.entries()];
+  // 일정 보기는 수강 트레이너가 둘 이상일 때만 칩 줄을 그린다(design S-10)
+  const showChips = view === "schedule" ? trainers.length >= 2 : trainers.length > 0;
   const byTrainer = (h: MyHomework) => trainerId === null || h.trainer_id === trainerId;
   const pending = data ? data.homeworks.pending.filter(byTrainer) : [];
   const submitted = data ? data.homeworks.submitted.filter(byTrainer) : [];
@@ -49,14 +90,31 @@ export function LessonsScreen() {
     router.push(`/homework/${h.id}`);
   };
 
+  const onRefresh = async () => {
+    setPulling(true);
+    try {
+      await (view === "schedule"
+        ? Promise.all([loader.refresh(), schedule.refresh()])
+        : loader.refresh());
+    } finally {
+      setPulling(false);
+    }
+  };
+
   return (
     <ScrollView
+      // 보기를 바꾸면 스크롤은 맨 위(design #179 진입·전환)
+      key={view}
       style={styles.screen}
       contentContainerStyle={[
         styles.content,
         { paddingTop: insets.top + spacing.space4, paddingBottom: spacing.space8 },
       ]}
-      refreshControl={<RefreshControl refreshing={loader.refreshing} onRefresh={loader.refresh} />}
+      refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void onRefresh()} />}
+      onScroll={(e) => {
+        if (view === "schedule" && nearEnd(e)) schedule.loadMore();
+      }}
+      scrollEventThrottle={100}
     >
       <Text accessibilityRole="header" style={styles.title}>
         레슨
@@ -66,12 +124,13 @@ export function LessonsScreen() {
           { key: "homework", label: "숙제" },
           { key: "schedule", label: "일정" },
         ]}
-        selectedKey="homework"
+        selectedKey={view}
         onSelect={(key) => {
-          if (key === "schedule") showPreparing("일정 보기");
+          markUserRequest();
+          setView(key);
         }}
       />
-      {trainers.length > 0 ? (
+      {showChips ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -93,7 +152,9 @@ export function LessonsScreen() {
         </ScrollView>
       ) : null}
 
-      {loader.state.status === "loading" ? (
+      {view === "schedule" ? (
+        <ScheduleBody schedule={schedule} />
+      ) : loader.state.status === "loading" ? (
         showSkeleton ? (
           <Skeleton style={styles.sections}>
             {["미제출", "제출됨"].map((title) => (
@@ -120,6 +181,8 @@ export function LessonsScreen() {
           title="아직 받은 숙제가 없어요"
           description="레슨이 끝나면 트레이너가 숙제를 올려요. 숙제가 오면 알림으로 알려 드려요."
         />
+      ) : pending.length === 0 && submitted.length === 0 ? (
+        <StateView icon="inbox" title="이 트레이너에게 받은 숙제가 없어요" />
       ) : (
         <View style={styles.sections}>
           {pending.length > 0 ? (

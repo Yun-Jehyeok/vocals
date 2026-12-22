@@ -2,6 +2,7 @@
 // S-04: 인사말 → 재결제 배너(PAY-07) → 다가오는 레슨(SCH-09) → 해야 할 숙제(HW-11) → 새로 온 피드백(NOTI-02).
 // 빈 화면 두 가지(design S-04, #63): 세 섹션이 모두 비었을 때 끝나지 않은 수강권이 있으면 '일정 대기',
 // 수강권이 모두 ended면 '수강권 모두 끝남'. 범위 밖 화면으로 가는 줄·버튼은 "준비 중" 안내만(이슈 #63).
+// #179: 다가오는 레슨 줄 → 그 회차 S-11(/lesson/<id>), "일정 전체 보기" → 레슨 탭 일정 보기(S-10).
 import {
   findTrainerLinkSlug,
   formatSeoulDate,
@@ -39,7 +40,7 @@ import { dueLabel, lessonTypeLabel, relativeTime, ticketName } from "../lib/form
 import { markUserRequest } from "../lib/loadingClock";
 import { showPreparing } from "../lib/preparing";
 import { useLoader, useSkeleton } from "../lib/useLoader";
-import { useGoToTab, useStudentData } from "../navigation/StudentShell";
+import { useGoToTab, useOpenLessons, useStudentData } from "../navigation/StudentShell";
 import { useAskPushPermission } from "../push/usePush";
 import { colors, radii, sizes, spacing, typography, withWeight } from "../theme";
 
@@ -221,6 +222,7 @@ function HomeContent({
 }) {
   const router = useRouter();
   const goToTab = useGoToTab();
+  const openLessons = useOpenLessons();
   const mode = emptyMode(home);
   const pending = home.homeworks.ok ? home.homeworks.data.pending : [];
   const dueToday = pending.filter(
@@ -264,9 +266,7 @@ function HomeContent({
         <SectionHeader
           title="다가오는 레슨"
           action={
-            mode
-              ? undefined
-              : { label: "일정 전체 보기", onPress: () => showPreparing("일정 화면") }
+            mode ? undefined : { label: "일정 전체 보기", onPress: () => openLessons("schedule") }
           }
         />
         {mode === "waiting" && home.tickets.ok ? (
@@ -292,7 +292,10 @@ function HomeContent({
               <Pressable
                 key={lesson.id}
                 accessibilityRole="button"
-                onPress={() => showPreparing("레슨 화면")}
+                onPress={() => {
+                  markUserRequest();
+                  router.push(`/lesson/${lesson.id}` as Href);
+                }}
                 style={({ pressed }) => [
                   styles.row,
                   i > 0 && styles.rowDivider,
@@ -327,7 +330,7 @@ function HomeContent({
       <View style={styles.section}>
         <SectionHeader
           title="해야 할 숙제"
-          action={mode ? undefined : { label: "전체 보기", onPress: () => goToTab("lessons") }}
+          action={mode ? undefined : { label: "전체 보기", onPress: () => openLessons("homework") }}
         />
         {mode === "waiting" ? (
           <EmptyLine text="지금 해야 할 숙제가 없어요. 레슨이 끝나면 트레이너가 숙제를 올려요." />
