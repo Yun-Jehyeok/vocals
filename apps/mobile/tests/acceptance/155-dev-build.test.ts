@@ -270,6 +270,7 @@ describe("#155 expo-dev-client 의존성 — NFR-01 (완료 조건 7)", () => {
     delete deps["expo-apple-authentication"];
     // #164 T1 A(EAS Update)로 더해지는 한 줄. 그 버전은 164-pilot-build.test.ts(QA)
     delete deps["expo-updates"];
+    // (QA 2026-12-22) main(#164) merge 3526163 뒤 확인: #163·#164 두 delete 줄 모두 맞다
     expect({ dependencies: deps, devDependencies: p.devDependencies }).toEqual(BASELINE_DEPS);
   });
 

@@ -932,10 +932,11 @@ describe("#150 의존성·설정 — HW-08 (팀장 결정 2026-12-21 (2))", () =
   });
 
   // expo-image-picker 권한 문구는 #164(HW-09 [새로 촬영])가 바꾼다 → 164-pilot-build.test.ts
+  // #163(2026-12-22 PM 결정)으로 expo-apple-authentication 플러그인이 더해진다. 163-app.test.tsx가 본다(QA)
   it("HW-08 app.json의 다른 plugins 항목은 main 그대로다(expo-image-picker는 이름만)", () => {
     const name = (p: unknown) => (Array.isArray(p) ? p[0] : p);
     const rest = (appJson().expo?.plugins ?? []).filter(
-      (p) => name(p) !== "react-native-compressor",
+      (p) => !["react-native-compressor", "expo-apple-authentication"].includes(String(name(p))),
     );
     expect(rest.map((p) => (name(p) === "expo-image-picker" ? name(p) : p))).toEqual(
       BASELINE_PLUGINS.map((p) => (name(p) === "expo-image-picker" ? name(p) : p)),
