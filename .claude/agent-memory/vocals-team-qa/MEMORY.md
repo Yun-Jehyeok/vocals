@@ -180,3 +180,5 @@
 - 고정 목록을 쓰는 기존 인수 테스트: 28-schema-seed enum 목록, 73-attendance-function 함수별 비밀값, 148 공개 범위 id. enum·함수 비밀값·공개 판정을 바꾸는 이슈는 인수 테스트를 쓸 때 셋을 같이 고친다(#169).
 - 앱 렌더 테스트의 findByText(…, {exact:false})는 단계 제목과 머리 문장에 둘 다 걸리기 쉽다. 앵커(^…$) 정규식으로 찾는다(#169).
 - merge 커밋에서 인수 테스트가 바뀌면 acceptance-guard는 그 파일을 실제로 바꾼 Acceptance: qa 커밋만 인정한다. 확인 주석 한 줄을 넣어 커밋한다. pnpm check는 test 실패 시 check:harness를 돌리지 않으니 따로 돌린다(#163).
+- 참조 구현으로 인수 테스트를 검증할 때 /tmp 복사본이라도 supabase/migrations·functions 경로는 훅이 막는다. 구현은 /tmp/…/ref에 두고 복사본 fixture의 CORE_PATH만 바꾼다. 준비 데이터 행 개수는 트리거가 더 만드니 beforeAll에서 읽어 비교한다(#172).
+- git push -q는 출력이 없다. 푸시 뒤 git fetch로 원격을 확인하고 이미 올라간 커밋은 amend하지 않는다. 루트 pnpm check는 약 15분이라 /tmp로 출력을 보내 백그라운드로 돌린다(#172).
