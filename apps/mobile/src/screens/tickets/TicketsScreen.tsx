@@ -95,16 +95,12 @@ export function TicketsScreen() {
           description="트레이너가 일정을 입력하면 수강권이 생겨요."
         />
       ) : (
-        <ScrollView
-          // 칩을 바꾸면 스크롤은 맨 위(design #180 진입·전환)
-          key={selected ?? "all"}
-          style={styles.fill}
-          contentContainerStyle={[styles.content, safeBottom]}
-        >
+        <>
           {trainers.length >= 2 ? (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
+              style={styles.chipBar}
               contentContainerStyle={styles.chips}
             >
               <FilterChip
@@ -122,27 +118,34 @@ export function TicketsScreen() {
               ))}
             </ScrollView>
           ) : null}
-          {current.length > 0 ? (
-            <View style={styles.section}>
-              <SectionHeader title="듣고 있는 수강권" count={current.length} />
-              <Card style={styles.listCard}>
-                {current.map((t, i) => (
-                  <TicketRow key={t.id} ticket={t} divider={i > 0} onPress={() => open(t)} />
-                ))}
-              </Card>
-            </View>
-          ) : null}
-          {ended.length > 0 ? (
-            <View style={styles.section}>
-              <SectionHeader title="끝난 수강권" />
-              <Card style={styles.listCard}>
-                {ended.map((t, i) => (
-                  <TicketRow key={t.id} ticket={t} divider={i > 0} onPress={() => open(t)} />
-                ))}
-              </Card>
-            </View>
-          ) : null}
-        </ScrollView>
+          <ScrollView
+            // 칩을 바꾸면 스크롤은 맨 위(design #180 진입·전환)
+            key={selected ?? "all"}
+            style={styles.fill}
+            contentContainerStyle={[styles.content, safeBottom]}
+          >
+            {current.length > 0 ? (
+              <View style={styles.section}>
+                <SectionHeader title="듣고 있는 수강권" count={current.length} />
+                <Card style={styles.listCard}>
+                  {current.map((t, i) => (
+                    <TicketRow key={t.id} ticket={t} divider={i > 0} onPress={() => open(t)} />
+                  ))}
+                </Card>
+              </View>
+            ) : null}
+            {ended.length > 0 ? (
+              <View style={styles.section}>
+                <SectionHeader title="끝난 수강권" />
+                <Card style={styles.listCard}>
+                  {ended.map((t, i) => (
+                    <TicketRow key={t.id} ticket={t} divider={i > 0} onPress={() => open(t)} />
+                  ))}
+                </Card>
+              </View>
+            ) : null}
+          </ScrollView>
+        </>
       )}
     </View>
   );
@@ -164,8 +167,9 @@ function ListSkeleton() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surfaceSunken },
   fill: { flex: 1 },
-  content: { paddingHorizontal: spacing.screenX, paddingTop: spacing.space3, gap: spacing.space6 },
-  chips: { gap: spacing.space2 },
+  content: { paddingHorizontal: spacing.screenX, paddingTop: spacing.space4, gap: spacing.space6 },
+  chipBar: { flexGrow: 0 },
+  chips: { gap: spacing.space2, paddingTop: spacing.space3, paddingHorizontal: spacing.screenX },
   section: { gap: spacing.space3 },
   sectionTitle: { ...typography.title2, color: colors.ink },
   listCard: { paddingVertical: 0, gap: 0 },

@@ -131,17 +131,15 @@ function Detail({ detail, now }: { detail: TicketDetail; now: Date }) {
         </View>
       </View>
 
-      <View style={styles.block}>
-        <Card style={styles.infoCard}>
-          <InfoRow label="트레이너" value={ticket.trainer_name} divider={false} />
-          <InfoRow label="남은 횟수" value={ticketCounts(ticket)} divider />
-          <InfoRow label="유효기간" value={`${yearDate(ticket.valid_until)}까지`} divider />
-          {ended && ticket.end_reason ? (
-            <InfoRow label="종료 이유" value={END_REASON_TEXT[ticket.end_reason]} divider />
-          ) : null}
-        </Card>
-        {note ? <InfoNote text={note} /> : null}
-      </View>
+      <Card style={styles.infoCard}>
+        <InfoRow label="트레이너" value={ticket.trainer_name} divider={false} />
+        <InfoRow label="남은 횟수" value={ticketCounts(ticket)} divider />
+        <InfoRow label="유효기간" value={`${yearDate(ticket.valid_until)}까지`} divider />
+        {ended && ticket.end_reason ? (
+          <InfoRow label="종료 이유" value={END_REASON_TEXT[ticket.end_reason]} divider />
+        ) : null}
+      </Card>
+      {note ? <InfoNote text={note} /> : null}
 
       {ended ? null : (
         <View style={styles.section}>
@@ -256,12 +254,11 @@ function DetailSkeleton() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surfaceSunken },
   fill: { flex: 1 },
-  content: { paddingHorizontal: spacing.screenX, paddingTop: spacing.space6, gap: spacing.space6 },
-  header: { gap: spacing.space2 },
+  content: { paddingHorizontal: spacing.screenX, paddingTop: spacing.space4, gap: spacing.space6 },
+  header: { gap: spacing.space3 },
   title: { ...typography.title1, color: colors.ink },
   metaLine: { flexDirection: "row", alignItems: "center", gap: spacing.space2 },
   metaText: { ...typography.caption, color: colors.inkMuted },
-  block: { gap: spacing.space3 },
   infoCard: { padding: 0, gap: 0 },
   section: { gap: spacing.space3 },
   bodyMuted: { ...typography.body, color: colors.inkMuted },
