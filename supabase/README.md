@@ -8,7 +8,7 @@
 - `tests/` — 권한(RLS)·스키마 테스트와 로컬 DB용 Supabase shim
 - `tests/acceptance/` — 이슈별 인수 테스트. QA만 쓴다(아래 "인수 테스트")
 - `scripts/` — 로컬 DB 명령, ERD 드리프트 센서
-- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81), `set-fixed-schedule`(고정 일정 입력과 파일럿 수강권 발급, 이슈 #82), `create-video-upload`·`video-playback`·`mux-webhook`(영상 업로드·재생, Mux, 이슈 #76), `open-direct-chat`·`send-message`(1:1 대화 열기·메시지 보내기, 이슈 #84), 푸시 함수(이슈 #85), `scheduled-pushes`(예약 작업이 부르는 출결 미체크 알림·빠진 푸시 보내기, 이슈 #149), `delete-account`(앱 안 탈퇴, 이슈 #169)가 있다. `functions/_shared/`는 여러 함수가 함께 쓰는 코드다(Mux·푸시·애플 토큰 취소). 배포는 PM이 한다(아래 "서버 함수 배포").
+- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81), `set-fixed-schedule`(고정 일정 입력과 파일럿 수강권 발급, 이슈 #82), `manage-session`(회차 시간 변경·회차 취소·보강 만들기, 이슈 #178), `create-video-upload`·`video-playback`·`mux-webhook`(영상 업로드·재생, Mux, 이슈 #76), `open-direct-chat`·`send-message`(1:1 대화 열기·메시지 보내기, 이슈 #84), 푸시 함수(이슈 #85), `scheduled-pushes`(예약 작업이 부르는 출결 미체크 알림·빠진 푸시 보내기, 이슈 #149), `delete-account`(앱 안 탈퇴, 이슈 #169)가 있다. `functions/_shared/`는 여러 함수가 함께 쓰는 코드다(Mux·푸시·애플 토큰 취소). 배포는 PM이 한다(아래 "서버 함수 배포").
 
 ## 로컬 DB
 
@@ -149,6 +149,7 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
 | `complete-signup`       | `functions/complete-signup/`       | 로그인했고 `users` 행이 없는 사람을 가입시킨다. `users`·`user_account_records`(`identity_key` 비움), 트레이너면 `trainer_profiles`(`pending`)·`trainer_business_profiles`(정산 칸 비움)를 한 트랜잭션으로 쓴다. 역할은 `student`·`trainer`만 받는다(AUTH-02, AUTH-03·AUTH-04 파일럿 예외, AUTH-06, 이슈 #79).                                                                                                                                                                                                                                                                                                         |
 | `join-trainer-link`     | `functions/join-trainer-link/`     | 활성 학생이 `link_slug`만 보내면 `approved`·`is_pilot` 트레이너와의 수강 관계(`enrollments`, `trainer_link`·`pilot_free = true`)를 만든다. 이미 있으면 바꾸지 않고 `already_enrolled`. 볼 수 없는 트레이너는 모두 `link_unavailable`, `approved`이지만 파일럿이 아니면(`is_pilot = false`) `not_pilot`. 수강권은 만들지 않는다(PLT-02, PLT-03, PAY-04, TRN-02, AUTH-02, 이슈 #81). 새 마이그레이션 없음.                                                                                                                                                                                                              |
 | `set-fixed-schedule`    | `functions/set-fixed-schedule/`    | 트레이너가 1:1 고정 일정을 넣는다. 파일럿 첫 수강권 발급(상품·결제 없음, 0원, `active`)과 첫 일정, 결제한 `waiting_schedule` 1:1 정기권의 첫 일정, `active` 1:1 정기권의 일정 수정(아직 하지 않은 회차만 지우고 다시 만듦)을 모드마다 한 트랜잭션으로 쓰고 학생 알림 행(`schedule_set`·`schedule_changed`)을 만들고, 트랜잭션이 끝난 뒤 푸시로 보낸다(#85, 실패해도 결과는 그대로)(PLT-03, PLT-04, PLT-05, SCH-01, SCH-04, PAY-05, 이슈 #82).                                                                                                                                                                         |
+| `manage-session`        | `functions/manage-session/`        | 트레이너가 자기 회차의 시간을 바꾸거나(`ends_at`은 원래 길이만큼), 회차를 취소하거나(사전 취소: 미체크 참여 행 `pre_canceled`·`canceled_by = trainer`, 차감 없음, 숙제가 붙은 회차는 `has_homework`), 끝나지 않은 수강권에 보강 회차(`makeup`)와 참여 행을 하나 만든다(보강 가능 횟수 = 남은 횟수 − 예정 미체크 참여 행). 시간 변경·취소 대상은 시작 전·`scheduled`·차감 없는 회차. 동작마다 한 트랜잭션으로 쓰고 학생 알림 행(`schedule_changed`)을 만들고, 트랜잭션이 끝난 뒤 푸시로 보낸다(#85, 실패해도 결과는 그대로)(SCH-03, SCH-06, SCH-08, ATT-02, NOTI-02, 이슈 #178).                                       |
 | `create-video-upload`   | `functions/create-video-upload/`   | 예시 영상(탈퇴하지 않은 `approved`·`suspended` 트레이너)이나 연습 영상(그 숙제의 대상인 `active` 학생)의 `videos` 행(`uploading`, 연습 영상은 그 숙제 회차 참여 행의 수강권)을 만들고 Mux direct upload 주소를 돌려준다. Mux 업로드는 재생 정책 `signed`만, `passthrough` = `videos.id`, 화질 `basic`, `max_resolution_tier` `1080p`(Mux 허용 최저값, 이슈 #129), 요청 최상위 `cors_origin` `"*"`. 비밀값이 없으면 `not_configured`(HW-04, HW-06, HW-12, HW-14, NFR-03, NFR-04, 이슈 #76).                                                                                                                            |
 | `video-playback`        | `functions/video-playback/`        | 볼 수 있는 `ready` 영상(올린 사람, 예시 영상은 붙은 숙제의 대상 학생, 연습 영상은 제출된 숙제의 트레이너. 운영자 제외, `purge_after` 전)의 재생 주소와 1시간짜리 RS256 서명 토큰을 돌려준다. DB를 바꾸지 않고 Mux API를 부르지 않는다(HW-12, HW-14, NFR-04, 이슈 #76).                                                                                                                                                                                                                                                                                                                                                |
 | `mux-webhook`           | `functions/mux-webhook/`           | Mux 웹훅을 받아 `mux-signature`를 확인하고 `uploading` 행만 바꾼다. 자산 준비·길이 1~300초면 `ready`(+`duration_sec`·`storage_key`), 길이가 벗어나면 `failed`+Mux 자산 삭제, 오류·취소·시간 초과는 `failed`. **JWT 검사를 끄고 배포한다**(`config.toml`의 `[functions.mux-webhook] verify_jwt = false`)(HW-08, HW-09, NFR-04, 이슈 #76).                                                                                                                                                                                                                                                                              |
@@ -168,8 +169,8 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
   - `mux-webhook`: `MUX_WEBHOOK_SECRET`, `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`(길이가 벗어난 자산 삭제)
   - `purge-expired`(#172): `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`(자산 삭제)과 `CRON_SECRET`. Storage·Auth 관리 API에는 Supabase가 넣어 주는 `SUPABASE_SERVICE_ROLE_KEY`를 쓴다(이 함수만, 앱에는 없다).
   - 비밀값이 없으면 그 함수는 `not_configured`(HTTP 503)를 돌려주고 행을 만들거나 바꾸지 않는다. 대역(mock)으로 대신하지 않는다.
-- 푸시(#85)는 Expo 접근 토큰 `EXPO_ACCESS_TOKEN` 하나를 쓴다(`docs/tech-stack.md` 3.6). `send-pending-pushes`, `check-attendance`, `set-fixed-schedule`, `send-message`가 읽는다. PM이 대시보드 Secrets 화면에 넣는다(아래 "Expo 푸시 연결 (#85)").
-  - 없으면 `send-pending-pushes`는 `not_configured`(HTTP 503)를 돌려주고 아무것도 바꾸지 않는다. 다른 세 함수는 원래 작업만 하고 푸시를 건너뛴다(결과는 전과 같다).
+- 푸시(#85)는 Expo 접근 토큰 `EXPO_ACCESS_TOKEN` 하나를 쓴다(`docs/tech-stack.md` 3.6). `send-pending-pushes`, `check-attendance`, `set-fixed-schedule`, `manage-session`(#178), `send-message`가 읽는다. PM이 대시보드 Secrets 화면에 넣는다(아래 "Expo 푸시 연결 (#85)").
+  - 없으면 `send-pending-pushes`는 `not_configured`(HTTP 503)를 돌려주고 아무것도 바꾸지 않는다. 다른 함수는 원래 작업만 하고 푸시를 건너뛴다(결과는 전과 같다).
   - 푸시가 실패해도(Expo 오류·네트워크) 원래 작업은 성공이다. Expo가 `DeviceNotRegistered`로 거절한 기기 토큰 줄은 지운다.
 - 함수 로그에는 오류 종류(이름·SQLSTATE)만 남긴다. 요청 본문, 실명·생년월일·전화번호, 닉네임·사업자등록번호·사진 주소 같은 개인정보와 기기 토큰·알림 내용은 남기지 않는다.
 - 프로필 사진 버킷(`profile-images`)과 Storage 정책은 함수가 아니라 마이그레이션(`20261211090000_pilot_signup.sql`)이 만든다. `complete-signup`을 배포하기 전에 이 마이그레이션을 먼저 올린다(위 "테스트 프로젝트에 올리기").
@@ -177,6 +178,7 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
 - Mux 함수 셋(#76)을 배포하기 전에 마이그레이션 `20261212090000_video_upload_checks.sql`(숙제에는 `ready` 예시 영상만 붙이기, `submissions.question` 검사)을 먼저 올린다. 이미 있는 행은 검사하지 않는다.
 - `open-direct-chat`·`send-message`(#84)를 배포하기 전에 마이그레이션 `20261214090000_chat_group_rooms_and_realtime.sql`(참여 행 검사를 수강 관계로, `tickets` 트리거로 단체 채팅방 만들기·들어가기·`ticket_ended`, 기존 수강권 학생 한 번 채우기, `messages` Realtime 발행)을 먼저 올린다. 이 파일은 올릴 때 끝나지 않은 수강권이 있는 트레이너의 단체 채팅방과 참여 행을 만든다. 새 비밀값은 없다.
 - 푸시 함수(#85: `register-push-token`, `unregister-push-token`, `send-pending-pushes`와 다시 배포하는 `check-attendance`, `set-fixed-schedule`, `send-message`)를 배포하기 전에 마이그레이션 `20261215090000_push_notifications.sql`(`notification_pushes` 표, 숙제 대상 insert 뒤 `homework_created` 알림 트리거)을 먼저 올린다. 이 파일은 이미 있는 숙제 대상에는 알림을 만들지 않는다.
+- `manage-session`(#178)과 함께 마이그레이션 `20261222150000_session_time_change_server_only.sql`(트레이너가 회차 시간을 직접 바꾸던 정책 `lesson_sessions_update_trainer`를 지우고 `starts_at`·`ends_at` 컬럼 update 권한을 회수)을 올린다. 마이그레이션을 먼저 올리고 함수를 배포한다. 함수는 이 마이그레이션 없이도 돌지만, 올리지 않으면 클라이언트가 알림·유효기간 검사 없이 시간을 직접 바꿀 수 있는 길이 남는다. 새 비밀값은 없다(`EXPO_ACCESS_TOKEN`이 있으면 푸시를 보낸다).
 
 ### 준비물
 
@@ -197,6 +199,7 @@ supabase functions deploy check-attendance --project-ref lzymeasuarakudsbsvpt  #
 supabase functions deploy complete-signup --project-ref lzymeasuarakudsbsvpt   # 가입 배포(이슈 #79)
 supabase functions deploy join-trainer-link --project-ref lzymeasuarakudsbsvpt # 링크 합류 배포(이슈 #81)
 supabase functions deploy set-fixed-schedule --project-ref lzymeasuarakudsbsvpt # 고정 일정·파일럿 발급 배포(이슈 #82)
+supabase functions deploy manage-session --project-ref lzymeasuarakudsbsvpt     # 회차 시간 변경·취소·보강(이슈 #178)
 supabase functions deploy create-video-upload --project-ref lzymeasuarakudsbsvpt # 영상 업로드 만들기(이슈 #76)
 supabase functions deploy video-playback --project-ref lzymeasuarakudsbsvpt     # 영상 재생 토큰(이슈 #76)
 supabase functions deploy mux-webhook --project-ref lzymeasuarakudsbsvpt        # Mux 웹훅(이슈 #76). JWT 검사는 config.toml이 끈다
@@ -208,13 +211,13 @@ supabase functions deploy send-pending-pushes --project-ref lzymeasuarakudsbsvpt
 supabase functions deploy scheduled-pushes --project-ref lzymeasuarakudsbsvpt      # 예약 푸시(이슈 #149). JWT 검사는 config.toml이 끈다
 supabase functions deploy delete-account --project-ref lzymeasuarakudsbsvpt        # 앱 안 탈퇴(이슈 #169)
 supabase functions deploy purge-expired --project-ref lzymeasuarakudsbsvpt         # 보관 기간 뒤 삭제 배치(이슈 #172). JWT 검사는 config.toml이 끈다
-supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 열다섯 함수가 ACTIVE인지 확인
+supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 열여섯 함수가 ACTIVE인지 확인
 ```
 
 - `--project-ref`는 매번 `lzymeasuarakudsbsvpt`로 직접 적는다. 출력 첫머리나 대시보드 주소(`/project/lzymeasuarakudsbsvpt/functions`)의 ref가 다르면 멈춘다.
 - CLI 3.x가 `--project-ref`는 폐기 예정이니 `--remote=<ref>`를 쓰라고 경고해도 위 명령을 그대로 쓴다(경고일 뿐 배포는 된다).
 - Docker가 없으면 CLI가 파일을 올리고 서버에서 번들한다. 서버 번들러는 확장자를 추측하지 않으므로 `packages/shared`와 함수 폴더의 상대 import는 `.ts`까지 적는다(#73).
-- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/<함수 이름>`이다. 앱은 `supabase.functions.invoke("check-attendance", …)`·`supabase.functions.invoke("complete-signup", …)`·`supabase.functions.invoke("join-trainer-link", …)`·`supabase.functions.invoke("set-fixed-schedule", …)`·`supabase.functions.invoke("create-video-upload", …)`·`supabase.functions.invoke("video-playback", …)`·`supabase.functions.invoke("open-direct-chat", …)`·`supabase.functions.invoke("send-message", …)`·`supabase.functions.invoke("register-push-token", …)`·`supabase.functions.invoke("unregister-push-token", …)`·`supabase.functions.invoke("send-pending-pushes")`로 부른다. `mux-webhook`은 앱이 부르지 않고 Mux가 부른다.
+- 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/<함수 이름>`이다. 앱은 `supabase.functions.invoke("check-attendance", …)`·`supabase.functions.invoke("complete-signup", …)`·`supabase.functions.invoke("join-trainer-link", …)`·`supabase.functions.invoke("set-fixed-schedule", …)`·`supabase.functions.invoke("manage-session", …)`·`supabase.functions.invoke("create-video-upload", …)`·`supabase.functions.invoke("video-playback", …)`·`supabase.functions.invoke("open-direct-chat", …)`·`supabase.functions.invoke("send-message", …)`·`supabase.functions.invoke("register-push-token", …)`·`supabase.functions.invoke("unregister-push-token", …)`·`supabase.functions.invoke("send-pending-pushes")`로 부른다. `mux-webhook`은 앱이 부르지 않고 Mux가 부른다.
 - `mux-webhook`·`scheduled-pushes`·`purge-expired`는 레포 루트에서 배포해야 `supabase/config.toml`의 `verify_jwt = false`가 적용된다. 배포 뒤 대시보드 → Edge Functions → 그 함수 → Details에서 "Enforce JWT verification"이 꺼져 있는지 본다. 켜져 있으면 플래그를 붙여 다시 배포하지 말고 팀장에게 알린다. 다른 열두 함수는 켜져 있어야 한다.
 - 다시 배포하면 같은 이름의 함수가 새 코드로 바뀐다(DB는 바뀌지 않는다).
 
