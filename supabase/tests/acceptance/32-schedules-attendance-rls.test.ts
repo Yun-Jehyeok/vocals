@@ -2,7 +2,9 @@
 // (QA가 개발 전에 쓴다. 개발은 고치지 않는다. 틀렸다고 보면 `[질문] 받는 역할: QA`)
 //
 // 준비 데이터와 역할은 32-fixture.ts. 고정 일정·회차·출결은 서버(service_role)만 쓴다(팀장 결정 1).
-// 클라이언트가 직접 쓰는 것은 트레이너의 회차 시간 변경(starts_at·ends_at)뿐이다(팀장 결정 1·6).
+// 클라이언트가 직접 쓰는 것은 트레이너의 회차 시간 변경(starts_at·ends_at)뿐이었다(팀장 결정 1·6).
+// #178 결정 T1 A(추천안)로 회차 시간 변경도 서버 함수(manage-session)로 옮겨 클라이언트 직접 쓰기는 없다
+// (판정은 178-rls.test.ts·178-manage-session.test.ts). 아래 시간 변경 기대를 "차단"으로 고쳤다.
 // 학생은 자기 참여 행이 있는 회차와 자기 참여 행만 읽는다(팀장 결정 2).
 // 권한은 RLS 매트릭스(attempt)로, 컬럼 단위 쓰기는 attemptWrite(허용 짝과 함께)로 판정한다.
 import type { PGlite } from "@electric-sql/pglite";
@@ -350,13 +352,13 @@ describeRlsMatrix(
     },
     rows: [
       // 역할      테이블                               select   insert   update   delete
-      ["T1", "lesson_sessions:A2", "allow", "deny", "allow", "deny"],
+      ["T1", "lesson_sessions:A2", "allow", "deny", "deny", "deny"],
       ["T1", "lesson_sessions:A1 차감됨", "allow", "-", "deny", "-"],
       ["T1", "lesson_sessions:취소됨", "allow", "-", "deny", "-"],
-      ["T1", "lesson_sessions:R1 그룹", "allow", "-", "allow", "deny"],
+      ["T1", "lesson_sessions:R1 그룹", "allow", "-", "deny", "deny"],
       ["T1", "lesson_sessions:R1 참여 행 없음", "allow", "-", "-", "-"],
       ["T1", "lesson_sessions:학생C 지난 회차", "allow", "-", "-", "-"],
-      ["정지 T1", "lesson_sessions:A2 정지", "-", "-", "allow", "-"],
+      ["정지 T1", "lesson_sessions:A2 정지", "-", "-", "deny", "-"],
       ["탈퇴 T1", "lesson_sessions:A2 탈퇴", "-", "-", "deny", "-"],
       ["운영자", "lesson_sessions:A2", "allow", "deny", "deny", "deny"],
       ["운영자", "lesson_sessions:R1 참여 행 없음", "allow", "-", "-", "-"],
@@ -458,19 +460,9 @@ describe("#32 회차 만들기·지우기·시간 변경 — SCH-01, SCH-02, SCH
     expect(await attemptWrite(db, ACTORS.T1, deleteSession(LS.A3))).toBe("reject");
   });
 
-  it("SCH-03: T1 × scheduled·차감 없는 회차의 시간 변경 → 허용, 값이 바뀐다", async () => {
-    const rows = await withActor(db, ACTORS.T1, async (tx) => {
-      await tx.query(moveSession(LS.A2).sql, [LS.A2]);
-      return (
-        await tx.query<{ starts: string; ends: string }>(
-          `select to_char(starts_at at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') as starts,
-                  to_char(ends_at at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') as ends
-           from public.lesson_sessions where id = $1`,
-          [LS.A2],
-        )
-      ).rows;
-    });
-    expect(rows).toEqual([{ starts: "2026-12-01 20:00", ends: "2026-12-01 20:50" }]);
+  it("SCH-03: T1 × scheduled·차감 없는 회차의 시간 직접 변경 → 거부(#178 결정 T1, 서버 함수만), 서버는 허용", async () => {
+    expect(await attemptWrite(db, ACTORS.T1, moveSession(LS.A2))).toBe("reject");
+    expect(await attemptWrite(db, service, moveSession(LS.A2))).toBe("allow");
   });
 
   it("SCH-03·ATT-06: T1 × 차감된 참여 행이 있는 회차의 시간 변경 → 거부", async () => {
@@ -494,8 +486,10 @@ describe("#32 회차 만들기·지우기·시간 변경 — SCH-01, SCH-02, SCH
     expect(await attemptWrite(db, ACTORS.T1, moveSession(LS.A2, withdrawT1))).toBe("reject");
   });
 
-  it("ADM-02: 정지 T1 × 자기 회차 시간 변경 → 허용", async () => {
-    expect(await attemptWrite(db, ACTORS.T1, moveSession(LS.A2, suspendT1))).toBe("allow");
+  // #178 결정 T1: 정지 트레이너의 시간 변경도 서버 함수로 한다(178-manage-session.test.ts ADM-02)
+  it("ADM-02 SCH-03: 정지 T1 × 자기 회차 시간 직접 변경 → 거부(#178, 서버 함수만), 서버는 허용", async () => {
+    expect(await attemptWrite(db, ACTORS.T1, moveSession(LS.A2, suspendT1))).toBe("reject");
+    expect(await attemptWrite(db, service, moveSession(LS.A2, suspendT1))).toBe("allow");
   });
 
   it("SCH-03·ADM-07: T2·학생A·운영자 × T1 회차 시간 변경 → 거부", async () => {

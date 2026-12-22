@@ -230,13 +230,14 @@ describe("#32 판정 함수는 private 스키마에 있고 기존 판정을 다�
     },
   );
 
-  it("AUTH-07: lesson_sessions의 authenticated update 정책은 private.is_active_user로 탈퇴를 판정한다", async () => {
+  // #178 결정 T1 A(추천안): 트레이너 직접 시간 변경 정책(lesson_sessions_update_trainer)을 없앤다. 정책이 남아 있다면 탈퇴 판정을 해야 한다
+  // (없어졌는지는 178-rls.test.ts가 본다). 정책이 하나도 없어도 통과한다.
+  it("AUTH-07: lesson_sessions의 authenticated update 정책이 있다면 private.is_active_user로 탈퇴를 판정한다", async () => {
     const { rows } = await db.query<{ qual: string | null; with_check: string | null }>(
       `select qual, with_check from pg_policies
        where schemaname = 'public' and tablename = 'lesson_sessions' and cmd = 'UPDATE'
          and 'authenticated' = any(roles)`,
     );
-    expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       expect(`${row.qual ?? ""} ${row.with_check ?? ""}`).toMatch(/is_active_user/);
     }
