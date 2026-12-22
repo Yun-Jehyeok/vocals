@@ -1,5 +1,5 @@
 // StatusBadge(docs/design.md 3장): 높이 24, 좌우 8, 모서리 6, micro 12. 톤 5개. 글자 확대는 1.5배까지(1장 원칙 3).
-import type { StudentSessionStatus } from "@vocals/shared";
+import type { StudentSessionStatus, TicketHistoryStatus, TicketStatus } from "@vocals/shared";
 import { StyleSheet, Text, View } from "react-native";
 import { colors, radii, spacing, typography } from "../theme";
 
@@ -65,6 +65,27 @@ export function studentSessionBadge(
     case null:
       return null;
   }
+}
+
+/** 수강권 상태 배지(design 3장 수강권: 일정 대기 warning · 진행 중 primary · 종료 neutral) */
+export function ticketStatusBadge(status: TicketStatus): { label: string; tone: BadgeTone } {
+  switch (status) {
+    case "waiting_schedule":
+      return { label: "일정 대기", tone: "warning" };
+    case "active":
+      return { label: "진행 중", tone: "primary" };
+    case "ended":
+      return { label: "종료", tone: "neutral" };
+  }
+}
+
+/** 수강권 출결 내역 배지(design 3장 '수강권 출결 내역 (#180)'): 학생 일정 배지 + 예정(neutral) */
+export function ticketHistoryBadge(status: TicketHistoryStatus): {
+  label: string;
+  tone: BadgeTone;
+} {
+  if (status === "upcoming") return { label: "예정", tone: "neutral" };
+  return studentSessionBadge(status) as { label: string; tone: BadgeTone };
 }
 
 const styles = StyleSheet.create({

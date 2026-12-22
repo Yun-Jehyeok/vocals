@@ -15,3 +15,4 @@ export * from "./notification.ts";
 export * from "./withdrawal.ts";
 export * from "./schedule.ts";
 export * from "./session-change.ts";
+export * from "./ticket.ts";

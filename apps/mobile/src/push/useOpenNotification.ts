@@ -1,7 +1,7 @@
 // 알림을 열기(#85, NOTI-02, docs/screens.md C-06, design.md C-06 “볼 수 없는 알림”).
 // C-06 줄 누르기와 알림 푸시 누르기가 같은 동작을 한다:
 // 읽지 않은 알림이면 read_at을 채우고 → homework_created는 S-14, feedback_added는 S-16,
-// ticket_one_left·schedule_set·schedule_changed는 S-04(S-07이 생기기 전). 갈 곳을 볼 수 없거나(RLS로 0행)
+// ticket_one_left·schedule_set·schedule_changed는 payload.ticket_id의 S-07(#180 결정 T1). 갈 곳을 볼 수 없거나(RLS로 0행)
 // 모르는 type·payload면 이동하지 않고 “볼 수 없는 알림이에요”. 이때도 읽음 표시는 한다.
 // 트레이너(#149, ATT-04): attendance_unchecked는 T-12(/session/<session_id>). 그 밖의 종류는 읽음 표시 뒤 “볼 수 없는 알림이에요”.
 // 학생에게 attendance_unchecked(트레이너 알림)는 앱만 연다: 읽음 표시·이동·안내 모두 없다.
@@ -13,7 +13,8 @@ import { Alert } from "react-native";
 import { useStudent, useTrainer } from "../account/AccountProvider";
 import { useAuth } from "../auth/AuthProvider";
 import { destinationViewable, markNotificationRead } from "../data/notifications";
-import { useGoToTab, useStudentData } from "../navigation/StudentShell";
+import { useStudentData } from "../navigation/StudentShell";
+import { ticketPath } from "../screens/tickets/paths";
 
 export const NOT_VIEWABLE_TITLE = "볼 수 없는 알림이에요";
 
@@ -53,7 +54,6 @@ export function useOpenStudentNotification(): (n: OpenableNotification) => Promi
   const student = useStudent();
   const studentId = student?.me.id ?? null;
   const router = useRouter();
-  const goToTab = useGoToTab();
   const { changed } = useStudentData();
   return useCallback(
     async (n: OpenableNotification) => {
@@ -64,10 +64,6 @@ export function useOpenStudentNotification(): (n: OpenableNotification) => Promi
       const destination = notificationDestination(n.type, n.payload);
       if (!destination) {
         showNotViewable();
-        return;
-      }
-      if (destination.screen === "S-07") {
-        goToTab("home");
         return;
       }
       if (destination.screen === "T-12") return;
@@ -84,10 +80,12 @@ export function useOpenStudentNotification(): (n: OpenableNotification) => Promi
       router.push(
         (destination.screen === "S-14"
           ? `/homework/${destination.homework_id}`
-          : `/submission/${destination.submission_id}`) as Href,
+          : destination.screen === "S-07"
+            ? ticketPath(destination.ticket_id)
+            : `/submission/${destination.submission_id}`) as Href,
       );
     },
-    [client, studentId, router, goToTab, changed],
+    [client, studentId, router, changed],
   );
 }
 
