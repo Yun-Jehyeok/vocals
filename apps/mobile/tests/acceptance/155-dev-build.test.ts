@@ -88,8 +88,11 @@ describe("#155 app.json 번들 ID — NFR-01 (완료 조건 1)", () => {
     expect((appExpo().android as Json | undefined)?.package).toBe(BUNDLE_ID);
   });
 
-  it("NFR-01 ios에는 bundleIdentifier만, android에는 package·googleServicesFile 두 키만 있다(#158)", () => {
-    expect(Object.keys((appExpo().ios as Json | undefined) ?? {})).toEqual(["bundleIdentifier"]);
+  it("NFR-01 ios에는 bundleIdentifier만(#163 usesAppleSignIn은 163-app.test.tsx가 봄), android에는 package·googleServicesFile 두 키만 있다(#158)", () => {
+    const iosKeys = Object.keys((appExpo().ios as Json | undefined) ?? {}).filter(
+      (k) => k !== "usesAppleSignIn",
+    );
+    expect(iosKeys).toEqual(["bundleIdentifier"]);
     const android = (appExpo().android as Json | undefined) ?? {};
     expect(Object.keys(android).sort()).toEqual(["googleServicesFile", "package"]);
   });
@@ -125,7 +128,12 @@ describe("#155 app.json 번들 ID — NFR-01 (완료 조건 1)", () => {
 
 describe("#155 app.json 기존 값 그대로 — NFR-01 (완료 조건 2)", () => {
   it("NFR-01 ios·android·owner·extra(아래에서 따로 본다)를 뺀 expo 값이 main(b27305e)과 같다: name·slug·scheme·plugins 등, 새 키 없음", () => {
-    expect(omit(appExpo(), ["ios", "android", "owner", "extra"])).toEqual(BASELINE_EXPO);
+    // #163(2026-12-22 PM 결정)으로 expo-apple-authentication 플러그인이 더해진다. 163-app.test.tsx가 본다(QA)
+    const expo = omit(appExpo(), ["ios", "android", "owner", "extra"]);
+    expo.plugins = ((expo.plugins as unknown[]) ?? []).filter(
+      (p) => (Array.isArray(p) ? p[0] : p) !== "expo-apple-authentication",
+    );
+    expect(expo).toEqual(BASELINE_EXPO);
   });
 
   it("NFR-01 plugins에 expo-notifications·react-native-compressor가 그대로 있다", () => {
@@ -254,6 +262,8 @@ describe("#155 expo-dev-client 의존성 — NFR-01 (완료 조건 7)", () => {
     const p = pkg();
     const deps = { ...(p.dependencies ?? {}) };
     delete deps["expo-dev-client"];
+    // #163(2026-12-22 PM 결정)으로 expo-apple-authentication 한 줄이 더해진다. 그 줄은 163-app.test.tsx가 본다(QA)
+    delete deps["expo-apple-authentication"];
     expect({ dependencies: deps, devDependencies: p.devDependencies }).toEqual(BASELINE_DEPS);
     expect(Object.keys(p.dependencies ?? {})).not.toContain("expo-updates");
   });

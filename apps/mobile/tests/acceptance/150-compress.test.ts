@@ -919,6 +919,8 @@ describe("#150 의존성·설정 — HW-08 (팀장 결정 2026-12-21 (2))", () =
     delete deps["react-native-compressor"];
     // #155(2026-12-21 팀장 결정 (3))으로 더해지는 한 줄. 그 버전·다른 줄 고정은 155-dev-build.test.ts(QA)
     delete deps["expo-dev-client"];
+    // #163(2026-12-22 PM 결정)으로 expo-apple-authentication 한 줄이 더해진다. 그 줄은 163-app.test.tsx가 본다(QA)
+    delete deps["expo-apple-authentication"];
     expect({ dependencies: deps, devDependencies: p.devDependencies }).toEqual(BASELINE_DEPS);
   });
 
@@ -928,8 +930,12 @@ describe("#150 의존성·설정 — HW-08 (팀장 결정 2026-12-21 (2))", () =
   });
 
   it("HW-08 app.json의 다른 plugins 항목은 main 그대로다", () => {
+    // #163(2026-12-22 PM 결정)으로 expo-apple-authentication 플러그인이 더해진다. 163-app.test.tsx가 본다(QA)
     const rest = (appJson().expo?.plugins ?? []).filter(
-      (p) => (Array.isArray(p) ? p[0] : p) !== "react-native-compressor",
+      (p) =>
+        !["react-native-compressor", "expo-apple-authentication"].includes(
+          String(Array.isArray(p) ? p[0] : p),
+        ),
     );
     expect(rest).toEqual(BASELINE_PLUGINS);
   });
