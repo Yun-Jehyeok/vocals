@@ -13,4 +13,5 @@ export * from "./feedback.ts";
 export * from "./chat.ts";
 export * from "./notification.ts";
 export * from "./withdrawal.ts";
+export * from "./schedule.ts";
 export * from "./session-change.ts";

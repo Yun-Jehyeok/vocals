@@ -132,3 +132,18 @@ export function notificationWhen(at: string, now: Date): string {
   const year = seoulParts(at).year;
   return year === seoulParts(now).year ? `${date} ${time}` : `${year}년 ${date} ${time}`;
 }
+
+/**
+ * 학생 일정 날짜 “11월 26일 (목)”, 올해가 아니면 “2025년 11월 26일 (수)” (design #179 시각 글).
+ * 오늘도 “오늘”로 바꾸지 않는다(design SessionRow).
+ */
+export function scheduleDate(at: string, now: Date): string {
+  const date = formatSeoulDate(at);
+  const year = seoulParts(at).year;
+  return year === seoulParts(now).year ? date : `${year}년 ${date}`;
+}
+
+/** “오후 7:00 – 오후 7:50”: 시작·끝 모두 오전/오후를 붙인다(design #179 시각 글, S-10·S-11) */
+export function fullTimeRange(startsAt: string, endsAt: string): string {
+  return `${formatSeoulTime12(startsAt)} – ${formatSeoulTime12(endsAt)}`;
+}

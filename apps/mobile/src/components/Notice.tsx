@@ -1,6 +1,7 @@
 // 링크 공유 부품(docs/design.md 3장, #81): LinkBox · InfoNote.
 import { StyleSheet, Text, View } from "react-native";
 import { colors, radii, spacing, typography } from "../theme";
+import type { IconName } from "./Icon";
 import { Icon } from "./Icon";
 
 /**
@@ -18,11 +19,14 @@ export function LinkBox({ link }: { link: string }) {
   );
 }
 
-/** InfoNote: 오류가 아닌 도움 안내 상자. primary-soft, 모서리 10, 여백 12/16, info 20 + body primary-pressed. 닫기 없음 */
-export function InfoNote({ text }: { text: string }) {
+/**
+ * InfoNote: 오류가 아닌 도움 안내 상자. primary-soft, 모서리 10, 여백 12/16, info 20 + body primary-pressed. 닫기 없음.
+ * 아이콘은 바꿀 수 있다(S-11 채팅 안내는 message, #179)
+ */
+export function InfoNote({ text, icon = "info" }: { text: string; icon?: IconName }) {
   return (
     <View style={styles.note}>
-      <Icon name="info" size={20} color={colors.primaryPressed} />
+      <Icon name={icon} size={20} color={colors.primaryPressed} />
       <Text style={styles.noteText}>{text}</Text>
     </View>
   );
