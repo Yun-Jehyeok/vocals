@@ -369,7 +369,11 @@ function HomeContent({
               <Pressable
                 key={f.submission_id}
                 accessibilityRole="button"
-                onPress={() => showPreparing("피드백 화면")}
+                onPress={() => {
+                  // #176 줄을 누르면 그 제출의 S-16(피드백 보기)을 연다(HW-10, NOTI-02).
+                  markUserRequest();
+                  router.push(`/submission/${f.submission_id}`);
+                }}
                 style={({ pressed }) => [
                   styles.row,
                   i > 0 && styles.rowDivider,
