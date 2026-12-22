@@ -173,6 +173,11 @@ type WorldOptions = {
   allEnded?: boolean;
   /** H_ENDED의 종료 이유 덮어쓰기 */
   hEndReason?: EndReason;
+  /**
+   * 윤가람 트레이너가 탈퇴(#169, QA 추가): users.status = withdrawn, 끝나지 않은 윤가람 수강권은 ended·withdrawn(erd 3장).
+   * 학생에게 그 트레이너 프로필은 RLS로 보이지 않는다(trainer_profiles_select, trainer_profile_is_public).
+   */
+  trainer2Withdrawn?: boolean;
 };
 
 function user(uid: string, role: string, nickname: string): Row {
@@ -206,7 +211,10 @@ function profileRow(uid: string, name: string, slug: string, pilot: boolean): Ro
 function buildWorld(opts: WorldOptions = {}): Tables {
   const users: Row[] = [
     user(TRAINER, "trainer", "한소리닉"),
-    user(TRAINER2, "trainer", "윤가람닉"),
+    {
+      ...user(TRAINER2, "trainer", "윤가람닉"),
+      status: opts.trainer2Withdrawn ? "withdrawn" : "active",
+    },
     ...Object.entries(NICK).map(([uid, n]) => user(uid, "student", n)),
   ];
   const enrollment = (eid: string, sid: string, trainer: string, pilot: boolean): Row => ({
@@ -421,6 +429,12 @@ function buildWorld(opts: WorldOptions = {}): Tables {
 
   const enrollments: Row[] = [enrollment(E.H, ME, TRAINER, true)];
   if (!opts.noTickets && !opts.oneTrainer) enrollments.push(enrollment(E.Y, ME, TRAINER2, false));
+  if (opts.trainer2Withdrawn)
+    for (const t of tickets)
+      if (t.enrollment_id === E.Y && t.status !== "ended") {
+        t.status = "ended";
+        t.end_reason = "withdrawn";
+      }
   enrollments.push(enrollment(E.STRANGER, STRANGER, TRAINER, true));
 
   const notifications: Row[] =
@@ -521,6 +535,10 @@ function studentView(t: Tables, studentId: string): Tables {
   return {
     ...t,
     users: (t.users ?? []).filter((u) => u.id === studentId || u.role === "trainer"),
+    // trainer_profiles_select(#169): 탈퇴한 트레이너의 프로필은 수강 관계가 있는 학생에게도 보이지 않는다
+    trainer_profiles: (t.trainer_profiles ?? []).filter((p) =>
+      (t.users ?? []).some((u) => u.id === p.user_id && u.status === "active"),
+    ),
     session_attendees: attendees,
     lesson_sessions: (t.lesson_sessions ?? []).filter((x) => sessionIds.has(x.id)),
     enrollments,
@@ -1552,5 +1570,34 @@ describe("#180 완료 조건 10 학생은 자기 수강권만, 결제 기록은 
     expect(allText(app)).not.toMatch(PAYMENT_TEXT);
     expectNoPaymentReads();
     expectReadOnly();
+  });
+});
+
+// ===========================================================================
+// QA 추가: 트레이너가 탈퇴한 수강권(완료 조건 2·4, end_reason withdrawn)
+// ===========================================================================
+
+describe("#180 완료 조건 2·4 트레이너가 탈퇴한 수강권 — PAY-03, ATT-05, AUTH-08", () => {
+  // 학생이 S-07에서 end_reason = withdrawn을 보는 경우는 트레이너가 탈퇴했을 때뿐이다(학생 본인이 탈퇴하면 로그인하지 못한다).
+  // 그때 trainer_profiles는 RLS로 0행이라(#169 trainer_profile_is_public) 프로필 이름을 읽을 수 없다.
+  // 기대: erd 2장(#169) "보관 중 다른 사람에게는 '탈퇴한 사용자'로 보인다" — 트레이너 이름 자리가 비지 않는다.
+  const WITHDRAWN_NAME = "탈퇴한 사용자";
+
+  it("C4 ATT-05 AUTH-08 탈퇴한 트레이너 수강권 S-07: 트레이너 이름 자리에 '탈퇴한 사용자', 종료 이유 탈퇴", async () => {
+    const app = await login(ME, { trainer2Withdrawn: true });
+    await openTicket(app, TK.WAIT);
+    await waitS07(app);
+    const text = allText(app);
+    expect(text).toMatch(END_REASON.withdrawn);
+    expect(text).toContain(WITHDRAWN_NAME);
+  });
+
+  it("C2 PAY-03 AUTH-08 탈퇴한 트레이너 수강권 S-06 줄: '탈퇴한 사용자 · 남은/총'(이름이 빈 ' · 남은'이 아니다), 빈 이름 칩이 없다", async () => {
+    const app = await login(ME, { trainer2Withdrawn: true });
+    await openS06(app);
+    const y = rowText(app, LINE.Y_ENDED);
+    expect(y).toContain(WITHDRAWN_NAME);
+    expect(exactButtons(app, "").length).toBe(0);
+    expect(allText(app)).not.toMatch(/(^|\s)·\s*남은/);
   });
 });

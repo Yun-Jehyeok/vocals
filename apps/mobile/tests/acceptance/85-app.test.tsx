@@ -1910,6 +1910,32 @@ describe("#85 완료 조건 23 푸시를 누르면 C-06 줄과 같이, 채팅 �
     await app.lib.waitFor(() => expect(notiRow(N.HIDDEN)?.read_at).toBeTruthy(), { timeout: 3000 });
   });
 
+  // #180 완료 조건 9(QA 추가): 수강권 알림 세 종류 모두 푸시로도 payload.ticket_id의 S-07, 볼 수 없는 수강권은 안내
+  it.each<[string, string]>([
+    ["schedule_set", N.SET],
+    ["schedule_changed", N.CHG],
+  ])(
+    "#180 NOTI-02 %s 푸시 → 그 수강권 S-07, 이미 읽은 알림의 read_at은 그대로",
+    async (_n, nid) => {
+      const app = await loginStudent();
+      await tapPush(app, notiData(nid));
+      await app.lib.waitFor(() => expect(pathname(app)).toBe(routeFor(S07_ROUTE, TK.S1)), {
+        timeout: 3000,
+      });
+      expect(notiRow(nid)?.read_at).toBe(SET_READ_AT);
+    },
+  );
+
+  it("#180 NOTI-02 PAY-03 다른 학생 수강권(payload.ticket_id)의 ticket_one_left 푸시 → 이동하지 않고 '볼 수 없는 알림이에요', 읽음 표시", async () => {
+    const app = await loginStudent();
+    const before = pathname(app);
+    await tapPush(app, { ...notiData(N.ONE), payload: { ticket_id: TK.G2 } });
+    await app.lib.waitFor(() => expect(notice(app)).toContain(NOT_VIEWABLE), { timeout: 3000 });
+    expect(pathname(app)).toBe(before);
+    expect(pathname(app)).not.toMatch(/ticket/);
+    await app.lib.waitFor(() => expect(notiRow(N.ONE)?.read_at).toBeTruthy(), { timeout: 3000 });
+  });
+
   it("누른 푸시로 앱이 켜지면(로그인한 채) 그 화면으로 간다(homework_created → S-14)", async () => {
     let app = await loginStudent();
     await stopApp();
