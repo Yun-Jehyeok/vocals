@@ -147,3 +147,33 @@ export function scheduleDate(at: string, now: Date): string {
 export function fullTimeRange(startsAt: string, endsAt: string): string {
   return `${formatSeoulTime12(startsAt)} – ${formatSeoulTime12(endsAt)}`;
 }
+
+const WEEKDAY_SHORT = ["일", "월", "화", "수", "목", "금", "토"] as const;
+
+/** 날짜 글("YYYY-MM-DD", Asia/Seoul 날짜) → “2027년 9월 15일” (수강권 유효기간, 연도 항상, design #180) */
+export function yearDate(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return `${y}년 ${m}월 ${d}일`;
+}
+
+/** 날짜 글("YYYY-MM-DD") → “12월 1일” (고정 일정 적용일, design S-07) */
+export function monthDayOf(day: string): string {
+  const [, m, d] = day.split("-").map(Number);
+  return `${m}월 ${d}일`;
+}
+
+/** 고정 일정 요일·시각 한 줄 “매주 화 오후 7:00”(start_time은 Asia/Seoul 시각 "HH:MM:SS", design S-07) */
+export function weeklySlotLabel(slot: { weekday: number; start_time: string }): string {
+  const [hh, mm] = slot.start_time.split(":").map(Number) as [number, number];
+  const half = hh < 12 ? "오전" : "오후";
+  const hour = hh % 12 === 0 ? 12 : hh % 12;
+  return `매주 ${WEEKDAY_SHORT[slot.weekday] ?? ""} ${half} ${hour}:${String(mm).padStart(2, "0")}`;
+}
+
+/** “남은 1회 / 총 8회” (S-06 줄·S-07 같은 글, design TicketRow) */
+export function ticketCounts(ticket: {
+  remaining_sessions: number;
+  total_sessions: number;
+}): string {
+  return `남은 ${ticket.remaining_sessions}회 / 총 ${ticket.total_sessions}회`;
+}

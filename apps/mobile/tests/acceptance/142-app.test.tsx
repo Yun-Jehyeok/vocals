@@ -785,11 +785,8 @@ const T23_EDIT = /프로필 편집/;
 const T23_SHARE = /링크 공유/;
 const LOGOUT = /^로그아웃$/;
 /** S-19에서 계속 "준비 중"인 줄(완료 조건 1) */
-const S19_PREPARING: [string, RegExp][] = [
-  ["수강권", /수강권/],
-  ["결제 내역", /결제 내역/],
-  ["설정", /설정/],
-];
+// #180: [수강권]은 S-06을 열고 [결제 내역]은 파일럿에서 숨긴다(T4) — 180-app.test.tsx 완료 조건 1·11이 본다. 여기서 뺀다.
+const S19_PREPARING: [string, RegExp][] = [["설정", /설정/]];
 /** T-23에서 계속 "준비 중"인 줄(완료 조건 16) */
 const T23_PREPARING: [string, RegExp][] = [
   ["레슨 상품", /상품/],
