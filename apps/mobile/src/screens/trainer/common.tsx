@@ -35,6 +35,9 @@ export function sessionKindBadge(session: { group_class_id: string | null }): Ba
 
 export const CANCELED_BADGE: Badge = { label: "취소됨", tone: "neutral" };
 
+/** 보강 회차 배지(T-11 줄·T-12 머리, #178 design T-12): lesson_sessions.kind = makeup */
+export const MAKEUP_SESSION_BADGE: Badge = { label: "보강", tone: "primary" };
+
 export function isEnded(session: { ends_at: string }, now: Date): boolean {
   return new Date(session.ends_at).getTime() < now.getTime();
 }

@@ -11,6 +11,7 @@ import type {
   TicketStatus,
 } from "@vocals/shared";
 import {
+  canChangeSession,
   canRecordAttendance,
   defaultHomeworkDueAt,
   defaultHomeworkTargets,
@@ -25,12 +26,19 @@ import type { Section } from "./student";
 import { loadPendingPilots } from "./trainerStudents";
 
 type TicketBrief = { lesson_type: string; ticket_type: string; total_sessions: number };
-type AttendeeTicket = TicketBrief & { remaining_sessions: number; status: TicketStatus };
+type AttendeeTicket = TicketBrief & {
+  remaining_sessions: number;
+  status: TicketStatus;
+  /** 수강권 유효기간 "YYYY-MM-DD"(#178 일정 변경 검사) */
+  valid_until: string;
+};
 
 export interface SessionAttendee {
   student_id: string;
   nickname: string;
   attendance: AttendanceStatus;
+  /** 차감된 참여 행인가(#178: 차감된 회차는 시간 변경·취소를 하지 않는다) */
+  deducted: boolean;
   ticket_id: string | null;
   ticket: AttendeeTicket | null;
 }
@@ -58,6 +66,7 @@ interface SessionRow {
   session_attendees: {
     student_id: string;
     attendance: AttendanceStatus;
+    deducted: boolean;
     ticket_id: string | null;
     users: { nickname: string } | null;
     tickets: AttendeeTicket | null;
@@ -65,7 +74,7 @@ interface SessionRow {
 }
 
 const SESSION_SELECT =
-  "id, trainer_id, starts_at, ends_at, status, kind, group_class_id, group_classes(name), session_attendees(student_id, attendance, ticket_id, users!student_id(nickname), tickets(lesson_type, ticket_type, total_sessions, remaining_sessions, status))";
+  "id, trainer_id, starts_at, ends_at, status, kind, group_class_id, group_classes(name), session_attendees(student_id, attendance, deducted, ticket_id, users!student_id(nickname), tickets(lesson_type, ticket_type, total_sessions, remaining_sessions, status, valid_until))";
 
 const byNickname = (a: { nickname: string }, b: { nickname: string }) =>
   a.nickname.localeCompare(b.nickname, "ko");
@@ -84,6 +93,7 @@ function toSession(row: SessionRow): TrainerSession {
         student_id: a.student_id,
         nickname: a.users?.nickname ?? "",
         attendance: a.attendance,
+        deducted: a.deducted === true,
         ticket_id: a.ticket_id,
         ticket: a.tickets,
       }))
@@ -103,6 +113,21 @@ export function sessionNeedsCheck(session: TrainerSession, now: Date): boolean {
  */
 export function sessionHasRecordable(session: TrainerSession, now: Date): boolean {
   return session.attendees.some((attendee) => canRecordAttendance({ session, attendee }, now));
+}
+
+/**
+ * T-12 “회차 관리”(일정 변경·회차 취소)를 그릴 회차인가 (SCH-03, SCH-06, 결정 T2, #178):
+ * 시작 전·scheduled·차감된 참여 행 없음. 판정은 공유 규칙 canChangeSession을 쓴다(서버 manage-session과 같다).
+ */
+export function sessionChangeable(session: TrainerSession, now: Date): boolean {
+  return canChangeSession(
+    {
+      status: session.status,
+      starts_at: session.starts_at,
+      has_deducted: session.attendees.some((a) => a.deducted),
+    },
+    now,
+  );
 }
 
 /** 내 회차 전부(시작 순). T-06·T-11 */

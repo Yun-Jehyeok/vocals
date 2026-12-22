@@ -138,7 +138,7 @@ maestro test -e APP_URL=<APP_URL> --test-output-dir maestro-results apps/mobile/
 | 20   | 출결        | T-13 출결 저장                        | 자동      | `trainer-writes/01-attendance-one-left.yaml`                                             |
 | 21   | 출결        | 1회 남음·소진                         | 일부 자동 | `trainer-writes/02-attendance-used-up.yaml`. 1회 남음 알림은 가짜 학생에게 가서 수동(DB) |
 | 22   | 출결        | T-08 끝까지 스크롤(#105)              | 자동      | `trainer/02-student-detail.yaml`. 가림 여부는 스크린샷을 사람이 본다                     |
-| 23   | 출결        | T-08 [보강 만들기]·[환불 처리]        | 자동      | `trainer/02-student-detail.yaml`                                                         |
+| 23   | 출결        | T-08 [환불 처리] "준비 중"            | 자동      | `trainer/02-student-detail.yaml`. [보강 만들기]는 #178부터 T-14(수동 확인)               |
 | 24   | 숙제        | T-15 숙제 등록 → T-17 미제출          | 자동      | `trainer-writes/04-homework-register.yaml`(데이터를 바꾼다)                              |
 | 25   | 숙제        | T-15 예시 영상 촬영·선택              | 수동      | 카메라·갤러리, Mux                                                                       |
 | 26   | 숙제        | S-13 숙제 목록 → S-14 상세            | 자동      | `student/01-homework.yaml`                                                               |

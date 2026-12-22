@@ -35,6 +35,8 @@ interface PickerFieldProps {
   initialValue?: (() => Date) | undefined;
   mode?: PickerMode;
   minimumDate?: Date | undefined;
+  /** 고를 수 있는 마지막 날(#178 회차 날짜: 수강권 valid_until) */
+  maximumDate?: Date | undefined;
   minuteInterval?: MinuteInterval | undefined;
   onChange: (value: Date) => void;
 }
@@ -51,6 +53,7 @@ export function DateTimePickerField({
   initialValue,
   mode = "datetime",
   minimumDate,
+  maximumDate,
   minuteInterval,
   onChange,
 }: PickerFieldProps) {
@@ -81,6 +84,7 @@ export function DateTimePickerField({
         mode: "date",
         timeZoneName: TIME_ZONE,
         ...(minimumDate ? { minimumDate } : {}),
+        ...(maximumDate ? { maximumDate } : {}),
         onValueChange: set(mode === "date" ? onChange : openTime),
       });
       return;
@@ -106,7 +110,9 @@ export function DateTimePickerField({
         ]}
       >
         <Icon name={ICON[mode]} size={20} color={colors.inkMuted} />
-        <Text style={[styles.value, !valueText && styles.placeholder]}>
+        <Text
+          style={[styles.value, !valueText && styles.placeholder, disabled && styles.valueDisabled]}
+        >
           {valueText ?? placeholder}
         </Text>
         <Icon name="chevron-down" size={20} color={colors.lineControl} />
@@ -128,6 +134,7 @@ export function DateTimePickerField({
               locale="ko-KR"
               timeZoneName={TIME_ZONE}
               {...(minimumDate ? { minimumDate } : {})}
+              {...(maximumDate ? { maximumDate } : {})}
               {...(minuteInterval ? { minuteInterval } : {})}
               onValueChange={(_, date) => setDraft(date)}
             />
@@ -170,6 +177,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   value: { ...typography.body, color: colors.ink, flex: 1 },
   placeholder: { color: colors.inkMuted },
+  valueDisabled: { color: colors.inkDisabled },
   helper: { ...typography.caption, color: colors.inkMuted },
   errorText: { color: colors.dangerInk },
 });
