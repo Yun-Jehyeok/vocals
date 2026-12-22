@@ -1010,7 +1010,10 @@ type OpenOptions = {
 async function openC02(o: OpenOptions = {}) {
   appPlatform = o.os ?? "ios";
   d().appleAvailable = o.available ?? true;
-  const app = await openLogin(o.flag, { world: o.world, url: o.url });
+  const app = await openLogin(o.flag, {
+    ...(o.world ? { world: o.world } : {}),
+    ...(o.url ? { url: o.url } : {}),
+  });
   return app;
 }
 /** iOS + 사용 가능에서 C-02를 열고 Apple 버튼이 나올 때까지 기다린다 */
