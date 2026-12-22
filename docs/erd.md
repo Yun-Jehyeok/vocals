@@ -218,7 +218,7 @@ erDiagram
         date valid_until "결제(발급)일 + 1년"
         uuid group_class_id FK "그룹이면 배정된 반"
         enum status "waiting_schedule, active, ended"
-        enum end_reason "used_up, expired, refunded"
+        enum end_reason "used_up, expired, refunded, withdrawn"
     }
     refund_requests {
         uuid id PK
