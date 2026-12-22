@@ -245,4 +245,37 @@ describe("#160 S-14 예시 영상 너비(HW-02, 원래 #76)", () => {
     expectWidth16x9(style, 280);
     expectWidth16x9(flat(card(2)), 280);
   });
+
+  // 경계값(QA 판정 때 더함): 매우 넓은 창, 창 너비가 2×screenX 이하. 한 테스트에 한 번만 렌더한다.
+  test("경계: 1024dp(태블릿), 예시 영상 1개 → 984(꽉 채움, 상한 없음)", async () => {
+    setWindowWidth(1024);
+    await renderDetail([ready(1)]);
+    expectWidth16x9(flat(card(1)), 1024 - SCREEN_X * 2);
+  });
+
+  test("경계: 1024dp(태블릿), 예시 영상 2개 → 카드마다 300(상한 유지)", async () => {
+    setWindowWidth(1024);
+    await renderDetail([ready(1), ready(2)]);
+    expectWidth16x9(flat(card(1)), 300);
+    expectWidth16x9(flat(card(2)), 300);
+  });
+
+  test("경계: 창 너비 340dp(=300+2×screenX), 예시 영상 2개 → 정확히 300", async () => {
+    setWindowWidth(340);
+    await renderDetail([ready(1), ready(2)]);
+    expectWidth16x9(flat(card(1)), 300);
+  });
+
+  test("경계: 창 너비 40dp(=2×screenX), 예시 영상 1개 → 너비 0(음수 아님)", async () => {
+    setWindowWidth(40);
+    await renderDetail([ready(1)]);
+    expect(flat(card(1)).width).toBe(0);
+  });
+
+  test("경계: 창 너비 30dp(<2×screenX), 예시 영상 2개 → 카드마다 0(음수 아님)", async () => {
+    setWindowWidth(30);
+    await renderDetail([ready(1), preparing(2)]);
+    expect(flat(card(1)).width).toBe(0);
+    expect(flat(card(2)).width).toBe(0);
+  });
 });
