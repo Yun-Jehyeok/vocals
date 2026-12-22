@@ -56,6 +56,18 @@
 - **비용**: Pro 플랜 월 25달러부터 시작한다. 무료 플랜은 일주일 동안 접속이 없으면 멈추므로 실제 서비스에는 Pro가 필요하다.
 - **주의**: Realtime 동시 접속 수는 플랜별 한도가 있다(Pro 500). 처음에는 충분하지만, 채팅 사용자가 크게 늘면 한도를 다시 본다.
 
+#### 보관 기간 뒤 삭제 배치 (#172, 결정 대기 D1~D6)
+
+데이터 쪽 규칙(대상, 지우는 행·남기는 행, 순서)은 `docs/erd.md` 2장 "보관 기간 뒤 삭제 배치"와 5장 "보관 기한"이 기준이다.
+
+- 서버 함수 `purge-expired`: 예약 작업이 부르므로 Supabase 로그인 검사(JWT)를 끄고 배포하고 `Authorization: Bearer <CRON_SECRET>`으로 부른 쪽을 확인한다. 비밀값 `CRON_SECRET`(`scheduled-pushes`와 같은 값), `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`. 하나라도 없으면 `not_configured`를 돌려주고 아무것도 바꾸지 않는다. Auth 관리 API(soft delete)와 Storage는 함수 기본 환경의 서비스 롤로 부른다.
+- 예약 작업: pg_cron이 매일 04:00(Asia/Seoul, cron은 UTC `0 19 * * *`) pg_net으로 부른다(결정 D5 추천 A). 함수 주소·`CRON_SECRET`은 Vault에 두고 `vault.decrypted_secrets`에서 읽는다(3.6 "예약 작업"과 같은 방식). 한 번에 처리하는 수에 상한을 두어 함수 실행 시간 제한 안에 끝내고, 남은 대상은 다음 날 처리한다.
+- Mux: 재생 ID로 자산을 찾아(`GET /video/v1/playback-ids/{id}`) 자산을 지운다(`DELETE /video/v1/assets/{id}`). 404는 이미 지워진 것으로 본다.
+- 로그·응답에는 단계별 건수와 실패 종류만 남긴다. 사용자·영상 id, 닉네임, 이메일, 파일 경로, 재생 ID, 토큰은 남기지 않는다.
+- 테스트 안에서만 Mux·Storage·Auth 호출을 대역으로 바꾼다(앱·서버에 대역을 두지 않음).
+- 설정은 테스트 프로젝트에만 한다. 순서(PM): ① `pg_cron`·`pg_net`이 켜져 있는지 확인(#149에서 켬) ② `purge-expired` 배포(JWT 검사 끔) ③ 함수 비밀값 확인(`CRON_SECRET`·Mux는 이미 있음) ④ SQL Editor에서 `supabase/test-project/purge-expired-on.sql`을 맨 앞 입력 두 줄(함수 주소·`CRON_SECRET` 값)을 붙여 실행 ⑤ 확인이 필요하면 지워도 되는 탈퇴 테스트 계정 하나에 `purge-expired-backdate.sql`(맨 앞 입력: 사용자 id)을 실행하고 다음 실행 뒤 `cron.job_run_details`·`net._http_response`와 그 계정의 `purged_at`을 본다. 끄기는 `purge-expired-off.sql`. 비밀값은 레포·이슈·채팅에 쓰지 않는다. backdate는 되돌릴 수 없는 삭제로 이어지므로 테스트 프로젝트에서만 쓴다.
+- 운영 DB에는 운영 프로젝트를 만들 때 PM 승인 뒤에 같은 순서로 한다(backdate 제외).
+
 ### 3.3 영상: Mux
 
 두 서비스 모두 이 앱에 필요한 기능을 갖췄다: 끊겨도 이어 올리기(NFR-03), 인코딩 자동 처리, 서명된 주소로만 재생(NFR-04, 영상 주소를 알아도 남은 못 보게).
