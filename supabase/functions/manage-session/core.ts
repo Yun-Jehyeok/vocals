@@ -320,15 +320,13 @@ export async function manageSession(
   let sessionId: string;
   let changed: boolean;
   try {
-    [sessionId, changed] = await deps.db.transaction(
-      async (tx): Promise<[string, boolean]> => {
-        await requireTrainer(tx, callerId);
-        if (req.action === "reschedule")
-          return [req.sessionId, await reschedule(tx, callerId, req, now)];
-        if (req.action === "cancel") return [req.sessionId, await cancel(tx, callerId, req, now)];
-        return [await makeup(tx, callerId, req, now), true];
-      },
-    );
+    [sessionId, changed] = await deps.db.transaction(async (tx): Promise<[string, boolean]> => {
+      await requireTrainer(tx, callerId);
+      if (req.action === "reschedule")
+        return [req.sessionId, await reschedule(tx, callerId, req, now)];
+      if (req.action === "cancel") return [req.sessionId, await cancel(tx, callerId, req, now)];
+      return [await makeup(tx, callerId, req, now), true];
+    });
   } catch (error) {
     if (error instanceof Rejected) return { ok: false, error: error.code };
     throw error;

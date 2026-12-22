@@ -2,8 +2,9 @@
 // 머리(사진 56 + 닉네임 + “…부터 수강”) → 본인인증 정보(InfoRow) → 수강권(카드) → 출결(지난 회차 최근 순) → 숙제.
 // 수강권이 모두 끝난 학생은 본인인증 정보 섹션을 그리지 않는다. 끝나지 않은 수강권이 있는데 본인인증 행이 없으면
 // '본인인증 정보 없음'. 내 학생이 아니면 '볼 수 없음'.
-// [일정 입력]/[일정 수정]은 1:1 정기권이면 T-09를 연다(#82). 그룹·일회권의 일정 버튼, [보강 만들기](T-14)·[환불 처리](T-20)는
-// 이번 범위 밖이라 "준비 중" 안내만(#73). 수강권 없는 파일럿 학생은 본인인증 정보 없이 “아직 수강권이 없어요” + [일정 입력](T-09 발급 모드).
+// [일정 입력]/[일정 수정]은 1:1 정기권이면 T-09를 연다(#82). 그룹·일회권의 일정 버튼과 [환불 처리](T-20)는
+// 이번 범위 밖이라 "준비 중" 안내만(#73). [보강 만들기]는 보강 가능 횟수(결정 T4)가 1 이상이면 T-14를 열고, 0이면 disabled와
+// 이유 한 줄(#178, design T-08 [보강 만들기]). 수강권 없는 파일럿 학생은 본인인증 정보 없이 “아직 수강권이 없어요” + [일정 입력](T-09 발급 모드).
 // 개인정보 값은 화면에만 그리고 로그에 남기지 않는다.
 import { formatSeoulTime12 } from "@vocals/shared";
 import { useRouter } from "expo-router";
@@ -26,6 +27,7 @@ import type {
   StudentTicket,
 } from "../../data/trainerStudents";
 import { opensScheduleInput, scheduleInputPath } from "../../data/fixedSchedule";
+import { makeupPath } from "../../data/sessionManage";
 import { loadStudentDetail } from "../../data/trainerStudents";
 import { dueLabel, initials, minutesBetween, sessionWhen, ticketName } from "../../lib/format";
 import { markUserRequest } from "../../lib/loadingClock";
@@ -295,7 +297,11 @@ function TicketCard({ ticket }: { ticket: StudentTicket }) {
                 label="보강 만들기"
                 variant="secondary"
                 size="md"
-                onPress={() => showPreparing("보강 만들기")}
+                disabled={ticket.makeup_available < 1}
+                onPress={() => {
+                  markUserRequest();
+                  router.push(makeupPath(ticket.id));
+                }}
               />
             </View>
             <View style={ts.fill}>
@@ -307,6 +313,16 @@ function TicketCard({ ticket }: { ticket: StudentTicket }) {
               />
             </View>
           </View>
+          {ticket.makeup_available > 0 ? (
+            <Text style={ts.meta}>{`보강으로 잡을 수 있는 횟수 ${ticket.makeup_available}회`}</Text>
+          ) : (
+            <View style={styles.makeupNote}>
+              <Icon name="info" size={16} color={colors.inkMuted} />
+              <Text style={[ts.meta, ts.fill]}>
+                남은 횟수가 모두 일정에 잡혀 있어요. 회차를 취소하면 보강을 만들 수 있어요.
+              </Text>
+            </View>
+          )}
         </>
       )}
     </Card>
@@ -396,4 +412,5 @@ const styles = StyleSheet.create({
   scheduleLine: { flexDirection: "row", alignItems: "center", gap: spacing.space2 },
   scheduleText: { ...typography.body, color: colors.ink },
   buttons: { flexDirection: "row", gap: spacing.space2 },
+  makeupNote: { flexDirection: "row", alignItems: "flex-start", gap: spacing.space2 },
 });

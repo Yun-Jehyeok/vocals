@@ -38,14 +38,22 @@ describe("sessionStartError (SCH-03, SCH-08, #178)", () => {
   });
   it("SCH-08 서울 날짜로 유효기간을 본다", () => {
     expect(
-      sessionStartError({ starts_at: "2027-01-10T14:59:00Z", now: NOW, valid_until: ["2027-01-10"] }),
+      sessionStartError({
+        starts_at: "2027-01-10T14:59:00Z",
+        now: NOW,
+        valid_until: ["2027-01-10"],
+      }),
     ).toBeNull();
     expect(
-      sessionStartError({ starts_at: "2027-01-10T15:00:00Z", now: NOW, valid_until: ["2027-01-10"] }),
+      sessionStartError({
+        starts_at: "2027-01-10T15:00:00Z",
+        now: NOW,
+        valid_until: ["2027-01-10"],
+      }),
     ).toBe("exceeds_valid_until");
-    expect(sessionStartError({ starts_at: "2027-01-10T00:00:00Z", now: NOW, valid_until: [] })).toBe(
-      null,
-    );
+    expect(
+      sessionStartError({ starts_at: "2027-01-10T00:00:00Z", now: NOW, valid_until: [] }),
+    ).toBe(null);
   });
 });
 

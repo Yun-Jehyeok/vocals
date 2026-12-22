@@ -9,7 +9,7 @@ import type {
   LessonSessionStatus,
   TicketStatus,
 } from "@vocals/shared";
-import { homeworkTitle } from "@vocals/shared";
+import { homeworkTitle, makeupAvailable } from "@vocals/shared";
 import { must } from "../lib/useLoader";
 
 interface TicketBase {
@@ -168,6 +168,8 @@ export interface StudentTicket extends TicketBase {
   slots: FixedSlot[];
   /** 앞으로 시작하는 고정 일정(적용일이 오늘 뒤, SCH-04). 없으면 null */
   upcoming: { effective_from: string; slots: FixedSlot[] } | null;
+  /** 보강 가능 횟수(SCH-08, 결정 T4, #178): remaining_sessions − 이 수강권의 scheduled 회차 미체크 참여 행 */
+  makeup_available: number;
 }
 
 export interface StudentAttendanceRow {
@@ -277,7 +279,7 @@ export async function loadStudentDetail(
       client
         .from("session_attendees")
         .select(
-          "attendance, lesson_sessions!inner(id, trainer_id, starts_at, ends_at, status, kind, group_class_id)",
+          "attendance, ticket_id, lesson_sessions!inner(id, trainer_id, starts_at, ends_at, status, kind, group_class_id)",
         )
         .eq("student_id", studentId)
         .eq("lesson_sessions.trainer_id", trainerId),
@@ -314,6 +316,7 @@ export async function loadStudentDetail(
   } | null;
   const attendanceRows = must(attendanceRes) as {
     attendance: AttendanceStatus;
+    ticket_id: string;
     lesson_sessions: {
       id: string;
       trainer_id: string;
@@ -348,6 +351,15 @@ export async function loadStudentDetail(
         group_name: t.group_classes?.name ?? null,
         slots: currentSlots(schedules, today),
         upcoming: upcomingSchedule(schedules, today),
+        makeup_available: makeupAvailable({
+          remaining_sessions: t.remaining_sessions,
+          scheduled_unchecked: attendanceRows.filter(
+            (a) =>
+              a.ticket_id === t.id &&
+              a.attendance === "none" &&
+              a.lesson_sessions.status === "scheduled",
+          ).length,
+        }),
       };
     });
   const hasOpenTicket = tickets.some((t) => t.status !== "ended");
