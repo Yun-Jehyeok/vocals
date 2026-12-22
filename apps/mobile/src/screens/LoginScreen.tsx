@@ -1,9 +1,11 @@
-// C-02 로그인(docs/design.md C-02 아트보드: 기본·로딩·오류). 카카오 버튼만(결정 3).
+// C-02 로그인(docs/design.md C-02 아트보드: 기본·로딩·오류). 카카오 버튼(결정 3) + iOS에서 기기가 지원하면
+// 바로 아래 Apple 버튼(#163 AUTH-01). 오류 안내는 두 버튼이 같고(버튼 위), 애플 창을 닫으면 오류 없이 기본 상태.
 // 약관 두 낱말은 링크 모양, 누르면 "준비 중" 안내(결정 4). 카카오 창을 닫으면 오류 없이 기본 상태(결정 8).
 // 개발 모드 + EXPO_PUBLIC_DEV_EMAIL_LOGIN이면 약관 줄 아래에 테스트 전용 이메일 로그인 상자(#124, screens C-02).
 import { useRef, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppleSignInAvailable } from "../auth/apple";
 import { useAuth } from "../auth/AuthProvider";
 import { Button } from "../components/Button";
 import { InlineAlert, TextField } from "../components/Form";
@@ -21,27 +23,42 @@ function showPreparing(document: string) {
 }
 
 export function LoginScreen() {
-  const { signInWithKakao, signInWithEmail } = useAuth();
+  const { signInWithKakao, signInWithApple, signInWithEmail } = useAuth();
+  const appleAvailable = useAppleSignInAvailable();
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<Phase>("idle");
+  const [applePhase, setApplePhase] = useState<Phase>("idle");
   const [devOn] = useState(readDevEmailLogin);
   const [emailPhase, setEmailPhase] = useState<Phase>("idle");
   // 입력 칸 값은 이 화면 상태에만 둔다(로그·저장소·안내에 쓰지 않는다, #124 정한 것 6)
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  // 상태 반영 전에 다시 눌러도 두 번 부르지 않는다(카카오·이메일 로그인이 서로 막는다)
+  // 상태 반영 전에 다시 눌러도 두 번 부르지 않는다(카카오·Apple·이메일 로그인이 서로 막는다)
   const busy = useRef(false);
-  const anyLoading = phase === "loading" || emailPhase === "loading";
+  const anyLoading = phase === "loading" || applePhase === "loading" || emailPhase === "loading";
 
   const onKakao = async () => {
     if (busy.current) return;
     busy.current = true;
     setPhase("loading");
+    setApplePhase("idle");
     setEmailPhase("idle");
     const result = await signInWithKakao();
     busy.current = false;
     // success면 로그인 상태가 바뀌어 이 화면이 내려간다
     setPhase(result === "error" ? "error" : "idle");
+  };
+
+  const onApple = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setApplePhase("loading");
+    setPhase("idle");
+    setEmailPhase("idle");
+    const result = await signInWithApple();
+    busy.current = false;
+    // success면 로그인 상태가 바뀌어 이 화면이 내려간다. cancel(창 닫기)은 오류 없이 기본 상태
+    setApplePhase(result === "error" ? "error" : "idle");
   };
 
   const canSubmitEmail = email.trim().length > 0 && password.length > 0 && !anyLoading;
@@ -50,6 +67,7 @@ export function LoginScreen() {
     busy.current = true;
     setEmailPhase("loading");
     setPhase("idle");
+    setApplePhase("idle");
     const result = await signInWithEmail(email, password);
     busy.current = false;
     // success면 로그인 상태가 바뀌어 이 화면이 내려간다. 실패하면 입력값은 그대로 둔다
@@ -72,7 +90,7 @@ export function LoginScreen() {
       </View>
 
       <View style={styles.block}>
-        {phase === "error" ? (
+        {phase === "error" || applePhase === "error" ? (
           <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.alert}>
             <Icon name="alert-circle" color={colors.dangerInk} size={20} />
             <Text style={styles.alertText}>로그인하지 못했어요. 다시 시도해 주세요.</Text>
@@ -81,9 +99,17 @@ export function LoginScreen() {
         <SocialLoginButton
           provider="kakao"
           loading={phase === "loading"}
-          disabled={emailPhase === "loading"}
+          disabled={applePhase === "loading" || emailPhase === "loading"}
           onPress={onKakao}
         />
+        {appleAvailable ? (
+          <SocialLoginButton
+            provider="apple"
+            loading={applePhase === "loading"}
+            disabled={phase === "loading" || emailPhase === "loading"}
+            onPress={onApple}
+          />
+        ) : null}
         <Text style={styles.terms}>
           시작하면{" "}
           <Text

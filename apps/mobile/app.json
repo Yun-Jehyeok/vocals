@@ -17,10 +17,12 @@
         }
       ],
       "expo-notifications",
-      "react-native-compressor"
+      "react-native-compressor",
+      "expo-apple-authentication"
     ],
     "ios": {
-      "bundleIdentifier": "com.bbak.vocals"
+      "bundleIdentifier": "com.bbak.vocals",
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.bbak.vocals",
