@@ -180,7 +180,7 @@
 - **EAS Build·Submit**: 앱 빌드와 스토어 제출. **EAS Update**로 심사 없이 JS 코드만 고쳐 배포할 수 있다(긴급 수정용).
 #### 개발용 빌드 (PM 결정 2026-12-21, 팀장 결정 2026-12-21, #155)
 
-푸시(#85·#149)와 영상 줄이기(#150)는 Expo Go로 확인할 수 없어 개발용 빌드(development build)를 EAS 클라우드에서 만든다. 스토어 제출·미리보기(preview)·출시(production) 빌드와 EAS Update는 이 범위가 아니다(파일럿 배포 이슈에서).
+푸시(#85·#149)와 영상 줄이기(#150)는 Expo Go로 확인할 수 없어 개발용 빌드(development build)를 EAS 클라우드에서 만든다. 스토어 제출·미리보기(preview)·출시(production) 빌드와 EAS Update는 이 범위가 아니다(아래 "파일럿 배포 빌드", #164).
 
 - **번들 ID**: iOS `ios.bundleIdentifier`와 Android `android.package` 모두 `com.bbak.vocals`. 스토어에 한 번 올리면 바꿀 수 없으므로 다른 값으로 바꾸지 않는다.
 - **`apps/mobile/app.json`**
@@ -213,6 +213,37 @@
   7. 레포 루트에서 `pnpm --filter @vocals/mobile start:tunnel` → 설치한 앱에서 QR을 찍어 연결
   8. 확인: 카카오 로그인 → 알림 권한 허용 → 트레이너 계정으로 숙제 등록·피드백 등으로 알림을 만들어 푸시가 오는지(Supabase `EXPO_ACCESS_TOKEN`·함수 배포는 3.6) → 영상을 골라 "영상 줄이는 중"이 보이고 올라간 영상이 720p 이하인지(3.3)
   - 비밀값(FCM 키, `EXPO_ACCESS_TOKEN`, Apple 키)은 Firebase·EAS·Supabase 대시보드에만 둔다.
+
+
+#### 파일럿 배포 빌드 (PM 결정 2026-12-22, #164)
+
+파일럿 사용자에게 줄 앱이다. iOS는 TestFlight 외부 테스트 공개 링크, Android는 결정 대기(#164 P1, 추천: EAS 내부 배포 APK 링크. 2026-12-09 결정은 Play 비공개 테스트). 아래 중 "결정 대기"는 #164 결정에 따라 고친다.
+
+- **`apps/mobile/eas.json` 프로필**
+
+  | 프로필 | 쓰임 | 배포 | EAS 환경 | 비고 |
+  |---|---|---|---|---|
+  | `development` | 개발용 빌드(#155) | internal | 없음(PM `.env`) | 그대로 |
+  | `preview` | PM이 파일럿 전에 직접 확인 | internal, Android APK. iOS는 등록한 기기만(ad hoc) | `preview` → 테스트 프로젝트 값 | |
+  | `production` | 파일럿 사용자 배포 | iOS 스토어 배포 → `eas submit` → TestFlight. Android는 #164 P1 | `production` → 운영 프로젝트 값 | `autoIncrement: true` |
+
+  - `node`·`pnpm`은 세 프로필이 같다. 어느 프로필에도 `env`를 두지 않는다.
+- **EAS 환경 변수**: 클라우드 빌드에는 PM의 `.env`가 올라가지 않으므로(`.gitignore`), `EXPO_PUBLIC_` 값은 expo.dev 프로젝트 → Environment variables에 환경(`preview`·`production`)별로 넣는다. 넣는 이름은 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_EAS_PROJECT_ID`(모두 공개 값, 3.12). `EXPO_PUBLIC_DEV_EMAIL_LOGIN`은 넣지 않는다. 비밀값(service role key 등)은 `EXPO_PUBLIC_` 이름으로 어디에도 두지 않는다.
+- **`apps/mobile/app.json`**
+  - `version`: `0.1.0`(결정 대기 #164 T2). 빌드 번호는 EAS 원격(`appVersionSource: remote`)이 올린다.
+  - `ios.config.usesNonExemptEncryption: false`: HTTPS 말고 암호화를 쓰지 않으므로 수출 규정 문서 없이 제출한다.
+  - `expo-image-picker` 권한 문구: S-15·T-15 [새로 촬영](HW-09)이 카메라를 열고 노래 영상은 소리가 필요하므로 사진·카메라·마이크 문구를 모두 둔다(#164). iOS는 문구 없이 카메라·마이크를 쓰면 앱이 종료된다.
+  - `ios.usesAppleSignIn: true`(#163, 3.12 "애플 로그인").
+- **EAS Update** (결정 대기 #164 T1, 추천: 쓴다): `expo-updates`, `runtimeVersion: { policy: "fingerprint" }`, `updates.url`, 프로필 `channel`(`preview`·`production`). JS만 고친 것은 `eas update --channel production`으로 보내고, 네이티브가 바뀌면 새 빌드를 낸다. 업데이트 번들도 개발 모드가 아니므로(`__DEV__ = false`) 테스트 전용 이메일 로그인은 보이지 않는다.
+- **연결할 Supabase 프로젝트**: `production`은 운영 프로젝트다(PM 결정 2026-12-09, 트레이너 승인을 운영 DB에서 함). 운영 프로젝트를 만들고 마이그레이션·서버 함수·함수 비밀값·Auth 설정(카카오, 애플, Redirect URL `vocals://auth/callback`)을 넣는 일은 운영 DB 작업이라 승인 항목이고 따로 한다(#164 T3).
+- **PM 순서(iOS, Windows에서 가능)**. 비밀값(Apple 키·인증서, FCM 키, `EXPO_ACCESS_TOKEN`)은 Apple·EAS·Supabase·Firebase 대시보드의 Secrets·Credentials 화면에만 넣고, 레포·이슈·채팅·EAS 환경 변수(`EXPO_PUBLIC_`)에 두지 않는다.
+  1. Apple Developer Program 가입(개인, 연 99달러). 승인까지 하루~며칠.
+  2. App Store Connect → 앱 → 새 앱: 번들 ID `com.bbak.vocals`, 이름(파일럿용, 나중에 바꿀 수 있음). 번들 ID가 목록에 없으면 3을 먼저 하면 EAS가 만든다.
+  3. `apps/mobile`에서 `eas build --profile production --platform ios` → Apple 계정으로 로그인하라고 하면 로그인 → 배포 인증서·프로비저닝 프로필·푸시 키(APNs)를 EAS가 만들어 보관하게 고른다(모두 "Yes/Generate"). App ID의 Sign in with Apple 기능도 이때 켜진다.
+  4. `eas submit --platform ios --latest` → App Store Connect에 올라간다. 처음에는 App Store Connect API 키를 EAS가 만들게 고른다(키는 EAS에만 보관).
+  5. App Store Connect → TestFlight: 테스트 정보(연락 이메일, 베타 앱 설명)와 심사용 로그인 정보(데모 계정, `docs/idea.md` 파일럿)를 적는다 → 외부 테스트 그룹을 만들고 빌드를 넣어 베타 앱 심사를 받는다(보통 하루 안) → 승인되면 그룹의 공개 링크를 켜서 파일럿 사용자에게 보낸다. 사용자는 TestFlight 앱을 받고 링크를 연다.
+  6. 이후 빌드: JS만 바뀌면 EAS Update(결정 대기), 네이티브가 바뀌면 3·4를 다시 하고 같은 외부 그룹에 빌드를 넣는다. TestFlight 빌드는 90일이 지나면 열리지 않으므로 그 전에 새 빌드를 낸다.
+  - 애플 로그인 Supabase 설정은 3.12 "애플 로그인". 푸시·출결 알림 실기기 확인은 파일럿 중에 한다(PM 결정 2026-12-22).
 
 - **GitHub Actions**: PR마다 lint, 타입 검사, 테스트를 돌린다. main 브랜치 보호로 통과하지 못한 PR은 merge할 수 없게 한다. 구현 단계에 들어갈 때 CLAUDE.md, 훅과 함께 세팅한다.
 
@@ -267,6 +298,13 @@ docs/
   - 파일럿 예외(PM 결정 2026-12-09, #77): 본인인증이 없으므로 `users` 행은 본인인증 대신 가입 단계에서 서버가 만든다. 이때 역할(직접 설치는 C-04에서 고름, 링크 진입은 학생)과 닉네임(C-05, `users.nickname` 필수)이 필요하다. `users`에는 클라이언트 insert 권한이 없다(`docs/erd.md` 2장). 클라이언트가 `admin` 역할을 만들 수 없게 서버가 학생·트레이너만 받는다.
     - 서버 함수는 `complete-signup`(Edge Function)이다. 가입 마지막 단계(학생 C-05, 트레이너 T-01)에서 한 번 부르고, 한 트랜잭션으로 `users`·`user_account_records`(트레이너면 `trainer_profiles`·`trainer_business_profiles`까지)를 만든다. 중간에 그만두면 아무 행도 남지 않고 C-04부터 다시 한다. (팀장 결정 2026-12-10, #79, `docs/erd.md` 2장)
 - **소셜 로그인 방식**: Supabase `signInWithOAuth` + 기기 웹 브라우저 인증 세션 + PKCE. 로그인이 끝나면 앱 scheme 주소로 앱에 돌아와 코드를 세션으로 바꾼다.
+- **애플 로그인 (iOS만, PM 결정 2026-12-22, #163)**: 웹 OAuth가 아니라 기기 기본 애플 로그인 창(`expo-apple-authentication`) → Supabase `signInWithIdToken({ provider: "apple", token: identityToken, nonce })`. 돌아오는 주소·Redirect URL이 필요 없다.
+  - nonce: 앱이 무작위 값을 만들고 SHA-256 값(`expo-crypto`)을 Apple에, 원래 값을 Supabase에 넘긴다(재사용 공격 방지).
+  - 요청 범위는 `EMAIL`만. 이름은 요청하지 않는다. 닉네임은 C-05에서 사용자가 쓴다. Apple은 이름·이메일을 첫 로그인 때만 주지만 앱이 둘 다 쓰지 않으므로 문제가 없다. 이메일("이메일 가리기"면 `@privaterelay.appleid.com`)은 `auth.users`에만 남고 앱·`public` 테이블은 읽거나 저장하지 않는다. 사용자에게 메일을 보내지 않으므로 Apple 개인 메일 중계 등록은 하지 않는다.
+  - 버튼은 `AppleAuthentication.isAvailableAsync()`가 true인 iOS에서만 보인다. Android에는 없다(AUTH-01).
+  - 같은 사람이 카카오와 애플로 따로 로그인하면 계정이 둘이 된다. 연결 화면은 없다. Supabase 자동 연결(같은 확인된 이메일)은 기본값 그대로.
+  - 탈퇴(AUTH-07) 때 Apple 토큰 취소(지침 5.1.1(v))는 탈퇴 기능과 함께 출시 전에 한다. 그때 Apple 비공개 키(.p8)와 Supabase Secret Key가 필요해진다.
+  - PM 설정: Supabase 대시보드 → Authentication → Sign In / Providers → Apple 켜기 → Client IDs에 `com.bbak.vocals`. 테스트 프로젝트에는 아이폰 Expo Go 확인용 `host.exp.Exponent`도 넣는다(Apple 개발자 계정 없이 확인 가능, 결정 대기 #163 T3). 운영 프로젝트에는 `com.bbak.vocals`만. 네이티브 로그인만 쓰므로 Secret Key(OAuth)는 비워 둔다.
 - **앱 scheme**: `vocals`. 돌아오는 주소는 `vocals://auth/callback`.
 - **Supabase Auth Redirect URLs**(대시보드 Authentication → URL Configuration)
 
