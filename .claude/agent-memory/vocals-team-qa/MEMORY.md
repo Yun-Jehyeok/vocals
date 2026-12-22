@@ -174,3 +174,6 @@
 - (#158) 외부 도구가 내려준 설정 파일이 format:check에 걸리면 파일을 고치지 말고 `.prettierignore`에 정확한 경로 한 줄만(하네스 파일 아님).
 - RNTL v14는 render가 비동기라 `await render(...)`가 필요하다. 안 하면 screen.*가 "render function has not been called"를 던진다(#160).
 - 한 테스트 안에서 `screen.unmount()` 뒤 같은 화면을 다시 렌더하면 다음 테스트의 findByText가 실패한다. 렌더는 테스트 하나에 한 번, 경우마다 테스트를 나눈다(#160).
+- 의존성 하나가 추가되면 138 C7·145 의존성 기준선이 깨진다. 표는 두고 `delete deps[...]` 한 줄로 그 이슈 테스트에 넘긴다(#150·#155·#163·#164). 병렬 PR은 같은 자리 충돌이 나니 두 줄 모두 남긴다.
+- worktree 앱 테스트: cwd를 worktree apps/mobile에 두고 메인 체크아웃 jest 바이너리에 --rootDir와 modulePaths(메인 node_modules)를 준다. worktree 안 node_modules 심볼릭 링크는 qa.scope 훅이 막는다. `gh pr create`는 GraphQL이라 `gh api .../pulls -F draft=true`(#163·#164).
+- 공식 로고 크기는 HIG가 정한다(Apple 로고 파일 높이 = 버튼 높이). 디자인의 "로고 자리 n×n"을 인수 테스트 고정값으로 쓰기 전에 design.md 변형 항목을 확인한다(#163).
