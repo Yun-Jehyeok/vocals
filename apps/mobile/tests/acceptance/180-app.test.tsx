@@ -1598,6 +1598,8 @@ describe("#180 완료 조건 2·4 트레이너가 탈퇴한 수강권 — PAY-03
     const y = rowText(app, LINE.Y_ENDED);
     expect(y).toContain(WITHDRAWN_NAME);
     expect(exactButtons(app, "").length).toBe(0);
-    expect(allText(app)).not.toMatch(/(^|\s)·\s*남은/);
+    // allText는 글자 조각을 "\n"으로 잇고, 줄 메타는 `${이름} · ${횟수}` 한 조각이다. 이름이 비면 조각이 " · 남은"으로 시작한다.
+    // 조각(줄) 처음에서만 본다: 정상 줄 "한소리 · 남은"의 가운데 " · 남은"은 잡지 않는다.
+    expect(allText(app)).not.toMatch(/(^|\n)[ \t]*·\s*남은/);
   });
 });

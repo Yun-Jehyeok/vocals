@@ -264,6 +264,10 @@ interface WorldOptions {
   noListedTrainers?: boolean;
   /** 이 트레이너들의 후기를 비운다 */
   noReviewsFor?: string[];
+  /** 탈퇴한 트레이너: 프로필이 RLS로 0행(#169 trainer_profiles_select)이라 읽히지 않는다(#180) */
+  profileGoneFor?: string[];
+  /** 프로필은 읽히지만 display_name이 null인 트레이너(#180) */
+  nullNameFor?: string[];
 }
 
 function buildWorld(o: WorldOptions = {}): Tables {
@@ -305,7 +309,10 @@ function buildWorld(o: WorldOptions = {}): Tables {
       approval_status: "suspended",
       approved_at: kst("2026-08-01T10:00:00"),
     }),
-  ].filter((p) => !o.noListedTrainers || p.user_id === T.U || p.user_id === T.S);
+  ]
+    .filter((p) => !o.noListedTrainers || p.user_id === T.U || p.user_id === T.S)
+    .filter((p) => !o.profileGoneFor?.includes(p.user_id as string))
+    .map((p) => (o.nullNameFor?.includes(p.user_id as string) ? { ...p, display_name: null } : p));
 
   const genres = [
     genreRow(T.A, 1),
@@ -1800,6 +1807,24 @@ describe("#63 S-04 홈 — SCH-09, HW-11, PAY-07, NOTI-02", () => {
     // 끝난 이유(소진·만료·환불)는 홈에 쓰지 않는다
     expect(text).not.toMatch(/소진|만료|환불/);
   });
+
+  it.each([
+    ["프로필이 읽히지 않는(탈퇴, RLS 0행)", { profileGoneFor: [T.B] }],
+    ["display_name이 null인", { nullNameFor: [T.B] }],
+  ])(
+    "C16 #180 PAY-03 AUTH-08 수강권 모두 끝남: %s 트레이너의 '종료' 카드 이름은 '탈퇴한 사용자'(빈 이름·' · 수강권'으로 시작하는 줄이 없다)",
+    async (_label, extra) => {
+      const app = await login({ tickets: "allEnded", noHomework: true, ...extra });
+      await app.screen.findByText(S04.endedLead, {}, { timeout: 3000 });
+      expect(app.screen.getAllByText(S04.endedCard)).toHaveLength(3);
+      const text = allText(app);
+      expect(text).toMatch(/(^|\n)탈퇴한 사용자 · /);
+      expect(text).not.toContain("윤가람");
+      expect(text).toContain("한소리");
+      // allText는 글자 조각을 "\n"으로 잇는다. 이름이 비면 카드 제목 조각이 " · "로 시작한다.
+      expect(text).not.toMatch(/(^|\n)[ \t]*· /);
+    },
+  );
 
   // [수강권 보기]는 #180부터 '준비 중'이 아니라 그 트레이너의 최근 수강권 S-07을 연다 — 180-app.test.tsx 완료 조건 7이 본다.
   it("C16 수강권 모두 끝남: [다른 트레이너 찾기]는 찾기 탭(S-20)", async () => {
