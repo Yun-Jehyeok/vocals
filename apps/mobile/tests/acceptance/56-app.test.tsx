@@ -662,19 +662,27 @@ describe("#56 C-02 로그인 화면 — AUTH-01", () => {
     expect(Math.max(...heights)).toBeGreaterThanOrEqual(52);
   });
 
-  it.each(["ios", "android"])("AUTH-01 %s: 구글·애플 버튼은 그리지 않는다 (결정 3)", async (os) => {
-    const app = await startAtLogin({
-      beforeRender: (rn) => {
-        jest.replaceProperty(rn.Platform, "OS", os as typeof rn.Platform.OS);
-      },
-    });
-    expect(app.rn.Platform.OS).toBe(os);
-    const text = allText(app);
-    expect(text).not.toMatch(/apple|google|애플|구글/i);
-    expect(
-      app.screen.getAllByRole("button").map((b) => b.props.accessibilityLabel ?? ""),
-    ).not.toEqual(expect.arrayContaining([expect.stringMatching(/apple|google|애플|구글/i)]));
-  });
+  // #163(PM 결정 2026-12-22): iOS에서 애플 로그인을 쓸 수 있으면 Apple 버튼이 생긴다(판정은 163-app.test.tsx).
+  // 여기서는 구글(파일럿 뒤)이 두 플랫폼 모두 없고, Android에는 Apple도 없는 것만 본다.
+  it.each([
+    ["ios", /google|구글/i],
+    ["android", /apple|google|애플|구글/i],
+  ] as const)(
+    "AUTH-01 %s: 구글 버튼(Android는 애플 버튼도)은 그리지 않는다 (결정 3, #163)",
+    async (os, banned) => {
+      const app = await startAtLogin({
+        beforeRender: (rn) => {
+          jest.replaceProperty(rn.Platform, "OS", os as typeof rn.Platform.OS);
+        },
+      });
+      expect(app.rn.Platform.OS).toBe(os);
+      const text = allText(app);
+      expect(text).not.toMatch(banned);
+      expect(
+        app.screen.getAllByRole("button").map((b) => b.props.accessibilityLabel ?? ""),
+      ).not.toEqual(expect.arrayContaining([expect.stringMatching(banned)]));
+    },
+  );
 
   it.each(["이용약관", "개인정보 처리방침"])(
     "AUTH-01 약관 링크 '%s'를 누르면 '준비 중' 안내가 나온다 (결정 4)",

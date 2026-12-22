@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { AppState } from "react-native";
 import { readSupabaseConfig } from "../config";
 import { unregisterBeforeSignOut } from "../push/push";
+import { signInWithApple as signInWithAppleNative } from "./apple";
 import type { EmailSignInResult } from "./devEmail";
 import { signInWithDevEmail } from "./devEmail";
 import type { SignInResult } from "./kakao";
@@ -24,6 +25,8 @@ interface AuthContextValue {
   /** 설정 값이 없으면 null. 화면의 데이터 조회에 쓴다(#63) */
   client: SupabaseClient | null;
   signInWithKakao: () => Promise<SignInResult>;
+  /** 애플 로그인(#163, iOS 전용). Apple이 준 값은 넘기기만 하고 남기지 않는다 */
+  signInWithApple: () => Promise<SignInResult>;
   /** C-02 테스트 전용 이메일 로그인(#124, 개발 모드 전용). 값은 넘겨받아 쓰기만 하고 남기지 않는다 */
   signInWithEmail: (email: string, password: string) => Promise<EmailSignInResult>;
   /** 성공하면 true(상태는 signedOut으로 바뀐다) */
@@ -79,6 +82,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return signInWithKakao(client);
   }, [client]);
 
+  const signInWithApple = useCallback(async (): Promise<SignInResult> => {
+    if (!client) return "error";
+    return signInWithAppleNative(client);
+  }, [client]);
+
   const signInWithEmail = useCallback(
     async (email: string, password: string): Promise<EmailSignInResult> => {
       if (!client) return "error";
@@ -101,8 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [client]);
 
   const value = useMemo(
-    () => ({ state, client, signInWithKakao: signIn, signInWithEmail, signOut }),
-    [state, client, signIn, signInWithEmail, signOut],
+    () => ({ state, client, signInWithKakao: signIn, signInWithApple, signInWithEmail, signOut }),
+    [state, client, signIn, signInWithApple, signInWithEmail, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
