@@ -25,14 +25,11 @@ appId: host.exp.exponent
 - assertVisible: "진행 중"
 - assertVisible: "남은 7회 / 8회 · .*"
 - takeScreenshot: trainer/22-T-08-top
-# 23: [보강 만들기]·[환불 처리]는 "준비 중" 안내만 나온다(파일럿 범위 밖)
+# 23: [환불 처리]는 "준비 중" 안내만 나온다(파일럿 범위 밖). [보강 만들기]는 #178부터 T-14를 연다(데이터를 바꾸므로 여기서 누르지 않는다).
 - scrollUntilVisible:
-    element: "보강 만들기"
+    element: "환불 처리"
     direction: DOWN
-- tapOn: "보강 만들기"
-- assertVisible: "준비 중이에요"
-- takeScreenshot: trainer/23-T-08-makeup-preparing
-- runFlow: ../common/dismiss-alert.yaml
+- assertVisible: "보강 만들기"
 - tapOn: "환불 처리"
 - assertVisible: "준비 중이에요"
 - takeScreenshot: trainer/23-T-08-refund-preparing

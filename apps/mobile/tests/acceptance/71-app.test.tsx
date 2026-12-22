@@ -1277,10 +1277,12 @@ describe("#71 T-12 회차 상세 — SCH-09, ATT-03, ATT-05, HW-01", () => {
   });
 
   // [출결 체크]는 #73에서 T-13으로 잇는다(73-app.test.tsx C1). 여기서는 나머지 자리만 본다.
-  it("C7 일정 변경·회차 취소는 '준비 중'", async () => {
+  // 일정 변경·회차 취소는 #178에서 동작한다(178-app.test.tsx). 이미 시작한 회차에는 두 버튼이 없다(#178 완료 조건 1).
+  it("C7 SCH-03 시작한 회차(오늘 10:00)에는 일정 변경·회차 취소가 없고 '준비 중'도 아니다(#178)", async () => {
     const app = await openSession(SS.TODAY_DONE);
-    await expectPreparing(app, app.screen.getAllByText(/일정 변경/)[0], "민트초코");
-    await expectPreparing(app, app.screen.getAllByText(/회차 취소/)[0], "민트초코");
+    await app.lib.waitFor(() => expect(allText(app)).toContain("민트초코"), { timeout: 3000 });
+    expect(app.screen.queryAllByText(/일정 변경/)).toHaveLength(0);
+    expect(app.screen.queryAllByText(/회차 취소/)).toHaveLength(0);
   });
 
   it("C7 권한 없음: 다른 트레이너 회차 id(RLS로 0행)로 열면 '볼 수 없' 상태, [숙제 등록] 없음", async () => {
