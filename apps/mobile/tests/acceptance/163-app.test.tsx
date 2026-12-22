@@ -17,9 +17,10 @@
 //   expo-crypto 대역은 node:crypto로 실제 값을 계산한다(getRandomBytes·getRandomBytesAsync·getRandomValues·randomUUID·
 //   digestStringAsync·digest). Supabase 대역은 SHA-256(받은 nonce) ≠ Apple이 받은 해시면 오류를 돌려준다(실제와 같은 검사).
 // - 버튼: role button. 카카오 버튼·Apple 버튼은 약관 줄보다 앞의 버튼이고 이 순서다(사이에 다른 글자·버튼 없음).
-//   Apple 버튼 글자는 Apple 가이드 한국어 문구 "Apple로 계속하기"·"Apple로 로그인"·"Apple로 등록" 중 하나(디자인이 고름).
+//   Apple 버튼 글자는 "Apple로 계속하기"(Apple 시스템 버튼 한국어 문구, design 3장 SocialLoginButton Apple 변형 #163이 확정).
 //   로딩 중 글자 "로그인하는 중…"과 스피너(ActivityIndicator)가 Apple 버튼 안에 있다.
-// - 로고: Apple 버튼 안에 Image(공식 로고 파일) 하나, 20×20(design 3장 "로고 자리 20×20"), 글자보다 앞.
+// - 로고: Apple 버튼 안에 Image(공식 로고 파일) 하나, 높이 52(버튼 높이와 같음)·너비는 파일 비율(0보다 큼), 글자보다 앞
+//   (design 3장 SocialLoginButton Apple 변형 #163, Apple HIG 맞춤 버튼: 로고 파일을 자르거나 여백을 더하지 않음).
 // - 오류 안내: 카카오와 같은 글자 "로그인하지 못했어요. 다시 시도해 주세요."
 import { createHash, randomBytes, randomUUID as nodeRandomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -976,8 +977,8 @@ function storeLeaks(secrets: string[]): string[] {
 // Apple 버튼 찾기·C-02 열기
 // ---------------------------------------------------------------------------
 
-/** Apple 가이드가 허용하는 한국어 버튼 문구(디자인이 이 중 하나를 고른다, 이슈 #163 "디자인") */
-const APPLE_LABEL = /^Apple로 (계속하기|로그인|등록)$/;
+/** Apple 버튼 문구: design 3장 SocialLoginButton Apple 변형(#163)이 "Apple로 계속하기"로 확정(가입·로그인 버튼 하나) */
+const APPLE_LABEL = /^Apple로 계속하기$/;
 const APPLE_LOADING = "로그인하는 중…";
 const SPINNER_LABEL = "불러오는 중";
 
@@ -1571,14 +1572,14 @@ describe("#163 완료 조건 9: Apple 버튼은 SocialLoginButton Apple 변형 +
     expect(widthOf(styles)).toEqual(widthOf(kakaoStyles));
   });
 
-  it("NFR-02 버튼 글자는 Apple 가이드 한국어 문구('Apple로 계속하기'·'Apple로 로그인'·'Apple로 등록') 중 하나이고 '애플로 시작하기'처럼 바꾼 문구가 아니다", async () => {
+  it("NFR-02 버튼 글자는 'Apple로 계속하기'(design 3장 Apple 변형)이고 'Apple로 로그인'·'애플로 시작하기'처럼 바꾼 문구가 아니다", async () => {
     const app = await openAppleC02();
     const t = nodeText(appleButton(app) as Node);
     expect(t).toMatch(APPLE_LABEL);
     expect(t).not.toMatch(/애플|시작하기/);
   });
 
-  it("NFR-02 버튼 안 글자 앞에 공식 로고 이미지(Image) 하나가 20×20으로 있다(design 3장 로고 자리)", async () => {
+  it("NFR-02 버튼 안 글자 앞에 공식 로고 이미지(Image) 하나가 높이 52(버튼 높이와 같음)·너비 0보다 큼으로 있다(design 3장 Apple 변형, HIG 맞춤 버튼)", async () => {
     const app = await openAppleC02();
     const button = appleButton(app) as Node;
     const order = allNodes(app);
@@ -1586,8 +1587,9 @@ describe("#163 완료 조건 9: Apple 버튼은 SocialLoginButton Apple 변형 +
     expect(images).toHaveLength(1);
     const img = images[0] as Node;
     const s = flatOf(app, img);
-    expect(Number(s.width ?? img.props.width)).toBe(20);
-    expect(Number(s.height ?? img.props.height)).toBe(20);
+    // 공식 로고 파일은 위아래·글자 쪽 여백을 품고 있어 높이 = 버튼 높이 52, 너비는 파일 비율(정해진 값 없음)
+    expect(Number(s.height ?? img.props.height)).toBe(52);
+    expect(Number(s.width ?? img.props.width)).toBeGreaterThan(0);
     expect(img.props.source).toBeTruthy();
     const label = order.find((n) => isInside(n, button) && APPLE_LABEL.test(own(n))) as Node;
     expect(order.indexOf(img)).toBeLessThan(order.indexOf(label));
