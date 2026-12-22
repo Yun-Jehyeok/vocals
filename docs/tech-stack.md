@@ -160,6 +160,7 @@
   | `unregister-push-token` | 로그아웃 직전, 부른 사람의 그 토큰 줄을 지운다 | 없음 |
   | `send-pending-pushes` | 보내지 않은 최근 10분의 알림 행을 푸시로 보낸다. 숙제 등록·피드백을 쓴 앱이 부른다. 돌려주는 값에 다른 사람의 알림 정보를 담지 않는다 | `EXPO_ACCESS_TOKEN` |
   | `check-attendance`, `set-fixed-schedule` | 알림 행을 만든 뒤 같은 보내기 동작을 부른다 | `EXPO_ACCESS_TOKEN` |
+  | 회차 시간 변경·회차 취소·보강 만들기(#178, 이름은 개발이 정함) | 회차를 바꾼 뒤 `schedule_changed` 알림 행을 만들고 같은 보내기 동작을 부른다(`docs/erd.md` 4장) | `EXPO_ACCESS_TOKEN` |
   | `send-message` | 메시지를 저장한 뒤 채팅 푸시를 보낸다 | `EXPO_ACCESS_TOKEN` |
   | `scheduled-pushes` | 예약 작업(pg_cron, 5분마다)이 부른다. 출결 미체크 알림 행(`attendance_unchecked`)을 만들고 보내지 않은 최근 10분의 알림을 보낸다(#149). Supabase 로그인 검사(JWT)를 끄고 배포하고, `Authorization: Bearer <CRON_SECRET>`으로 부른 쪽을 확인한다 | `CRON_SECRET`, `EXPO_ACCESS_TOKEN` |
 
@@ -297,6 +298,7 @@ docs/
   | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (`sb_publishable_…`) |
   | `EXPO_PUBLIC_SUPPORT_EMAIL` | 앱 안 문의처 이메일. 값은 PM이 정한다(PM 결정 2026-12-09, #77, `docs/idea.md` 파일럿). 처음 쓰는 이슈가 `.env.example`에 키 이름을 더한다 |
   | `EXPO_PUBLIC_EAS_PROJECT_ID` | EAS 프로젝트 ID(푸시 토큰 받기, 3.6). 값은 PM이 EAS 프로젝트를 만든 뒤 넣는다. 비어 있으면 앱은 기기 토큰을 등록하지 않는다. #85가 `.env.example`에 키 이름을 더한다 |
+  | `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL` | 이용약관·개인정보 처리방침 공개 웹 주소(C-07, C-02 약관 낱말, #182 P1 A 추천, 결정 대기). 값은 PM이 문서를 올린 뒤 넣는다. 비어 있으면 앱은 그 줄을 보이지 않는다. #182가 `.env.example`에 키 이름을 더한다 |
   | `EXPO_PUBLIC_DEV_EMAIL_LOGIN` | 테스트 전용 이메일 로그인 켜기(C-02, #124). 앞뒤 공백을 지우고 정확히 `true`이고 개발 모드(`__DEV__`)일 때만 C-02에 이메일·비밀번호 입력이 보인다. 테스트 프로젝트로 Expo Go를 쓰는 PM의 `.env`에만 `true`로 둔다. 비밀번호·이메일 값은 앱 설정 값으로 두지 않는다. #124가 `.env.example`에 키 이름을 더한다 |
 
 - **테스트 전용 이메일 로그인이 출시 앱에 나오지 않는 근거** (팀장 결정 2026-12-14, #124)

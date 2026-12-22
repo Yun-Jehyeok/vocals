@@ -375,9 +375,17 @@ erDiagram
   - `remaining_sessions`가 0이 되면 수강권을 `status = ended`, `end_reason = used_up`으로 바꾸고, 그 수강권의 연습 영상(`purpose = practice`) `purge_after`를 정한다(HW-14, 5장). 단체 채팅방 참여 행의 `ticket_ended` 처리는 채팅 서버 함수 이슈에서 한다(10장).
 - 쓰기 경로 (SCH-01~SCH-08, ATT-02~ATT-05, STL-02)
   - 고정 일정·요일, 회차 만들기·취소·삭제, 참여 행(출결 체크, 학생 사전 취소, `deducted`, `session_amount`)은 서버 함수가 쓴다.
-  - 클라이언트가 직접 쓰는 것은 트레이너의 회차 시간(`starts_at`·`ends_at`) 변경뿐이다.
+  - 클라이언트가 직접 쓰는 것은 트레이너의 회차 시간(`starts_at`·`ends_at`) 변경뿐이다. → #178 결정 T1 A(추천, 결정 대기)면 회차 시간 변경도 서버 함수로 옮기고 클라이언트 직접 수정 정책을 새 마이그레이션으로 없앤다. 그러면 클라이언트가 직접 쓰는 일정·출결 행은 없다.
 - 학생은 자기 참여 행이 있는 회차와 자기 참여 행만 본다. 같은 반 다른 학생의 출결은 보지 않는다. (SCH-09, ATT-05)
 - 트레이너는 자기 회차 중 `status = scheduled`이고 차감된 참여 행이 없는 회차의 시간만 바꾼다. 정지된 트레이너도 바꿀 수 있고, 탈퇴한 트레이너는 못 바꾼다. (SCH-03, ADM-02, AUTH-07)
+- 회차 시간 변경·회차 취소·보강 (#178, 결정 대기 T1~T5, 아래는 추천안. SCH-03, SCH-06, SCH-08, ATT-02)
+  - 대상 회차(시간 변경·취소): 자기 회차이고 `status = scheduled`, `starts_at` > 지금, 차감된 참여 행이 없다. 정지된 트레이너도 하고 탈퇴한 트레이너는 못 한다.
+  - 시간 변경: 새 `starts_at`으로 옮기고 `ends_at`은 원래 길이(`ends_at − starts_at`)만큼 따라간다. 새 `starts_at`은 지금보다 뒤이고, 그 날짜(Asia/Seoul)는 참여 행 수강권 모두의 `valid_until` 이하다. `kind`·참여 행·출결·숙제는 그대로다.
+  - 회차 취소(SCH-06): 회차 `status = canceled`, 미체크(`none`) 참여 행은 `attendance = pre_canceled`·`canceled_by = trainer`·`deducted = false`. 이미 `pre_canceled`(`canceled_by = student`)인 행은 그대로다. 수강권 `remaining_sessions`는 바뀌지 않고(ATT-02) 정산 대상도 아니다(STL-02). 숙제(`homeworks`)가 붙은 회차는 취소하지 않는다(오류). 같은 회차를 두 번 취소해도 결과가 같다.
+  - 취소로 남는 횟수는 고정 일정에 자동으로 붙지 않는다. 트레이너가 보강 회차로 쓴다(SCH-08). 고정 일정 수정(SCH-04)도 취소된 회차·사전 취소 참여 행을 지우거나 다시 만들지 않는다(위 "고정 일정 입력·수정").
+  - 보강 만들기(SCH-08): 끝나지 않은 수강권 하나에 대해, 보강 가능 횟수 = `remaining_sessions` − (그 수강권의 `scheduled` 회차 중 `attendance = none`인 참여 행 수)가 1 이상일 때만. `kind = makeup`, `fixed_schedule_id`·`group_class_id` 없음, `mode = offline`, `status = scheduled` 회차 하나와 그 학생·그 수강권의 참여 행(`none`, `deducted = false`) 하나. 시각 검사는 시간 변경과 같고, 레슨 길이는 10~240분 정수(앱 기본값 = 그 수강권 회차의 최근 길이). 보강 회차의 출결·차감은 지금 출결 체크 그대로("보강"·"결석" 모두 1회 차감).
+  - 세 동작 모두 서버 함수가 한 트랜잭션으로 쓰고, 끝난 뒤 학생 알림 행 `schedule_changed`(8장)를 만들어 공통 보내기 동작을 부른다. 받는 사람은 그 회차 참여 학생 중 스스로 사전 취소(`canceled_by = student`)하지 않은 학생, 학생마다 그 참여 행의 수강권으로 하나.
+  - 다른 회차와 시간이 겹치는지는 검사하지 않는다(`set-fixed-schedule`과 같음). 보강 가능 횟수·시각 검사·`ends_at` 계산은 `packages/shared` 함수로 한다.
 - 회차는 차감된 참여 행이 없을 때만 서버가 지우고, 참여 행도 함께 지워진다. 차감된 참여 행이 있는 회차는 지울 수 없다. (SCH-04, STL-02)
 - DB 제약으로 값의 범위와 관계를 지킨다. 출결에 따른 차감 여부와 금액은 DB가 계산·검사하지 않는다(공유 규칙 함수가 한다). (SCH-01, SCH-02, ATT-03, STL-02)
   - 고정 일정은 `ticket_id`·`group_class_id` 중 정확히 하나를 가리키고, `ticket_id`는 1:1 정기권만이다. `effective_to`는 비었거나 `effective_from` 이후다.
@@ -708,6 +716,7 @@ erDiagram
     - `feedback_comments` insert 뒤 DB 트리거가 만든다. 받는 사람은 그 제출의 학생이다. 그 학생에게 같은 `submission_id`의 읽지 않은(`read_at` 없음) `feedback_added`가 이미 있으면 만들지 않는다(코멘트 여러 개에 알림 하나). 누르면 S-16으로 간다. 학생이 S-16을 열면 그 제출의 읽지 않은 `feedback_added`의 `read_at`을 앱이 채운다. 푸시 보내기는 알림 이슈(#85)에서 한다. (팀장 결정 2026-12-11, #83)
   - `ticket_one_left`: `{ "ticket_id": uuid }` — 수강권 1회 남음(학생, PAY-07). 차감으로 `remaining_sessions`가 1이 될 때 출결 체크 서버 함수가 만든다. 누르면 S-07 수강권 상세로 간다. (팀장 결정 2026-12-09, #73)
   - `schedule_set`: `{ "ticket_id": uuid }` — 트레이너가 첫 고정 일정을 입력함(파일럿 발급 포함, 학생, PAY-05, PLT-03). `schedule_changed`: `{ "ticket_id": uuid }` — 고정 일정이 바뀜(학생, SCH-04). 둘 다 `set-fixed-schedule`이 만들고, 누르면 S-07로 간다. (팀장 결정 2026-12-11, #82)
+    - #178(결정 대기 T5, 추천안): 개별 회차의 시간 변경·트레이너 회차 취소·보강 만들기도 새 `type` 없이 `schedule_changed`(`ticket_id` = 참여 행의 수강권)를 쓴다. 4장 "회차 시간 변경·회차 취소·보강"의 서버 함수가 만든다. 그래서 아래 "일정 취소"는 따로 `type`을 두지 않고 `schedule_changed`로 알린다.
   - `homework_created`: `{ "homework_id": uuid }` — 숙제 등록(학생, HW-01·HW-03). `homework_targets` insert 뒤 DB 트리거가 그 줄의 학생에게 만든다(대상 학생마다 하나, (숙제, 학생)은 하나라 대상 연결을 다시 시도해도 둘이 되지 않는다). 누르면 S-14로 간다. (팀장 결정 2026-12-11, #85)
   - `attendance_unchecked`: `{ "session_id": uuid }` — 출결 미체크(트레이너, ATT-04). (PM 결정 2026-12-21, 팀장 결정 2026-12-21, #149)
     - 서버 함수 `scheduled-pushes`가 만든다(예약 작업, 아래 "예약 보내기"). 대상 회차: `lesson_sessions.status = scheduled`이고 `ends_at + 1시간 ≤ 지금 < ends_at + 25시간`이고, `attendance = none`이면서 수강권이 `ended`가 아닌 참여 행이 하나 이상 있다(T-06 '미체크'와 같은 기준, `packages/shared` `needsAttendanceCheck`). 사전 취소만 남은 회차, 취소된 회차는 대상이 아니다.
