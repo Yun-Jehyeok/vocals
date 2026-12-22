@@ -31,3 +31,4 @@
 - (#148) `trainer_profiles.link_slug`는 #148부터 컬럼 grant로 숨긴다. 클라이언트는 `find_trainer_by_link_slug`·`my_trainer_link_slug`로만 읽고, `trainer_profiles`에 컬럼을 더하면 읽기 grant 목록에도 더한다.
 - (#149) 예약 작업(pg_cron·pg_net·Vault)은 PGlite에 없어 마이그레이션에 넣지 않고 `supabase/test-project/*.sql`로만 둔다.
 - (#155) 기획 worktree에는 node_modules가 없어 `pnpm check:harness`를 못 돌리고 symlink는 훅에 막힌다. 하네스 검사는 팀장이나 CI에 맡긴다.
+- gh issue view는 GraphQL이라 403. 이슈는 `gh api repos/Yun-Jehyeok/vocals/issues/N`으로 읽고 PATCH는 `-F body=@파일`(#160).

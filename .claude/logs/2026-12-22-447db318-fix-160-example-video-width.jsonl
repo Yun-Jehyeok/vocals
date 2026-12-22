@@ -1,0 +1,2 @@
+{"ts":"2026-12-22T05:18:05.742Z","session":"447db318","event":"block","rule":"qa.scope","role":"qa","tool":"Bash","target":"node_modules"}
+{"ts":"2026-12-22T05:21:51.909Z","session":"447db318","event":"block","rule":"developer.docs","role":"developer","tool":"Edit","target":"docs/design.md"}
