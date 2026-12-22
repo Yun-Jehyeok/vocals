@@ -15,6 +15,7 @@ import type {
 } from "@vocals/shared";
 import { fixedScheduleAt, groupStudentTickets, seoulDate, sortFixedSlots } from "@vocals/shared";
 import { must } from "../lib/useLoader";
+import { WITHDRAWN_NAME } from "./chat";
 
 export interface MyTicket {
   id: string;
@@ -41,11 +42,16 @@ interface TicketRowData extends Omit<MyTicket, "trainer_id" | "trainer_name"> {
   };
 }
 
+/** 트레이너 이름. 탈퇴한 트레이너의 프로필은 RLS로 0행이라(#169 trainer_profiles_select) 읽지 못하면 "탈퇴한 사용자"(AUTH-08, erd 2장) */
+export function ticketTrainerName(profile: { display_name: string | null } | null): string {
+  return profile?.display_name ?? WITHDRAWN_NAME;
+}
+
 function toTicket({ enrollments, ...t }: TicketRowData): MyTicket {
   return {
     ...t,
     trainer_id: enrollments.trainer_id,
-    trainer_name: enrollments.trainer_profiles?.display_name ?? "",
+    trainer_name: ticketTrainerName(enrollments.trainer_profiles),
   };
 }
 
