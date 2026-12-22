@@ -14,16 +14,24 @@ const FADE_MS = 150;
 /** 하단 고정 영역(버튼 52 + 여백 12·12)이나 탭바(64) 위 16 */
 const ABOVE_BOTTOM = sizes.buttonLg + spacing.space3 * 2 + spacing.space4;
 
+/** aboveBar: 하단 고정 영역·탭바 위(기본). screenBottom: 하단 고정 영역이 없는 화면(C-07, #182) — 화면 아래 safe area 위 16 */
+export type ToastPlacement = "aboveBar" | "screenBottom";
+
 interface ToastValue {
-  showToast: (text: string) => void;
+  showToast: (text: string, options?: { placement?: ToastPlacement }) => void;
 }
 
 const ToastContext = createContext<ToastValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
-  const showToast = useCallback((text: string) => {
-    setToast((prev) => ({ id: (prev?.id ?? 0) + 1, text }));
+  const [toast, setToast] = useState<{
+    id: number;
+    text: string;
+    placement: ToastPlacement;
+  } | null>(null);
+  const showToast = useCallback((text: string, options?: { placement?: ToastPlacement }) => {
+    const placement = options?.placement ?? "aboveBar";
+    setToast((prev) => ({ id: (prev?.id ?? 0) + 1, text, placement }));
     if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(text);
   }, []);
   const hide = useCallback(() => setToast(null), []);
@@ -31,7 +39,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {toast ? <ToastView key={toast.id} text={toast.text} onDone={hide} /> : null}
+      {toast ? (
+        <ToastView key={toast.id} text={toast.text} placement={toast.placement} onDone={hide} />
+      ) : null}
     </ToastContext.Provider>
   );
 }
@@ -42,7 +52,15 @@ export function useToast(): ToastValue {
   return value;
 }
 
-function ToastView({ text, onDone }: { text: string; onDone: () => void }) {
+function ToastView({
+  text,
+  placement,
+  onDone,
+}: {
+  text: string;
+  placement: ToastPlacement;
+  onDone: () => void;
+}) {
   const insets = useSafeAreaInsets();
   const [opacity] = useState(() => new Animated.Value(1));
 
@@ -75,7 +93,15 @@ function ToastView({ text, onDone }: { text: string; onDone: () => void }) {
   }, [opacity, onDone]);
 
   return (
-    <View pointerEvents="none" style={[styles.wrap, { bottom: insets.bottom + ABOVE_BOTTOM }]}>
+    <View
+      pointerEvents="none"
+      style={[
+        styles.wrap,
+        {
+          bottom: insets.bottom + (placement === "screenBottom" ? spacing.space4 : ABOVE_BOTTOM),
+        },
+      ]}
+    >
       <Animated.View
         accessibilityLiveRegion="polite"
         accessibilityRole="text"
