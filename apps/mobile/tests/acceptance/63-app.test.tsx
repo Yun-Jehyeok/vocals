@@ -1193,7 +1193,6 @@ const S13 = {
   error: "숙제를 불러오지 못했어요",
   pending: "미제출",
   done: "제출됨",
-  schedule: "일정",
 };
 const S14 = {
   submit: "제출하기",
@@ -1768,15 +1767,8 @@ describe("#63 S-04 홈 — SCH-09, HW-11, PAY-07, NOTI-02", () => {
   });
 
   // 새로 온 피드백 줄은 #176부터 S-16을 연다(팀장 결정 2026-12-22) — 176-app.test.tsx가 본다.
+  // 다가오는 레슨 줄(→ S-11)·'일정 전체 보기'(→ 레슨 탭 일정 보기)는 #179부터 '준비 중'이 아니다 — 179-app.test.tsx가 본다.
   // '1회 남음' 배너는 #180부터 '준비 중'이 아니라 그 수강권의 S-07을 연다 — 180-app.test.tsx 완료 조건 7·8이 본다.
-  it("C15 다가오는 레슨 줄·'일정 전체 보기'는 '준비 중' 안내만, 알림 read_at을 쓰지 않는다", async () => {
-    const app = await loginToHome();
-    const stay = new RegExp(ME_NICKNAME);
-    await expectPreparing(app, app.screen.getAllByText(/11월 24일 \(화\)/)[0], stay);
-    await expectPreparing(app, app.screen.getByText(/일정 전체 보기/), stay);
-    expect(d().writes).toEqual([]);
-    expect(d().rpcCalls).toEqual([]);
-  });
 
   it("C16 빈 화면(일정 대기): 세 섹션이 모두 비었고 끝나지 않은 수강권이 있으면 '수강을 시작했어요.'·'일정 대기' 카드·빈 섹션 문구 (design S-04, #63)", async () => {
     const app = await login({ tickets: "waiting", noHomework: true });
@@ -1945,10 +1937,10 @@ describe("#63 S-13 숙제 목록 — HW-11", () => {
     expect(await app.screen.findByText(HW_TITLE.SOON)).toBeOnTheScreen();
   });
 
-  it("C18 숙제를 누르면 S-14, '일정' 보기는 '준비 중' 안내", async () => {
+  // '일정' 보기는 #179부터 '준비 중'이 아니라 S-10이다 — 179-app.test.tsx 완료 조건 1이 본다.
+  it("C18 숙제를 누르면 S-14", async () => {
     const app = await openHomeworkList();
     await app.screen.findByText(HW_TITLE.LATER2);
-    await expectPreparing(app, app.screen.getByText(S13.schedule), HW_TITLE.LATER2);
     await press(app, app.screen.getByText(HW_TITLE.LATER2));
     expect(await app.screen.findByText(new RegExp(HW_BODY.LATER2))).toBeOnTheScreen();
   });
