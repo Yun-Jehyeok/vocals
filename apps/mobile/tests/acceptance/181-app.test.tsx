@@ -1685,3 +1685,81 @@ describe("#181 완료 조건 9 일정 변경·회차 취소·보강 뒤 T-11 캘
     expect(fullText(made as Node)).toContain("새싹");
   });
 });
+
+// ===========================================================================
+// QA 판정 때 더한 경계(#181 개발 뒤): 탭을 다시 열면 이번 주부터, 해를 넘는 주의 일·월 경계
+// ===========================================================================
+
+describe("#181 QA 추가 — 탭 다시 열기(결정 T3)·해 넘김 주 경계 — SCH-09", () => {
+  it("SCH-09 (결정 T3, 완료 조건 2): 다음 주를 보다가 다른 탭에 갔다 오면 [주간 캘린더]는 다시 이번 주(11/23–29)로 연다", async () => {
+    const app = await loginToCalendar();
+    await moveWeek(app, NEXT_WEEK, WEEK.NEXT);
+    await press(app, tab(app, "홈"));
+    await app.lib.waitFor(() => expect(tabSelected(app, "홈")).toBe(true), { timeout: 3000 });
+    await openSchedule(app);
+    await app.lib.waitFor(() => expect(segmentSelected(app, LIST)).toBe(true), { timeout: 3000 });
+    await openCalendar(app);
+    await app.lib.waitFor(() => expect(allText(app)).toMatch(WEEK.THIS), { timeout: 3000 });
+    expect(allText(app)).not.toMatch(WEEK.NEXT);
+    expect(thisWeekUsable(app)).toBe(false);
+    expect(todayHeaders(app)).toEqual(["11/23"]);
+  });
+
+  it("SCH-09 (완료 조건 7·연말 주): 일 2027-01-03 23:30은 12/28–1/3 주의 1월 3일, 월 2027-01-04 00:30은 다음 주(1/4–10)의 1월 4일", async () => {
+    const t = buildTrainerWorld();
+    const SUN = id(121);
+    const MON = id(122);
+    const row = (sid: string, start: string, end: string): Row => ({
+      id: sid,
+      trainer_id: ME,
+      group_class_id: null,
+      fixed_schedule_id: null,
+      kind: "regular",
+      mode: "offline",
+      starts_at: kst(start),
+      ends_at: kst(end),
+      status: "scheduled",
+      created_at: kst("2026-11-01T10:00:00"),
+    });
+    t.lesson_sessions?.push(
+      row(SUN, "2027-01-03T23:30:00", "2027-01-04T00:15:00"),
+      row(MON, "2027-01-04T00:30:00", "2027-01-04T01:20:00"),
+    );
+    for (const [n, sid] of [
+      [123, SUN],
+      [124, MON],
+    ] as const) {
+      t.session_attendees?.push({
+        id: id(n),
+        session_id: sid,
+        ticket_id: TK.F,
+        student_id: S.F,
+        attendance: "none",
+        canceled_by: null,
+        deducted: false,
+        session_amount: null,
+        checked_at: null,
+        created_at: kst("2026-11-01T10:00:00"),
+      });
+    }
+    const app = await loginToCalendar(t);
+    await moveWeek(app, NEXT_WEEK, WEEK.NEXT);
+    await moveWeek(app, NEXT_WEEK, WEEK.EMPTY);
+    await moveWeek(app, NEXT_WEEK, /12월 14일/);
+    await moveWeek(app, NEXT_WEEK, /12월 21일/);
+    await moveWeek(app, NEXT_WEEK, WEEK.NEW_YEAR);
+    expect(dayOf(app, cardAt(app, "23:30", "00:15"))).toBe("1/3");
+    expect(cardsAt(app, "00:30", "01:20")).toHaveLength(0);
+    expect(cards(app)).toHaveLength(2); // 1/2 새싹 + 1/3 23:30 가득
+    await moveWeek(app, NEXT_WEEK, /1월 4일\s*[–~-]\s*(\d{4}년\s*)?(1월\s*)?10일/);
+    expect(dayOf(app, cardAt(app, "00:30", "01:20"))).toBe("1/4");
+    expect(cardsAt(app, "23:30", "00:15")).toHaveLength(0);
+    expect(cards(app)).toHaveLength(1);
+    // [이전 주]로 해를 거꾸로 넘어 연말 주로, [이번 주]로 11/23 주로
+    await moveWeek(app, PREV_WEEK, WEEK.NEW_YEAR);
+    expect(cards(app)).toHaveLength(2);
+    await moveWeek(app, THIS_WEEK, WEEK.THIS);
+    expect(cards(app)).toHaveLength(7);
+    expect(segmentSelected(app, CALENDAR)).toBe(true);
+  });
+});
