@@ -29,3 +29,4 @@
 - (#134) 디자인 캔버스는 Design 유형 아티팩트다. project/*.dc.html과 canvas.json을 /home/user에서 publish_files로 고친다.
 - (#134) Feather에 ticket·receipt 아이콘이 없다. 수강권 credit-card, 결제 내역 file-text로 대체(팀장 결정 2026-12-15).
 - (#142) 화면 캔버스 수정: read_file로 /home/user 작업 폴더에 받은 뒤 publish_files(mode patch, base_version). 새 행은 맨 아래 행 끝 + 120 + 260, title1 메모는 그 행 위 260. C-05 계열 아트보드는 Python 문자열 치환으로 파생하면 빠르다.
+- Apple 맞춤 로그인 버튼(HIG): 공식 로고 파일 높이 = 버튼 높이, 자르거나 여백 추가 금지, 글자는 버튼 높이의 43%, 로고·글자는 흑/백만, 받은 PNG는 44pt 버튼 전용(#163).

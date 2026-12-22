@@ -9,6 +9,27 @@
       "distribution": "internal",
       "node": "22.23.5",
       "pnpm": "10.34.9"
+    },
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "channel": "preview",
+      "node": "22.23.5",
+      "pnpm": "10.34.9",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "environment": "production",
+      "channel": "production",
+      "autoIncrement": true,
+      "node": "22.23.5",
+      "pnpm": "10.34.9",
+      "android": {
+        "distribution": "internal",
+        "buildType": "apk"
+      }
     }
   }
 }

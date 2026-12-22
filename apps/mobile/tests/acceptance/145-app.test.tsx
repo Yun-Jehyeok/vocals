@@ -905,6 +905,8 @@ describe("#145 의존성 — AUTH-06", () => {
     delete deps["react-native-compressor"];
     // #155(2026-12-21 팀장 결정 (3))으로 더해지는 한 줄. 그 버전·다른 줄 고정은 155-dev-build.test.ts(QA)
     delete deps["expo-dev-client"];
+    // #164(2026-12-22 팀장 결정 T1 A)으로 expo-updates 한 줄이 더해진다. 그 줄은 164-pilot-build.test.ts가 본다(QA)
+    delete deps["expo-updates"];
     expect({ dependencies: deps, devDependencies: p.devDependencies }).toEqual(BASELINE_DEPS);
   });
 });
