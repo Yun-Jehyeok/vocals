@@ -1153,7 +1153,8 @@ const S04 = {
   waitingTodo: "지금 해야 할 숙제가 없어요. 레슨이 끝나면 트레이너가 숙제를 올려요.",
   noFeedback: "아직 새 피드백이 없어요.",
   endedLead: "지금 듣고 있는 수강권이 없어요.",
-  endedCard: "수강권이 끝났어요. 다시 배우고 싶다면 수강권에서 다시 결제할 수 있어요.",
+  // #180(T3·P1 A): 파일럿에는 결제 문구가 없다. 문구 전체는 180-app.test.tsx 완료 조건 8이 본다
+  endedCard: /수강권이 끝났어요/,
   endedTodo: "지금 해야 할 숙제가 없어요.",
   viewTickets: "수강권 보기",
   findOther: /다른 트레이너 찾기/,
@@ -1767,12 +1768,12 @@ describe("#63 S-04 홈 — SCH-09, HW-11, PAY-07, NOTI-02", () => {
   });
 
   // 새로 온 피드백 줄은 #176부터 S-16을 연다(팀장 결정 2026-12-22) — 176-app.test.tsx가 본다.
-  it("C15 다가오는 레슨 줄·'일정 전체 보기'·재결제 배너는 '준비 중' 안내만, 알림 read_at을 쓰지 않는다", async () => {
+  // '1회 남음' 배너는 #180부터 '준비 중'이 아니라 그 수강권의 S-07을 연다 — 180-app.test.tsx 완료 조건 7·8이 본다.
+  it("C15 다가오는 레슨 줄·'일정 전체 보기'는 '준비 중' 안내만, 알림 read_at을 쓰지 않는다", async () => {
     const app = await loginToHome();
     const stay = new RegExp(ME_NICKNAME);
     await expectPreparing(app, app.screen.getAllByText(/11월 24일 \(화\)/)[0], stay);
     await expectPreparing(app, app.screen.getByText(/일정 전체 보기/), stay);
-    await expectPreparing(app, app.screen.getAllByText(/1회 남았어요/)[0], stay);
     expect(d().writes).toEqual([]);
     expect(d().rpcCalls).toEqual([]);
   });
@@ -1808,10 +1809,11 @@ describe("#63 S-04 홈 — SCH-09, HW-11, PAY-07, NOTI-02", () => {
     expect(text).not.toMatch(/소진|만료|환불/);
   });
 
-  it("C16 수강권 모두 끝남: [수강권 보기]는 '준비 중' 안내, [다른 트레이너 찾기]는 찾기 탭(S-20)", async () => {
+  // [수강권 보기]는 #180부터 '준비 중'이 아니라 그 트레이너의 최근 수강권 S-07을 연다 — 180-app.test.tsx 완료 조건 7이 본다.
+  it("C16 수강권 모두 끝남: [다른 트레이너 찾기]는 찾기 탭(S-20)", async () => {
     const app = await login({ tickets: "allEnded", noHomework: true });
     await app.screen.findByText(S04.endedLead, {}, { timeout: 3000 });
-    await expectPreparing(app, app.screen.getAllByText(S04.viewTickets)[0], S04.endedLead);
+    expect(app.screen.getAllByText(S04.viewTickets).length).toBeGreaterThan(0);
     await press(app, app.screen.getByText(S04.findOther));
     expect(await app.screen.findByText(/^트레이너 \d+명$/)).toBeOnTheScreen();
     expect(tabSelected(app, "찾기")).toBe(true);

@@ -41,7 +41,8 @@
 //     또는 스크롤(아래 끝)에 걸린다(84-app 이전 메시지와 같은 방법으로 본다). 빈 목록이면 "알림이 없"이 든 안내.
 //   - 줄·푸시 누르기: read_at이 비어 있으면 notifications update { read_at }(그 알림만), 이미 읽은 알림은 read_at을 바꾸지 않는다.
 //     그 뒤 이동: homework_created → S-14(/homework/<homework_id>), feedback_added → S-16(/submission/<submission_id>),
-//     ticket_one_left·schedule_set·schedule_changed → S-04(/home, S-07이 생기기 전). 이동할 곳을 볼 수 없거나(RLS로 0행)
+//     ticket_one_left·schedule_set·schedule_changed → S-07(payload.ticket_id, #180 T1부터. 그 전에는 S-04 /home).
+//     S-07 주소는 180-app.test.tsx 계약((student)/ticket(s)/[id] 동적 라우트 하나). 이동할 곳을 볼 수 없거나(RLS로 0행)
 //     모르는 type·payload면 이동하지 않고 "볼 수 없는 알림이에요"(화면 글 또는 Alert). 이때도 읽음 표시는 한다.
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -1295,6 +1296,8 @@ function mockNotificationsModule() {
 const KAKAO_LABEL = "카카오로 시작하기";
 const EAS_PROJECT_ID = "qa85-eas-project-id";
 const NOT_VIEWABLE = "볼 수 없는 알림이에요";
+/** S-07 수강권 상세(#180 계약) */
+const S07_ROUTE = /^\(student\)\/tickets?\/\[/;
 const T18_ROUTE = /^\(coach\)\/(.*\/)?[^/]*(submission|feedback)[^/]*\/\[[^\]]+\]/;
 const invokesOf = (name: string) => d().invokes.filter((i) => i.name === name);
 const writesTo = (table: string, op = "insert") =>
@@ -1828,7 +1831,7 @@ describe("#85 완료 조건 21 줄을 누르면 읽음 뒤 이동 — NOTI-02, H
   it.each<[string, number, string, () => string]>([
     ["homework_created → S-14", 0, N.HW, () => `/homework/${HW.A}`],
     ["feedback_added → S-16", 1, N.FB, () => `/submission/${SUB.A1}`],
-    ["ticket_one_left → S-04", 2, N.ONE, () => "/home"],
+    ["ticket_one_left → S-07(#180)", 2, N.ONE, () => routeFor(S07_ROUTE, TK.S1)],
   ])("%s, read_at이 채워진다", async (_n, index, nid, path) => {
     const app = await pressRow(index);
     await app.lib.waitFor(() => expect(pathname(app)).toBe(path()), { timeout: 3000 });
@@ -1841,11 +1844,13 @@ describe("#85 완료 조건 21 줄을 누르면 읽음 뒤 이동 — NOTI-02, H
   });
 
   it.each<[string, number, string]>([
-    ["schedule_set(이미 읽음) → S-04, read_at은 바뀌지 않는다", 3, N.SET],
-    ["schedule_changed(이미 읽음) → S-04", 4, N.CHG],
+    ["schedule_set(이미 읽음) → S-07(#180), read_at은 바뀌지 않는다", 3, N.SET],
+    ["schedule_changed(이미 읽음) → S-07(#180)", 4, N.CHG],
   ])("%s", async (_n, index, nid) => {
     const app = await pressRow(index);
-    await app.lib.waitFor(() => expect(pathname(app)).toBe("/home"), { timeout: 3000 });
+    await app.lib.waitFor(() => expect(pathname(app)).toBe(routeFor(S07_ROUTE, TK.S1)), {
+      timeout: 3000,
+    });
     expect(notiRow(nid)?.read_at).toBe(SET_READ_AT);
   });
 });
@@ -1882,7 +1887,7 @@ describe("#85 완료 조건 23 푸시를 누르면 C-06 줄과 같이, 채팅 �
     expect(notiRow(N.HW)?.read_at).toBeTruthy();
   });
 
-  it("feedback_added 푸시 → S-16, ticket_one_left 푸시 → S-04", async () => {
+  it("feedback_added 푸시 → S-16, ticket_one_left 푸시 → S-07(#180)", async () => {
     const app = await loginStudent();
     await tapPush(app, notiData(N.FB));
     await app.lib.waitFor(() => expect(pathname(app)).toBe(`/submission/${SUB.A1}`), {
@@ -1890,7 +1895,9 @@ describe("#85 완료 조건 23 푸시를 누르면 C-06 줄과 같이, 채팅 �
     });
     expect(notiRow(N.FB)?.read_at).toBeTruthy();
     await tapPush(app, notiData(N.ONE));
-    await app.lib.waitFor(() => expect(pathname(app)).toBe("/home"), { timeout: 3000 });
+    await app.lib.waitFor(() => expect(pathname(app)).toBe(routeFor(S07_ROUTE, TK.S1)), {
+      timeout: 3000,
+    });
     expect(notiRow(N.ONE)?.read_at).toBeTruthy();
   });
 
