@@ -1576,7 +1576,12 @@ async function openC08From(kind: Role, provider = "kakao") {
 async function loginApplicant(approval: "pending" | "rejected") {
   const app = await loginWith(TRAINER, trainerViewWith(approval));
   // T-02 승인 대기("가입 신청을 받았어요")·거절("가입 신청이 승인되지 않았어요")
-  await app.screen.findByText("가입 신청", { exact: false }, { timeout: 3000 });
+  // 단계 카드 제목 "가입 신청"과 겹치지 않게 머리 문장 전체로 찾는다
+  await app.screen.findByText(
+    /^가입 신청(을 받았어요|이 승인되지 않았어요)$/,
+    {},
+    { timeout: 3000 },
+  );
   await app.lib.waitFor(() => expect(withdrawButtons(app).length).toBeGreaterThan(0), {
     timeout: 3000,
   });

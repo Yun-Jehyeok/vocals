@@ -103,7 +103,7 @@ const ERD_ENUMS: Record<string, string[]> = {
   tickets_lesson_type: ["private", "group"],
   tickets_ticket_type: ["regular", "single"],
   tickets_status: ["waiting_schedule", "active", "ended"],
-  tickets_end_reason: ["used_up", "expired", "refunded"],
+  tickets_end_reason: ["used_up", "expired", "refunded", "withdrawn"],
   refund_requests_status: ["requested", "processed"],
   fee_policies_source: ["trainer_link", "marketplace"],
 };
