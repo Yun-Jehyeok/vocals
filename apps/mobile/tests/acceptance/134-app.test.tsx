@@ -11,11 +11,13 @@
 // - 탭바: 학생·트레이너 모두 role "tab", 이름 "내 정보"(기존 TabBar). 학생 [내 정보]는 더 이상 "준비 중" 안내를 띄우지 않는다.
 // - S-19 머리: 닉네임 글자(users.nickname 그대로)와 caption 글자 정확히 "학생". 사진이 있으면 그 주소(users.profile_image_url)를
 //   source.uri로 쓰는 Image, 없으면 Image 없이 기본 모양. 닉네임과 "학생"을 함께 담은 가장 가까운 요소를 "머리"로 본다.
-// - S-19 줄: role button, 이름(라벨 또는 안의 글)에 "수강권"·"결제 내역"·"설정". 누르면 Alert 제목(또는 화면 글)
+// - S-19 줄: role button, 이름(라벨 또는 안의 글)에 "수강권"·"결제 내역". 누르면 Alert 제목(또는 화면 글)
 //   "준비 중이에요"만. 다른 화면으로 가지 않고(주소 그대로) DB 쓰기·서버 함수 호출이 없다.
 //   #142부터 [프로필 수정]은 "준비 중"이 아니라 학생 프로필 수정 화면을 연다 — 그 판정은 142-app 완료 조건 1이 한다.
-//   여기서는 남은 세 줄만 "준비 중"으로 본다.
-// - T-23 줄: #81 그대로(이름에 "링크 공유"인 줄 → T-05, 상품·후기·정산 계좌·정산 내역·설정 → "준비 중이에요").
+//   #182부터 [설정]은 C-07을 연다 — 그 판정은 182-settings-app 완료 조건 1이 한다.
+//   여기서는 남은 두 줄만 "준비 중"으로 본다.
+// - T-23 줄: #81 그대로(이름에 "링크 공유"인 줄 → T-05, 상품·후기·정산 계좌·정산 내역 → "준비 중이에요").
+//   #182부터 [설정]은 C-07을 연다(182-settings-app 완료 조건 1).
 //   #142부터 [프로필 편집]은 T-03을 연다 — 그 판정은 142-app 완료 조건 10·15가 한다.
 // - [로그아웃]: S-19·T-23에 role button, 이름 정확히 "로그아웃". 누르면 바로 로그아웃하지 않고 확인 창을 띄운다.
 //   확인 창은 둘 중 하나:
@@ -1269,14 +1271,13 @@ const PREPARING = "준비 중이에요";
 const STUDENT_CAPTION = "학생";
 const TRAINER_SLUG = "qa134me000001";
 const PHOTO_URL = `${TEST_SUPABASE_URL}/storage/v1/object/public/profile-images/${S.S1}/qa134-me.jpg`;
-/** S-19 줄(완료 조건 2) */
+/** S-19 줄(완료 조건 2). #182: "설정"은 C-07을 연다(182-settings-app 완료 조건 1) */
 // #142: "프로필 수정"은 준비 중이 아니라 수정 화면을 연다(142-app 완료 조건 1). 여기서 뺀다.
 const S19_ROWS: [string, RegExp][] = [
   ["수강권", /수강권/],
   ["결제 내역", /결제 내역/],
-  ["설정", /설정/],
 ];
-/** T-23 기존 줄(#81 완료 조건 9와 같다). [링크 공유] 밖 */
+/** T-23 기존 줄(#81 완료 조건 9와 같다). [링크 공유] 밖. #182: "설정"은 C-07을 연다 */
 const T23_SHARE = /링크 공유/;
 // #142: "프로필 편집"은 준비 중이 아니라 T-03을 연다(142-app 완료 조건 10·15). 여기서 뺀다.
 const T23_OTHERS: [string, RegExp][] = [
@@ -1284,7 +1285,6 @@ const T23_OTHERS: [string, RegExp][] = [
   ["받은 후기", /후기/],
   ["정산 계좌", /정산 계좌/],
   ["정산 내역", /정산 내역/],
-  ["설정", /설정/],
 ];
 const linkOf = (slug: string) => `vocals://t/${slug}`;
 
@@ -1598,21 +1598,11 @@ describe("#134 완료 조건 2 S-19 줄은 '준비 중이에요' 안내만 띄�
 // 완료 조건 3·4: [로그아웃]이 보인다, T-23 기존 줄은 그대로
 // ===========================================================================
 
-describe("#134 완료 조건 3 S-19·T-23에 [로그아웃]이 보이고 T-23 '설정'은 그대로 '준비 중' — AUTH-07", () => {
+// #182: T-23 "설정" 줄은 "준비 중"이 아니라 C-07을 연다(182-settings-app 완료 조건 1). 그 판정을 여기서 뺐다.
+describe("#134 완료 조건 3 S-19·T-23에 [로그아웃]이 보인다 — AUTH-07", () => {
   it.each(ROLES)("AUTH-07 %s에 [로그아웃]이 보인다", async (_n, kind) => {
     const app = await loginAndOpenMe(kind);
     expect(screenLogoutButtons(app).length).toBeGreaterThan(0);
-  });
-  it("AUTH-07 T-23 '설정' 줄을 누르면 '준비 중이에요' 안내만 뜨고 T-23에 남는다(로그아웃하지 않는다)", async () => {
-    const app = await loginAndOpenMe("trainer");
-    const row = rowButtons(app, /설정/)[0];
-    if (!row) throw new Error('T-23에 "설정" 줄이 없다');
-    const before = preparingCount(app);
-    await press(app, row);
-    await app.lib.waitFor(() => expect(preparingCount(app)).toBeGreaterThan(before));
-    expect(onMe(app)).toBe(true);
-    expect(confirmShownCount(app)).toBe(0);
-    expect(d().signOutCalls).toHaveLength(0);
   });
 });
 
