@@ -1,10 +1,11 @@
 // T-02 승인 대기 홈 · 거절 상태(AUTH-05, docs/design.md T-02, 팀장 결정 2026-12-10 (5)). 탭바·뒤로 가기 없음, 앱바 “vocals”.
 // pending: “가입 신청을 받았어요” → 단계 카드(가입 신청 ✓ → 운영자 확인 중 → 프로필 링크 열림) → “내 프로필” 카드
-//   → [로그아웃] → 하단 [프로필 편집](→ T-03). 상품(T-04) 진입은 없다(#79 범위).
-// rejected: “가입 신청이 승인되지 않았어요” + 문의처 이메일(EXPO_PUBLIC_SUPPORT_EMAIL 값 그대로) + 하단 [로그아웃]. 프로필 편집·다시 신청 없음.
+//   → [로그아웃] [탈퇴하기](#169, 한 줄) → 하단 [프로필 편집](→ T-03). 상품(T-04) 진입은 없다(#79 범위).
+// rejected: “가입 신청이 승인되지 않았어요” + 문의처 이메일(EXPO_PUBLIC_SUPPORT_EMAIL 값 그대로) + 하단 [로그아웃]·[탈퇴하기](#169).
+// 프로필 편집·다시 신청 없음. [탈퇴하기]는 C-08을 열고, 로그아웃하는 중에는 disabled.
 import { formatSeoulMonthDay } from "@vocals/shared";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTrainerApplicant } from "../../account/AccountProvider";
 import { useAuth } from "../../auth/AuthProvider";
@@ -21,6 +22,7 @@ import { loadApplicantCard } from "../../data/trainerProfile";
 import { initials } from "../../lib/format";
 import { useLoader } from "../../lib/useLoader";
 import { colors, radii, spacing, typography } from "../../theme";
+import { WithdrawEntryButton } from "../me/WithdrawEntryButton";
 import { PROFILE_EDIT_PATH, SignOutButton } from "./common";
 
 export function TrainerPendingScreen() {
@@ -33,6 +35,7 @@ function PendingView() {
   const applicant = useTrainerApplicant();
   const { client } = useAuth();
   const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
   const userId = applicant?.me.id ?? null;
   const card = useLoader(
     async () => {
@@ -130,7 +133,8 @@ function PendingView() {
           </Text>
         </View>
         <View style={styles.signOut}>
-          <SignOutButton />
+          <SignOutButton onBusyChange={setSigningOut} />
+          <WithdrawEntryButton variant="inline" disabled={signingOut} />
         </View>
       </ScrollView>
       <BottomActions>
@@ -181,6 +185,7 @@ function Step({
 
 function RejectedView() {
   const email = readSupportEmail();
+  const [signingOut, setSigningOut] = useState(false);
   return (
     <View style={styles.screen}>
       <AppBar title="vocals" />
@@ -205,7 +210,10 @@ function RejectedView() {
         ) : null}
       </ScrollView>
       <BottomActions>
-        <SignOutButton variant="secondary" />
+        <View style={styles.rejectedActions}>
+          <SignOutButton variant="secondary" onBusyChange={setSigningOut} />
+          <WithdrawEntryButton disabled={signingOut} />
+        </View>
       </BottomActions>
     </View>
   );
@@ -258,7 +266,15 @@ const styles = StyleSheet.create({
   profileName: { ...typography.bodyStrong, color: colors.ink },
   profileNameEmpty: { ...typography.bodyStrong, color: colors.inkMuted },
   caption: { ...typography.caption, color: colors.inkMuted },
-  signOut: { marginTop: "auto" },
+  signOut: {
+    marginTop: "auto",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    alignItems: "flex-start",
+    gap: spacing.space2,
+  },
+  rejectedActions: { gap: spacing.space2 },
   rejected: {
     alignItems: "center",
     gap: spacing.space3,

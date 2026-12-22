@@ -1,9 +1,11 @@
 // C-02 로그인(docs/design.md C-02 아트보드: 기본·로딩·오류). 카카오 버튼만(결정 3).
 // 약관 두 낱말은 링크 모양, 누르면 "준비 중" 안내(결정 4). 카카오 창을 닫으면 오류 없이 기본 상태(결정 8).
 // 개발 모드 + EXPO_PUBLIC_DEV_EMAIL_LOGIN이면 약관 줄 아래에 테스트 전용 이메일 로그인 상자(#124, screens C-02).
-import { useRef, useState } from "react";
+// 탈퇴 성공으로 오면(#169) 로그인 버튼 묶음 맨 위에 “탈퇴했어요” 안내. 로그인 버튼을 누르거나 C-02를 떠나면 사라진다.
+import { useEffect, useRef, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useWithdrawalNotice } from "../account/WithdrawalNotice";
 import { useAuth } from "../auth/AuthProvider";
 import { Button } from "../components/Button";
 import { InlineAlert, TextField } from "../components/Form";
@@ -32,10 +34,15 @@ export function LoginScreen() {
   // 상태 반영 전에 다시 눌러도 두 번 부르지 않는다(카카오·이메일 로그인이 서로 막는다)
   const busy = useRef(false);
   const anyLoading = phase === "loading" || emailPhase === "loading";
+  const withdrawal = useWithdrawalNotice();
+  const clearWithdrawal = withdrawal.clear;
+  // C-02를 떠나면 “탈퇴했어요” 안내를 끈다
+  useEffect(() => clearWithdrawal, [clearWithdrawal]);
 
   const onKakao = async () => {
     if (busy.current) return;
     busy.current = true;
+    withdrawal.clear();
     setPhase("loading");
     setEmailPhase("idle");
     const result = await signInWithKakao();
@@ -48,6 +55,7 @@ export function LoginScreen() {
   const onEmail = async () => {
     if (busy.current || email.trim().length === 0 || password.length === 0) return;
     busy.current = true;
+    withdrawal.clear();
     setEmailPhase("loading");
     setPhase("idle");
     const result = await signInWithEmail(email, password);
@@ -72,6 +80,7 @@ export function LoginScreen() {
       </View>
 
       <View style={styles.block}>
+        {withdrawal.shown ? <WithdrawnNote /> : null}
         {phase === "error" ? (
           <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.alert}>
             <Icon name="alert-circle" color={colors.dangerInk} size={20} />
@@ -138,7 +147,30 @@ export function LoginScreen() {
   );
 }
 
+/** C-02 “탈퇴했어요”(#169): InfoNote 변형, primary-soft + check-circle 20, 앞 낱말만 굵게, role status */
+function WithdrawnNote() {
+  return (
+    <View accessibilityLiveRegion="polite" style={styles.withdrawn}>
+      <Icon name="check-circle" size={20} color={colors.primaryPressed} />
+      <Text role="status" style={styles.withdrawnText}>
+        <Text style={styles.withdrawnStrong}>탈퇴했어요.</Text> 이 기기에서도 로그아웃했어요.
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  withdrawn: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.space2,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.radiusMd,
+    paddingVertical: spacing.space3,
+    paddingHorizontal: spacing.space4,
+  },
+  withdrawnText: { ...typography.body, color: colors.primaryPressed, flex: 1 },
+  withdrawnStrong: { fontFamily: fontFamilies.bold, fontWeight: "700" },
   screen: { flex: 1, backgroundColor: colors.surface },
   content: { flexGrow: 1, justifyContent: "space-between", gap: spacing.space8 },
   block: { gap: spacing.space3, paddingHorizontal: spacing.screenX },

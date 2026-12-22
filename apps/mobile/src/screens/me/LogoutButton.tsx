@@ -15,9 +15,18 @@ export const LOGOUT_LABEL = "로그아웃";
 export const LOGOUT_CONFIRM_TITLE = "로그아웃할까요?";
 export const LOGOUT_FAILED = "로그아웃하지 못했어요. 다시 시도해 주세요.";
 
-export function LogoutButton() {
+export function LogoutButton({
+  onBusyChange,
+}: {
+  /** 로그아웃하는 중인지 알린다(#169 [탈퇴하기]를 그동안 막는다) */
+  onBusyChange?: (busy: boolean) => void;
+} = {}) {
   const { signOut } = useAuth();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusyState] = useState(false);
+  const setBusy = (value: boolean) => {
+    setBusyState(value);
+    onBusyChange?.(value);
+  };
   const [failed, setFailed] = useState(false);
   /** 확인 창을 띄운 뒤부터 로그아웃이 끝날 때까지 true */
   const inFlight = useRef(false);

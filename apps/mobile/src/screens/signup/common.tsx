@@ -18,10 +18,21 @@ export const SIGNUP_TRAINER_PATH = "/signup-trainer";
 export const PROFILE_EDIT_PATH = "/profile-edit";
 
 /** [로그아웃] text 버튼. 성공하면 로그인 상태가 바뀌어 C-02로 간다. 실패하면 안내 한 줄 */
-export function SignOutButton({ variant = "text" }: { variant?: "text" | "secondary" }) {
+export function SignOutButton({
+  variant = "text",
+  onBusyChange,
+}: {
+  variant?: "text" | "secondary";
+  /** 로그아웃하는 중인지 알린다(#169 [탈퇴하기]를 그동안 막는다) */
+  onBusyChange?: (busy: boolean) => void;
+}) {
   const { signOut } = useAuth();
-  const [signingOut, setSigningOut] = useState(false);
+  const [signingOut, setSigningOutState] = useState(false);
   const [failed, setFailed] = useState(false);
+  const setSigningOut = (value: boolean) => {
+    setSigningOutState(value);
+    onBusyChange?.(value);
+  };
   const onSignOut = async () => {
     setSigningOut(true);
     setFailed(false);

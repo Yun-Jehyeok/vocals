@@ -1,13 +1,14 @@
 // 내 정보 화면 틀 — T-23(#81 최소)·S-19(#134 최소)가 같이 쓴다(design S-19 "T-23과 같은 컴포넌트·같은 모양").
 // 머리: 사진 56 + 이름(title-1) + caption(역할, 누르는 동작 없음).
 // 묶음(묶음 제목 label ink-muted, 카드 안 ListItem 64, 아이콘 원 40 surface-sunken + 이름 body-strong + chevron-right).
-// 줄마다 role button, 이름은 줄 글자 그대로. 앱 묶음 아래(사이 24)에 [로그아웃](#134).
+// 줄마다 role button, 이름은 줄 글자 그대로. 앱 묶음 아래(사이 24)에 [로그아웃](#134), 그 바로 아래(사이 12)에
+// [탈퇴하기](#169, danger-text, 로그아웃하는 중에는 disabled).
 // 다른 화면(프로필 수정·T-03, #142)에서 돌아와 포커스를 받으면 내 정보를 조용히 다시 읽어 머리 사진·이름을 바꾼다
 // (design 5장 #142 프로필 수정 흐름). 처음 열 때는 로그인 뒤 갈 화면을 정하며 이미 읽었으므로 다시 읽지 않는다.
 // 다시 읽기가 실패하면 화면을 바꾸지 않고 머리 자리에만 한 줄 "이 부분을 불러오지 못했어요" + [다시 시도]
 // (design S-19 오류, T-23도 같음). 줄·[로그아웃]·탭바는 그대로다.
 import { useFocusEffect } from "expo-router";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccount } from "../../account/AccountProvider";
@@ -16,6 +17,7 @@ import { Icon } from "../../components/Icon";
 import { Avatar } from "../../components/Media";
 import { colors, radii, sizes, spacing, typography, withWeight } from "../../theme";
 import { LogoutButton } from "./LogoutButton";
+import { WithdrawEntryButton } from "./WithdrawEntryButton";
 
 export interface MyInfoRow {
   label: string;
@@ -50,6 +52,7 @@ export function MyInfoView({
 }) {
   const insets = useSafeAreaInsets();
   const { revalidate, revalidateFailed } = useAccount();
+  const [loggingOut, setLoggingOut] = useState(false);
   useRefreshOnReturn(revalidate);
   return (
     <ScrollView
@@ -106,7 +109,10 @@ export function MyInfoView({
           </View>
         </View>
       ))}
-      <LogoutButton />
+      <View style={styles.accountActions}>
+        <LogoutButton onBusyChange={setLoggingOut} />
+        <WithdrawEntryButton disabled={loggingOut} />
+      </View>
     </ScrollView>
   );
 }
@@ -179,6 +185,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   group: { gap: spacing.space2 },
+  accountActions: { gap: spacing.space3 },
   groupTitle: { ...withWeight(typography.label, "500"), color: colors.inkMuted },
   card: {
     backgroundColor: colors.surface,

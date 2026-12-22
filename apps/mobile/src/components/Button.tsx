@@ -1,11 +1,13 @@
 // Button(docs/design.md 3장): primary(화면당 하나) · secondary · text. 높이 52(lg)/48(md), 모서리 10, 글자 body-strong.
 // 누르면 primary는 primary-pressed, 나머지는 투명도 0.85(5장 누름 피드백).
+// #169: danger(되돌릴 수 없는 행동의 실행 버튼, danger 바탕 + on-primary 글자, 누르면 danger-ink) ·
+// danger-text(위험한 화면 진입, 바탕 없음 + body 16/500 danger-ink, 누르면 danger-soft 바탕).
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
-import { colors, radii, sizes, spacing, typography } from "../theme";
+import { colors, radii, sizes, spacing, typography, withWeight } from "../theme";
 import type { IconName } from "./Icon";
 import { Icon } from "./Icon";
 
-export type ButtonVariant = "primary" | "secondary" | "text";
+export type ButtonVariant = "primary" | "secondary" | "text" | "danger" | "danger-text";
 
 interface ButtonProps {
   label: string;
@@ -44,7 +46,7 @@ export function Button({
         styles.base,
         { minHeight: size === "lg" ? sizes.buttonLg : sizes.buttonMd },
         disabled ? styles.disabled : containerStyles[variant],
-        pressed && !disabled && (variant === "primary" ? styles.primaryPressed : styles.pressed),
+        pressed && !disabled && pressedStyles[variant],
       ]}
     >
       {busy ? (
@@ -52,7 +54,15 @@ export function Button({
       ) : icon ? (
         <Icon name={icon} size={20} color={labelColor} />
       ) : null}
-      <Text style={[styles.label, { color: labelColor }]}>{label}</Text>
+      <Text
+        style={[
+          styles.label,
+          variant === "danger-text" && styles.dangerTextLabel,
+          { color: labelColor },
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -61,6 +71,8 @@ const labelColors: Record<ButtonVariant, string> = {
   primary: colors.onPrimary,
   secondary: colors.ink,
   text: colors.primary,
+  danger: colors.onPrimary,
+  "danger-text": colors.dangerInk,
 };
 
 const styles = StyleSheet.create({
@@ -74,13 +86,22 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.space2,
   },
   label: { ...typography.bodyStrong, textAlign: "center" },
+  dangerTextLabel: withWeight(typography.body, "500"),
   disabled: { backgroundColor: colors.surfaceSunken, borderWidth: 1, borderColor: colors.line },
-  primaryPressed: { backgroundColor: colors.primaryPressed },
-  pressed: { opacity: 0.85 },
 });
 
 const containerStyles = StyleSheet.create({
   primary: { backgroundColor: colors.primary },
   secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.lineControl },
   text: { backgroundColor: "transparent" },
+  danger: { backgroundColor: colors.danger },
+  "danger-text": { backgroundColor: "transparent" },
+});
+
+const pressedStyles = StyleSheet.create({
+  primary: { backgroundColor: colors.primaryPressed },
+  secondary: { opacity: 0.85 },
+  text: { opacity: 0.85 },
+  danger: { backgroundColor: colors.dangerInk },
+  "danger-text": { backgroundColor: colors.dangerSoft },
 });

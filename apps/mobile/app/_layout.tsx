@@ -10,6 +10,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AccountProvider, useAccount } from "../src/account/AccountProvider";
+import { WithdrawalNoticeProvider } from "../src/account/WithdrawalNotice";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
 import { ToastProvider } from "../src/components/Toast";
 import { LinkJoinProvider } from "../src/link/LinkJoin";
@@ -43,21 +44,23 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <AccountProvider>
-          <SignupDraftProvider>
-            <LinkJoinProvider>
-              <ToastProvider>
-                <HideSplashWhenReady />
-                <PushSetup />
-                <StatusBar style="dark" />
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: { backgroundColor: colors.surface },
-                  }}
-                />
-              </ToastProvider>
-            </LinkJoinProvider>
-          </SignupDraftProvider>
+          <WithdrawalNoticeProvider>
+            <SignupDraftProvider>
+              <LinkJoinProvider>
+                <ToastProvider>
+                  <HideSplashWhenReady />
+                  <PushSetup />
+                  <StatusBar style="dark" />
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                      contentStyle: { backgroundColor: colors.surface },
+                    }}
+                  />
+                </ToastProvider>
+              </LinkJoinProvider>
+            </SignupDraftProvider>
+          </WithdrawalNoticeProvider>
         </AccountProvider>
       </AuthProvider>
     </SafeAreaProvider>
