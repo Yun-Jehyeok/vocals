@@ -217,7 +217,7 @@
 
 #### 파일럿 배포 빌드 (PM 결정 2026-12-22, #164)
 
-파일럿 사용자에게 줄 앱이다. iOS는 TestFlight 외부 테스트 공개 링크, Android는 결정 대기(#164 P1, 추천: EAS 내부 배포 APK 링크. 2026-12-09 결정은 Play 비공개 테스트). 아래 중 "결정 대기"는 #164 결정에 따라 고친다.
+파일럿 사용자에게 줄 앱이다. iOS는 TestFlight 외부 테스트 공개 링크, Android는 EAS 내부 배포 APK 링크다(#164 P1, PM 미답이라 추천대로 진행, 2026-12-09의 Play 비공개 테스트를 바꿈, 되돌릴 수 있음). 앱 아이콘·스플래시는 파일럿 동안 Expo 기본 아이콘이고 출시 전에 바꾼다(#164 P2, 같은 방식). EAS Update·버전·운영 프로젝트는 팀장 결정(2026-12-22, #164 T1~T3). `docs/decisions.md` 2026-12-22.
 
 - **`apps/mobile/eas.json` 프로필**
 
@@ -225,24 +225,24 @@
   |---|---|---|---|---|
   | `development` | 개발용 빌드(#155) | internal | 없음(PM `.env`) | 그대로 |
   | `preview` | PM이 파일럿 전에 직접 확인 | internal, Android APK. iOS는 등록한 기기만(ad hoc) | `preview` → 테스트 프로젝트 값 | |
-  | `production` | 파일럿 사용자 배포 | iOS 스토어 배포 → `eas submit` → TestFlight. Android는 #164 P1 | `production` → 운영 프로젝트 값 | `autoIncrement: true` |
+  | `production` | 파일럿 사용자 배포 | iOS 스토어 배포 → `eas submit` → TestFlight. Android는 internal APK(#164 P1) | `production` → 운영 프로젝트 값 | `autoIncrement: true` |
 
   - `node`·`pnpm`은 세 프로필이 같다. 어느 프로필에도 `env`를 두지 않는다.
 - **EAS 환경 변수**: 클라우드 빌드에는 PM의 `.env`가 올라가지 않으므로(`.gitignore`), `EXPO_PUBLIC_` 값은 expo.dev 프로젝트 → Environment variables에 환경(`preview`·`production`)별로 넣는다. 넣는 이름은 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_EAS_PROJECT_ID`(모두 공개 값, 3.12). `EXPO_PUBLIC_DEV_EMAIL_LOGIN`은 넣지 않는다. 비밀값(service role key 등)은 `EXPO_PUBLIC_` 이름으로 어디에도 두지 않는다.
 - **`apps/mobile/app.json`**
-  - `version`: `0.1.0`(결정 대기 #164 T2). 빌드 번호는 EAS 원격(`appVersionSource: remote`)이 올린다.
+  - `version`: `0.1.0`(팀장 결정 #164 T2). 빌드 번호는 EAS 원격(`appVersionSource: remote`)이 올린다.
   - `ios.config.usesNonExemptEncryption: false`: HTTPS 말고 암호화를 쓰지 않으므로 수출 규정 문서 없이 제출한다.
   - `expo-image-picker` 권한 문구: S-15·T-15 [새로 촬영](HW-09)이 카메라를 열고 노래 영상은 소리가 필요하므로 사진·카메라·마이크 문구를 모두 둔다(#164). iOS는 문구 없이 카메라·마이크를 쓰면 앱이 종료된다.
   - `ios.usesAppleSignIn: true`(#163, 3.12 "애플 로그인").
-- **EAS Update** (결정 대기 #164 T1, 추천: 쓴다): `expo-updates`, `runtimeVersion: { policy: "fingerprint" }`, `updates.url`, 프로필 `channel`(`preview`·`production`). JS만 고친 것은 `eas update --channel production`으로 보내고, 네이티브가 바뀌면 새 빌드를 낸다. 업데이트 번들도 개발 모드가 아니므로(`__DEV__ = false`) 테스트 전용 이메일 로그인은 보이지 않는다.
-- **연결할 Supabase 프로젝트**: `production`은 운영 프로젝트다(PM 결정 2026-12-09, 트레이너 승인을 운영 DB에서 함). 운영 프로젝트를 만들고 마이그레이션·서버 함수·함수 비밀값·Auth 설정(카카오, 애플, Redirect URL `vocals://auth/callback`)을 넣는 일은 운영 DB 작업이라 승인 항목이고 따로 한다(#164 T3).
+- **EAS Update** (팀장 결정 2026-12-22, #164 T1: 쓴다): `expo-updates`, `runtimeVersion: { policy: "fingerprint" }`, `updates.url`, 프로필 `channel`(`preview`·`production`). JS만 고친 것은 `eas update --channel production`으로 보내고, 네이티브가 바뀌면 새 빌드를 낸다. 업데이트 번들도 개발 모드가 아니므로(`__DEV__ = false`) 테스트 전용 이메일 로그인은 보이지 않는다.
+- **연결할 Supabase 프로젝트**: `production`은 운영 프로젝트다(PM 결정 2026-12-09, 트레이너 승인을 운영 DB에서 함). 운영 프로젝트를 만들고 마이그레이션·서버 함수·함수 비밀값·Auth 설정(카카오, 애플, Redirect URL `vocals://auth/callback`)을 넣는 일은 운영 DB 작업이라 승인 항목이고 별도 이슈로 한다(팀장 결정 #164 T3).
 - **PM 순서(iOS, Windows에서 가능)**. 비밀값(Apple 키·인증서, FCM 키, `EXPO_ACCESS_TOKEN`)은 Apple·EAS·Supabase·Firebase 대시보드의 Secrets·Credentials 화면에만 넣고, 레포·이슈·채팅·EAS 환경 변수(`EXPO_PUBLIC_`)에 두지 않는다.
   1. Apple Developer Program 가입(개인, 연 99달러). 승인까지 하루~며칠.
   2. App Store Connect → 앱 → 새 앱: 번들 ID `com.bbak.vocals`, 이름(파일럿용, 나중에 바꿀 수 있음). 번들 ID가 목록에 없으면 3을 먼저 하면 EAS가 만든다.
   3. `apps/mobile`에서 `eas build --profile production --platform ios` → Apple 계정으로 로그인하라고 하면 로그인 → 배포 인증서·프로비저닝 프로필·푸시 키(APNs)를 EAS가 만들어 보관하게 고른다(모두 "Yes/Generate"). App ID의 Sign in with Apple 기능도 이때 켜진다.
   4. `eas submit --platform ios --latest` → App Store Connect에 올라간다. 처음에는 App Store Connect API 키를 EAS가 만들게 고른다(키는 EAS에만 보관).
   5. App Store Connect → TestFlight: 테스트 정보(연락 이메일, 베타 앱 설명)와 심사용 로그인 정보(데모 계정, `docs/idea.md` 파일럿)를 적는다 → 외부 테스트 그룹을 만들고 빌드를 넣어 베타 앱 심사를 받는다(보통 하루 안) → 승인되면 그룹의 공개 링크를 켜서 파일럿 사용자에게 보낸다. 사용자는 TestFlight 앱을 받고 링크를 연다.
-  6. 이후 빌드: JS만 바뀌면 EAS Update(결정 대기), 네이티브가 바뀌면 3·4를 다시 하고 같은 외부 그룹에 빌드를 넣는다. TestFlight 빌드는 90일이 지나면 열리지 않으므로 그 전에 새 빌드를 낸다.
+  6. 이후 빌드: JS만 바뀌면 EAS Update(#164 T1), 네이티브가 바뀌면 3·4를 다시 하고 같은 외부 그룹에 빌드를 넣는다. TestFlight 빌드는 90일이 지나면 열리지 않으므로 그 전에 새 빌드를 낸다.
   - 애플 로그인 Supabase 설정은 3.12 "애플 로그인". 푸시·출결 알림 실기기 확인은 파일럿 중에 한다(PM 결정 2026-12-22).
 
 - **GitHub Actions**: PR마다 lint, 타입 검사, 테스트를 돌린다. main 브랜치 보호로 통과하지 못한 PR은 merge할 수 없게 한다. 구현 단계에 들어갈 때 CLAUDE.md, 훅과 함께 세팅한다.
@@ -304,7 +304,7 @@ docs/
   - 버튼은 `AppleAuthentication.isAvailableAsync()`가 true인 iOS에서만 보인다. Android에는 없다(AUTH-01).
   - 같은 사람이 카카오와 애플로 따로 로그인하면 계정이 둘이 된다. 연결 화면은 없다. Supabase 자동 연결(같은 확인된 이메일)은 기본값 그대로.
   - 탈퇴(AUTH-07) 때 Apple 토큰 취소(지침 5.1.1(v))는 탈퇴 기능과 함께 출시 전에 한다. 그때 Apple 비공개 키(.p8)와 Supabase Secret Key가 필요해진다.
-  - PM 설정: Supabase 대시보드 → Authentication → Sign In / Providers → Apple 켜기 → Client IDs에 `com.bbak.vocals`. 테스트 프로젝트에는 아이폰 Expo Go 확인용 `host.exp.Exponent`도 넣는다(Apple 개발자 계정 없이 확인 가능, 결정 대기 #163 T3). 운영 프로젝트에는 `com.bbak.vocals`만. 네이티브 로그인만 쓰므로 Secret Key(OAuth)는 비워 둔다.
+  - PM 설정: Supabase 대시보드 → Authentication → Sign In / Providers → Apple 켜기 → Client IDs에 `com.bbak.vocals`. 테스트 프로젝트에는 아이폰 Expo Go 확인용 `host.exp.Exponent`도 넣는다(Apple 개발자 계정 없이 확인 가능, 팀장 결정 2026-12-22 #163 T3). 운영 프로젝트에는 `com.bbak.vocals`만. 네이티브 로그인만 쓰므로 Secret Key(OAuth)는 비워 둔다.
 - **앱 scheme**: `vocals`. 돌아오는 주소는 `vocals://auth/callback`.
 - **Supabase Auth Redirect URLs**(대시보드 Authentication → URL Configuration)
 
@@ -315,7 +315,7 @@ docs/
   | `vocals://auth/callback` | 개발용 빌드·출시 앱 | 테스트·운영 |
 
   허용 목록에 없는 주소로 돌아오려 하면 Supabase가 Site URL로 보내 앱으로 돌아오지 못한다.
-- **Expo Go 실기기 로그인은 터널로 켠다** (팀장 결정 2026-12-08, #69): `expo start --tunnel ngrok`(앱 폴더의 `pnpm start:tunnel`). 실행 순서와 문제 해결은 `apps/mobile/README.md`.
+- **Expo Go 실기기 로그인은 터널로 켠다** (팀장 결정 2026-12-08, #69): 레포 루트에서 `pnpm --filter @vocals/mobile start:tunnel --go`(`expo start --tunnel ngrok --go`). #155에서 `expo-dev-client`가 들어와 `--go` 없이 켜면 개발용 빌드용 QR이 나오므로 Expo Go로 볼 때는 `--go`를 붙인다. 실행 순서와 문제 해결은 `apps/mobile/README.md`.
   - 같은 Wi-Fi(LAN)로 켜면 돌아오는 주소가 `exp://192.168.x.x:8081/--/auth/callback`이 된다. Redirect URLs에 `exp://**`나 이 주소를 그대로 넣어도 Supabase가 거부하고 Site URL로 보낸다(2026-12-08 Supabase 로그로 확인).
   - 터널이면 `exps://…exp.direct/--/auth/callback`이 되고 `exps://**`로 통과한다.
   - 기본 `--tunnel`은 Expo 계정 권한이 없으면 "Couldn't create a signed tunnel URL"로 실패하므로 `ngrok`을 붙인다. `@expo/ngrok`은 전역 설치로는 Expo가 찾지 못해 `apps/mobile`의 devDependency로 둔다.
