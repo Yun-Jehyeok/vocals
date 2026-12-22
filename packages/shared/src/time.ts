@@ -44,6 +44,12 @@ export function formatSeoulMonthDay(at: string | Date): string {
   return `${p.month}월 ${p.day}일`;
 }
 
+/** "2027년 5월 23일 (일)" (탈퇴 삭제 예정일, #169 C-08·탈퇴한 계정 화면) */
+export function formatSeoulFullDate(at: string | Date): string {
+  const p = seoulParts(at);
+  return `${p.year}년 ${p.month}월 ${p.day}일 (${WEEKDAYS[p.weekday]})`;
+}
+
 /** "23:59" (24시간 표기, 숙제 마감) */
 export function formatSeoulTime24(at: string | Date): string {
   const p = seoulParts(at);

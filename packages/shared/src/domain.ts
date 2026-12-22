@@ -28,7 +28,8 @@ export type TicketType = (typeof TICKET_TYPES)[number];
 export const TICKET_STATUSES = ["waiting_schedule", "active", "ended"] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
-export const TICKET_END_REASONS = ["used_up", "expired", "refunded"] as const;
+/** withdrawn: 학생·트레이너 탈퇴로 끝남 (AUTH-07, 이슈 #169 T4) */
+export const TICKET_END_REASONS = ["used_up", "expired", "refunded", "withdrawn"] as const;
 export type TicketEndReason = (typeof TICKET_END_REASONS)[number];
 
 /** 유입 경로. DB enum `enrollments_source`, `fee_policies_source`가 같은 값을 쓴다. */
