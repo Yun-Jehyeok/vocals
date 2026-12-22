@@ -33,3 +33,4 @@
 - (#155) 기획 worktree에는 node_modules가 없어 `pnpm check:harness`를 못 돌리고 symlink는 훅에 막힌다. 하네스 검사는 팀장이나 CI에 맡긴다.
 - gh issue view는 GraphQL이라 403. 이슈는 `gh api repos/Yun-Jehyeok/vocals/issues/N`으로 읽고 PATCH는 `-F body=@파일`(#160).
 - 기획 범위 밖 파일(apps/mobile/README.md 등)에 들어갈 PM 순서는 docs/tech-stack.md 해당 절에 쓴다. 애플 로그인은 네이티브 signInWithIdToken만, Supabase Apple Secret Key 불필요(#162).
+- ERD 다이어그램의 enum 값은 마이그레이션보다 먼저 넣으면 check:erd-drift가 실패한다. 문서 PR은 본문만, 다이어그램 값은 코드 PR에서 기획이 더한다. 고친 뒤 grep으로 "결정 대기 #<이슈>"가 남지 않았는지 본다(#169).

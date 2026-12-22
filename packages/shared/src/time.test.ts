@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatSeoulDate,
+  formatSeoulFullDate,
   formatSeoulMonthDay,
   formatSeoulDot,
   formatSeoulTime12,
@@ -32,5 +33,13 @@ describe("Asia/Seoul 시각 표시 (SCH-09, HW-11, 2026-11-21 결정 #32)", () =
 describe("formatSeoulMonthDay (AUTH-05, #79 T-02)", () => {
   it("AUTH-05 Asia/Seoul 날짜로 'M월 D일'", () => {
     expect(formatSeoulMonthDay("2026-12-09T15:30:00Z")).toBe("12월 10일");
+  });
+});
+
+describe("formatSeoulFullDate (AUTH-08, #169 C-08)", () => {
+  it("AUTH-08 Asia/Seoul 날짜로 'YYYY년 M월 D일 (요일)'", () => {
+    expect(formatSeoulFullDate("2027-05-23T03:00:00Z")).toBe("2027년 5월 23일 (일)");
+    // UTC로는 전날인 새벽
+    expect(formatSeoulFullDate("2027-05-19T15:30:00Z")).toBe("2027년 5월 20일 (목)");
   });
 });

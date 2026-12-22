@@ -5,7 +5,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, sizes, spacing, typography } from "../theme";
 import { Icon } from "./Icon";
 
-export function AppBar({ title, onBack }: { title: string; onBack?: () => void }) {
+export function AppBar({
+  title,
+  onBack,
+  backDisabled = false,
+}: {
+  title: string;
+  onBack?: () => void;
+  /** 뒤로 가기를 잠시 막는다(#169 C-08 탈퇴하는 중) */
+  backDisabled?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bar, { paddingTop: insets.top }]}>
@@ -14,10 +23,12 @@ export function AppBar({ title, onBack }: { title: string; onBack?: () => void }
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="뒤로 가기"
+            accessibilityState={backDisabled ? { disabled: true } : undefined}
+            disabled={backDisabled}
             onPress={onBack}
-            style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.back, pressed && !backDisabled && styles.pressed]}
           >
-            <Icon name="chevron-left" color={colors.ink} />
+            <Icon name="chevron-left" color={backDisabled ? colors.inkDisabled : colors.ink} />
           </Pressable>
         ) : (
           <View style={styles.noBack} />

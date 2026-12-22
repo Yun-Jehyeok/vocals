@@ -1543,15 +1543,26 @@ describe("#79 C7 기존 분기 회귀 — AUTH-02 (2026-12-08 결정 (3))", () =
       expect(app.screen.queryAllByText(T02.rejected)).toHaveLength(0);
     },
   );
-  it.each([
-    ["운영자", { role: "admin" as const }],
-    ["탈퇴 학생", { role: "student" as const, status: "withdrawn" as const }],
-  ])("AUTH-02 AUTH-07 %s → 지금처럼 '준비 중' 자리 표시(C-04·T-02 아님)", async (_n, me) => {
-    const app = await login({ me });
+  it("AUTH-02 운영자 → 지금처럼 '준비 중' 자리 표시(C-04·T-02 아님)", async () => {
+    const app = await login({ me: { role: "admin" } });
     expect(
       await app.screen.findByRole("button", { name: LOGOUT }, { timeout: 3000 }),
     ).toBeOnTheScreen();
     expect(app.screen.getAllByText(/준비 중/).length).toBeGreaterThan(0);
+    expect(exactText(app, C04.trainer)).toHaveLength(0);
+    expect(app.screen.queryAllByText(T02.pending)).toHaveLength(0);
+  });
+  // #169부터 탈퇴 계정은 '준비 중' 자리 표시 대신 "탈퇴한 계정이에요" 화면(이슈 #169 완료 조건 4, 팀장 결정 T6,
+  // docs/erd.md 2장 "탈퇴 처리"). 화면 내용(삭제 예정일·문의처)은 169-app 인수 테스트가 본다.
+  it("AUTH-02 AUTH-07 탈퇴 학생 → '탈퇴한 계정이에요'와 [로그아웃](C-04·T-02·'준비 중' 아님)", async () => {
+    const app = await login({ me: { role: "student", status: "withdrawn" } });
+    expect(
+      await app.screen.findByText("탈퇴한 계정이에요", {}, { timeout: 3000 }),
+    ).toBeOnTheScreen();
+    expect(
+      await app.screen.findByRole("button", { name: LOGOUT }, { timeout: 3000 }),
+    ).toBeOnTheScreen();
+    expect(app.screen.queryAllByText(/준비 중/)).toHaveLength(0);
     expect(exactText(app, C04.trainer)).toHaveLength(0);
     expect(app.screen.queryAllByText(T02.pending)).toHaveLength(0);
   });

@@ -370,32 +370,26 @@ describe("#148 완료 조건 2 anon·로그인 사용자는 where link_slug = �
 // ===========================================================================
 
 describe("#148 완료 조건 3 link_slug를 뺀 컬럼은 지금과 같은 행 범위(공개·본인·운영자·정지 트레이너의 수강 학생)로 읽는다 — MKT-07, ADM-02", () => {
+  // #169 T7(docs/erd.md 2장 "탈퇴 처리"): 탈퇴한 트레이너(U81.WD_TRAINER, users withdrawn·프로필 approved·파일럿)는
+  // 공개 판정에서 빠져 운영자 말고는 아무에게도 보이지 않는다(이슈 #169 완료 조건 13).
   const cases: [string, Actor, string[]][] = [
-    ["anon", anon, [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2, U81.WD_TRAINER]],
-    [
-      "학생(수강 관계: 비노출·파일럿)",
-      student1,
-      [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2, U81.WD_TRAINER],
-    ],
+    ["anon", anon, [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2]],
+    ["학생(수강 관계: 비노출·파일럿)", student1, [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2]],
     [
       "정지 트레이너의 학생",
       student2,
-      [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2, U81.WD_TRAINER, SEED.trainerSuspended],
+      [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2, SEED.trainerSuspended],
     ],
-    [
-      "다른 트레이너(approved)",
-      approvedTrainer,
-      [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2, U81.WD_TRAINER],
-    ],
+    ["다른 트레이너(approved)", approvedTrainer, [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2]],
     [
       "pending 트레이너(본인 포함)",
       pendingTrainer,
-      [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2, U81.WD_TRAINER, SEED.trainerPending],
+      [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2, SEED.trainerPending],
     ],
     [
       "suspended 트레이너(본인 포함)",
       suspendedTrainer,
-      [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2, U81.WD_TRAINER, SEED.trainerSuspended],
+      [...APPROVED_TRAINER_IDS, U81.PILOT, U81.PILOT2, SEED.trainerSuspended],
     ],
     ["운영자(전부)", admin, [...ALL_TRAINER_IDS, U81.PILOT, U81.PILOT2, U81.WD_TRAINER]],
   ];

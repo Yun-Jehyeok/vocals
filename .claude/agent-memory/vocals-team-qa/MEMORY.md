@@ -177,3 +177,6 @@
 - 의존성 하나가 추가되면 138 C7·145 의존성 기준선이 깨진다. 표는 두고 `delete deps[...]` 한 줄로 그 이슈 테스트에 넘긴다(#150·#155·#163·#164). 병렬 PR은 같은 자리 충돌이 나니 두 줄 모두 남긴다.
 - worktree 앱 테스트: cwd를 worktree apps/mobile에 두고 메인 체크아웃 jest 바이너리에 --rootDir와 modulePaths(메인 node_modules)를 준다. worktree 안 node_modules 심볼릭 링크는 qa.scope 훅이 막는다. `gh pr create`는 GraphQL이라 `gh api .../pulls -F draft=true`(#163·#164).
 - 공식 로고 크기는 HIG가 정한다(Apple 로고 파일 높이 = 버튼 높이). 디자인의 "로고 자리 n×n"을 인수 테스트 고정값으로 쓰기 전에 design.md 변형 항목을 확인한다(#163).
+- 고정 목록을 쓰는 기존 인수 테스트: 28-schema-seed enum 목록, 73-attendance-function 함수별 비밀값, 148 공개 범위 id. enum·함수 비밀값·공개 판정을 바꾸는 이슈는 인수 테스트를 쓸 때 셋을 같이 고친다(#169).
+- 앱 렌더 테스트의 findByText(…, {exact:false})는 단계 제목과 머리 문장에 둘 다 걸리기 쉽다. 앵커(^…$) 정규식으로 찾는다(#169).
+- merge 커밋에서 인수 테스트가 바뀌면 acceptance-guard는 그 파일을 실제로 바꾼 Acceptance: qa 커밋만 인정한다. 확인 주석 한 줄을 넣어 커밋한다. pnpm check는 test 실패 시 check:harness를 돌리지 않으니 따로 돌린다(#163).

@@ -799,6 +799,7 @@ describe("#73 D1 함수 배포 절차·비밀 값·로그 — CLAUDE.md 보안, 
   // #76부터 Mux 함수 셋은 docs/tech-stack.md 3.3 비밀값 표의 이름을 함수별로 읽는다(팀장 결정 2026-12-11 #76 (1)).
   // #85부터 푸시를 보내는 함수 넷은 tech-stack 3.6 표의 EXPO_ACCESS_TOKEN을 읽는다(팀장 결정 2026-12-11 #85 (5)).
   //   register-push-token·unregister-push-token은 표에서 "없음"이다.
+  // #169부터 delete-account는 tech-stack 3.12의 애플 토큰 취소 비밀값 셋을 읽는다(팀장 결정 2026-12-22 #169 T1·T2).
   // 표에 없는 함수와 _shared는 계속 SUPABASE_ 뿐이다.
   const EXTRA_ENV_BY_FUNCTION: Record<string, string[]> = {
     "create-video-upload": ["MUX_TOKEN_ID", "MUX_TOKEN_SECRET"],
@@ -809,6 +810,7 @@ describe("#73 D1 함수 배포 절차·비밀 값·로그 — CLAUDE.md 보안, 
     "set-fixed-schedule": ["EXPO_ACCESS_TOKEN"],
     "send-message": ["EXPO_ACCESS_TOKEN"],
     "scheduled-pushes": ["CRON_SECRET", "EXPO_ACCESS_TOKEN"],
+    "delete-account": ["APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"],
   };
   it("D1 함수가 읽는 환경 변수는 Supabase가 주는 것(SUPABASE_ 로 시작)과 tech-stack 3.3·3.6 표의 그 함수 비밀값뿐이다(#85 NOTI-01 EXPO_ACCESS_TOKEN)", () => {
     const bad = codeFiles().flatMap((p) => {

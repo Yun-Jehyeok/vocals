@@ -8,7 +8,7 @@
 - `tests/` — 권한(RLS)·스키마 테스트와 로컬 DB용 Supabase shim
 - `tests/acceptance/` — 이슈별 인수 테스트. QA만 쓴다(아래 "인수 테스트")
 - `scripts/` — 로컬 DB 명령, ERD 드리프트 센서
-- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81), `set-fixed-schedule`(고정 일정 입력과 파일럿 수강권 발급, 이슈 #82), `create-video-upload`·`video-playback`·`mux-webhook`(영상 업로드·재생, Mux, 이슈 #76), `open-direct-chat`·`send-message`(1:1 대화 열기·메시지 보내기, 이슈 #84), 푸시 함수(이슈 #85), `scheduled-pushes`(예약 작업이 부르는 출결 미체크 알림·빠진 푸시 보내기, 이슈 #149)가 있다. `functions/_shared/`는 Mux 함수 셋이 함께 쓰는 코드다. 배포는 PM이 한다(아래 "서버 함수 배포").
+- `functions/` — Edge Functions(서버 함수). `check-attendance`(출결 체크, 이슈 #73), `complete-signup`(가입, 이슈 #79), `join-trainer-link`(트레이너 링크로 학생 합류, 이슈 #81), `set-fixed-schedule`(고정 일정 입력과 파일럿 수강권 발급, 이슈 #82), `create-video-upload`·`video-playback`·`mux-webhook`(영상 업로드·재생, Mux, 이슈 #76), `open-direct-chat`·`send-message`(1:1 대화 열기·메시지 보내기, 이슈 #84), 푸시 함수(이슈 #85), `scheduled-pushes`(예약 작업이 부르는 출결 미체크 알림·빠진 푸시 보내기, 이슈 #149), `delete-account`(앱 안 탈퇴, 이슈 #169)가 있다. `functions/_shared/`는 여러 함수가 함께 쓰는 코드다(Mux·푸시·애플 토큰 취소). 배포는 PM이 한다(아래 "서버 함수 배포").
 
 ## 로컬 DB
 
@@ -158,6 +158,7 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
 | `unregister-push-token` | `functions/unregister-push-token/` | 로그아웃 직전 앱이 부른다. 그 토큰 줄이 부른 사람의 것일 때만 지운다(NOTI-01, 이슈 #85). 비밀값 없음.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `send-pending-pushes`   | `functions/send-pending-pushes/`   | 숙제 등록·피드백 쓰기에 성공한 앱이 부른다(인자 없음). 만든 지 10분 안이고 `notification_pushes` 표시가 없는 알림을 표시하며 받는 사람(활성)의 모든 기기로 보낸다. 내용은 종류별 고정 문구와 `data` `{ notification_id, type, payload }`뿐이고 돌려주는 값은 `{ ok: true }`뿐이다. `EXPO_ACCESS_TOKEN`이 없으면 `not_configured`(HTTP 503)(NOTI-01, NOTI-02, 이슈 #85).                                                                                                                                                                                                                  |
 | `scheduled-pushes`      | `functions/scheduled-pushes/`      | 테스트 프로젝트의 pg_cron이 5분마다 pg_net으로 부른다(앱이 부르지 않는다). 종료 1시간~25시간 사이이고 출결을 체크하지 않은 회차마다 그 트레이너에게 `attendance_unchecked` 알림 행을 하나 만들고(같은 회차는 고유 인덱스로 한 줄), 이어서 만든 지 10분 안이고 `notification_pushes` 표시가 없는 알림을 모두 보낸다. **JWT 검사를 끄고 배포한다**(`config.toml`의 `[functions.scheduled-pushes] verify_jwt = false`). 대신 `Authorization: Bearer <CRON_SECRET>`을 확인한다: 틀리면 401 `unauthorized`, `CRON_SECRET`이 없으면 503 `not_configured`(ATT-04, NOTI-01, NOTI-02, 이슈 #149). |
+| `delete-account`        | `functions/delete-account/`        | 로그인한 활성 학생·트레이너 본인을 탈퇴시킨다. `users.status = withdrawn`, `user_account_records.withdrawn_at`·`purge_after`(6개월 뒤, `packages/shared` `withdrawalPurgeAfter`), 올린 영상 `purge_after`, 끝나지 않은 1:1 수강권 `ended`·`withdrawn`과 시작 전 회차 취소, 끝난 수강권 연습 영상 `purge_after`(종료 + 1년), `push_tokens` 지우기를 한 트랜잭션으로 쓴다. 커밋 뒤 그 사용자의 모든 기기 세션을 끝내고(Auth 전역 로그아웃), 애플 코드가 오고 비밀값이 있으면 애플 토큰을 취소한다(실패해도 탈퇴는 그대로)(AUTH-07, AUTH-08, HW-14, 이슈 #169).                             |
 
 - 함수마다 `index.ts`는 Deno 진입점(HTTP, JWT 확인, DB 연결), `core.ts`는 판정과 쓰기다. `core.ts`는 Node에서도 불러져 `supabase/tests/acceptance/73-*`·`76-*`·`79-*`·`81-*`·`82-*`·`84-*`·`85-*` 테스트가 로컬 DB(PGlite)로 돌린다. 규칙은 `packages/shared`를 가져다 쓴다(`deno.json`의 import map).
 - 함수가 읽는 값은 Supabase가 배포된 함수에 넣어 주는 환경 변수(`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`)와, Mux 함수 셋(#76)이 읽는 Mux 비밀값 5개다. Mux 비밀값은 PM이 대시보드 Secrets 화면에 넣는다(아래 "Mux 연결 (#76)"). 레포·`.env`에는 넣지 않는다. 키 이름만 루트 `.env.example`에 있다.
@@ -203,14 +204,15 @@ supabase functions deploy register-push-token --project-ref lzymeasuarakudsbsvpt
 supabase functions deploy unregister-push-token --project-ref lzymeasuarakudsbsvpt # 기기 토큰 해제(이슈 #85)
 supabase functions deploy send-pending-pushes --project-ref lzymeasuarakudsbsvpt   # 알림 푸시 보내기(이슈 #85)
 supabase functions deploy scheduled-pushes --project-ref lzymeasuarakudsbsvpt      # 예약 푸시(이슈 #149). JWT 검사는 config.toml이 끈다
-supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 열세 함수가 ACTIVE인지 확인
+supabase functions deploy delete-account --project-ref lzymeasuarakudsbsvpt        # 앱 안 탈퇴(이슈 #169)
+supabase functions list --project-ref lzymeasuarakudsbsvpt                     # 열네 함수가 ACTIVE인지 확인
 ```
 
 - `--project-ref`는 매번 `lzymeasuarakudsbsvpt`로 직접 적는다. 출력 첫머리나 대시보드 주소(`/project/lzymeasuarakudsbsvpt/functions`)의 ref가 다르면 멈춘다.
 - CLI 3.x가 `--project-ref`는 폐기 예정이니 `--remote=<ref>`를 쓰라고 경고해도 위 명령을 그대로 쓴다(경고일 뿐 배포는 된다).
 - Docker가 없으면 CLI가 파일을 올리고 서버에서 번들한다. 서버 번들러는 확장자를 추측하지 않으므로 `packages/shared`와 함수 폴더의 상대 import는 `.ts`까지 적는다(#73).
 - 배포하면 함수 주소는 `https://lzymeasuarakudsbsvpt.supabase.co/functions/v1/<함수 이름>`이다. 앱은 `supabase.functions.invoke("check-attendance", …)`·`supabase.functions.invoke("complete-signup", …)`·`supabase.functions.invoke("join-trainer-link", …)`·`supabase.functions.invoke("set-fixed-schedule", …)`·`supabase.functions.invoke("create-video-upload", …)`·`supabase.functions.invoke("video-playback", …)`·`supabase.functions.invoke("open-direct-chat", …)`·`supabase.functions.invoke("send-message", …)`·`supabase.functions.invoke("register-push-token", …)`·`supabase.functions.invoke("unregister-push-token", …)`·`supabase.functions.invoke("send-pending-pushes")`로 부른다. `mux-webhook`은 앱이 부르지 않고 Mux가 부른다.
-- `mux-webhook`·`scheduled-pushes`는 레포 루트에서 배포해야 `supabase/config.toml`의 `verify_jwt = false`가 적용된다. 배포 뒤 대시보드 → Edge Functions → 그 함수 → Details에서 "Enforce JWT verification"이 꺼져 있는지 본다. 켜져 있으면 플래그를 붙여 다시 배포하지 말고 팀장에게 알린다. 다른 열한 함수는 켜져 있어야 한다.
+- `mux-webhook`·`scheduled-pushes`는 레포 루트에서 배포해야 `supabase/config.toml`의 `verify_jwt = false`가 적용된다. 배포 뒤 대시보드 → Edge Functions → 그 함수 → Details에서 "Enforce JWT verification"이 꺼져 있는지 본다. 켜져 있으면 플래그를 붙여 다시 배포하지 말고 팀장에게 알린다. 다른 열두 함수는 켜져 있어야 한다.
 - 다시 배포하면 같은 이름의 함수가 새 코드로 바뀐다(DB는 바뀌지 않는다).
 
 ### Mux 연결 (#76)
@@ -234,6 +236,16 @@ supabase functions list --project-ref lzymeasuarakudsbsvpt                     #
 3. Expo 대시보드(expo.dev) → 계정 설정 → Access Tokens에서 접근 토큰을 만든다. 프로젝트 설정에서 "향상된 푸시 보안"(Enhanced Security for Push Notifications)을 켠다.
 4. Supabase 대시보드 → 테스트 프로젝트(`/project/lzymeasuarakudsbsvpt`) → Edge Functions → Secrets에 이름 `EXPO_ACCESS_TOKEN`, 값은 그 접근 토큰을 넣는다. 함수가 요청마다 읽으므로 다시 배포하지 않아도 된다.
 5. 확인: 개발용 빌드 앱에서 로그인한 뒤 `push_tokens`에 그 사용자 줄이 생겼는지, 숙제를 내거나 출결을 기록한 뒤 `notification_pushes`에 줄이 생기고 기기에 알림이 왔는지 본다. `send-pending-pushes`가 503이면 비밀값이 빠진 것이다. 값은 팀장에게 보내지 말고 상태 코드만 알린다.
+
+### 앱 안 탈퇴 (#169)
+
+탈퇴 처리는 서버 함수 `delete-account` 하나가 한다(`docs/erd.md` 2장 "탈퇴 처리", `docs/tech-stack.md` 3.12). 이 순서대로 한다.
+
+1. 마이그레이션 `20261222090000_account_withdrawal.sql`을 올린다(위 "테스트 프로젝트에 올리기"). 수강권 종료 이유 `withdrawn`을 더하고, 탈퇴한 트레이너를 트레이너 찾기·프로필(S-20·S-01)에서 숨긴다. 함수가 `withdrawn`을 쓰므로 함수보다 먼저 올린다.
+2. 위 "순서"대로 `delete-account`를 배포한다. JWT 검사는 켜진 채로 둔다.
+3. 그다음 앱을 새 버전(#169)으로 바꾼다. 앱의 [탈퇴하기]가 이 함수를 부른다.
+4. 애플 토큰 취소 비밀값은 Apple 개발자 계정이 생긴 뒤에 넣는다(그 전에는 넣지 않아도 탈퇴는 된다). Apple Developer → Certificates, Identifiers & Profiles → Keys에서 Sign in with Apple을 켠 키를 만들고(.p8 내려받기), Edge Functions → Secrets에 `APPLE_TEAM_ID`(팀 ID), `APPLE_KEY_ID`(키 ID), `APPLE_PRIVATE_KEY`(.p8 파일 내용 전체)를 넣는다. 셋 중 하나라도 없으면 취소를 건너뛴다. Expo Go(`host.exp.Exponent`)로 받은 코드는 `com.bbak.vocals`로 교환되지 않아 취소가 실패하고 로그에 이유만 남는다(탈퇴는 된다).
+5. 확인(SQL 편집기): 테스트 계정으로 탈퇴한 뒤 그 사용자의 `public.users.status`가 `withdrawn`이고 `public.user_account_records`의 `withdrawn_at`·`purge_after`가 채워졌는지 본다. 같은 계정으로 다시 로그인하면 "탈퇴한 계정이에요" 화면이 나온다. 탈퇴한 계정은 되살리지 않는다(데모 계정은 `ops/` 정리 SQL로 다시 준비한다).
 
 ### 예약 푸시 (#149)
 

@@ -130,3 +130,5 @@
 - (#158) Firebase가 내려준 google-services.json은 prettier format:check에 걸린다. 파일은 그대로 두고 `.prettierignore`에 정확한 경로 한 줄만 넣는다(하네스 파일 아님).
 - 메인 체크아웃 node_modules가 lockfile보다 오래될 수 있다. mobile 인수 테스트가 이유 없이 실패하면 루트에서 `pnpm install --frozen-lockfile`부터 돌린다(#160).
 - `npx expo install`은 프록시에 막힌다. `pnpm --filter @vocals/mobile add <pkg>@<bundledNativeModules 범위>`로 넣고, 138·145 의존성 기준선은 QA에게 넘긴다(#164).
+- 새 private DB 함수가 public.users·enrollments를 직접 조회하면 #32·#35·#41·#45 인수 테스트에 걸린다. 여러 테이블 쓰기는 서버 함수 core.ts의 db.transaction으로 한다(#169).
+- 명령 글자에 함수 배포 명령이나 docs/ 경로가 들어가면(heredoc·주석 포함) 훅에 막힌다. 그런 파일은 Edit·Write 도구로 고친다(#169). worktree에서는 pnpm install·add가 그대로 된다(store 공유). devimages-cdn.apple.com은 프록시가 막는다(#163).
