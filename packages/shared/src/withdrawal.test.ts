@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { WITHDRAWAL_RETENTION_MONTHS, withdrawalPurgeAfter } from "./withdrawal.ts";
+import {
+  PURGE_NOTICE_WAIT_DAYS,
+  WITHDRAWAL_RETENTION_MONTHS,
+  withdrawalPurgeAfter,
+} from "./withdrawal.ts";
 
 const kst = (at: string) => new Date(at).toISOString();
 
@@ -43,5 +47,11 @@ describe("withdrawalPurgeAfter (PRD AUTH-08, 이슈 #169)", () => {
     const before = at.getTime();
     withdrawalPurgeAfter(at);
     expect(at.getTime()).toBe(before);
+  });
+});
+
+describe("PURGE_NOTICE_WAIT_DAYS (PRD HW-14, 이슈 #172)", () => {
+  it("HW-14: 삭제 예고 뒤 30일이 지나야 삭제 배치가 영상을 지운다(#172 D3 추천 A)", () => {
+    expect(PURGE_NOTICE_WAIT_DAYS).toBe(30);
   });
 });

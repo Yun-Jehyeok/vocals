@@ -41,3 +41,10 @@ export function withdrawalPurgeAfter(withdrawnAt: string | Date): Date {
     ) - SEOUL_OFFSET_MS,
   );
 }
+
+/**
+ * 삭제 예고 알림(videos.purge_notified_at) 뒤 Mux 자산을 지우기까지 기다리는 날 수. HW-14, AUTH-08.
+ * 이슈 #172 결정 D3(추천 A): 예고 기록이 있고 예고 시각 + 이 날 수가 지난 영상만 삭제 배치(purge-expired)가 지운다.
+ * 예고 기록이 없는 수강권 종료 영상은 지우지 않는다(docs/erd.md 5장 "보관 기한"). 바꿀 곳은 여기 한 곳이다.
+ */
+export const PURGE_NOTICE_WAIT_DAYS = 30;
