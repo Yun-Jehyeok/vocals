@@ -184,3 +184,7 @@
 - git push -q는 출력이 없다. 푸시 뒤 git fetch로 원격을 확인하고 이미 올라간 커밋은 amend하지 않는다. 루트 pnpm check는 약 15분이라 /tmp로 출력을 보내 백그라운드로 돌린다(#172).
 - PGlite 동시 테스트는 연결이 하나라 실제로는 순서대로 돈다. for update 잠금 판정은 /usr/lib/postgresql/16 바이너리로 /tmp 임시 클러스터를 띄워 확인한다(su postgres 안에서 절대경로, 새 폴더 이름 사용)(#178).
 - vitest it.each에서 기본값 있는 헬퍼에 undefined를 넘기면 기본값이 들어가 "키 없음" 칸이 성공으로 바뀐다. 키가 없는 body는 직접 쓴다(#178). 학생 탭 렌더 테스트에서 배지는 accessibilityElementsHidden 안에 있으니 aria-hidden·display none만 뺀다. 가상 목록은 테스트에서 첫 10개만 그리니 계약에 적는다(#179).
+- 앱 테스트의 studentView 대역은 trainer_profiles를 거르지 않는다. 탈퇴·정지 트레이너처럼 RLS가 프로필을 숨기는 경우는 world 옵션으로 직접 걸러야 빈 이름 버그가 보인다 (#180)
+- 앱 인수 테스트의 `allText`는 글자 조각을 `"\n"`으로 잇는다. "줄 처음" 판정은 `\s`가 아니라 `(^|\n)`로 한다. `${a} · ${b}` 한 조각 안의 " · "에도 `\s·`가 맞는다 (#180)
+- 루트 `pnpm check`는 supabase vitest와 jest가 함께 돌아 메모리 부족(SIGKILL)·시간 초과로 엉뚱한 묶음이 실패할 수 있다. 그러면 그 묶음만 따로 돌려 확인하고 check를 한 번 더 돌린다. 백그라운드 timeout은 넉넉히(약 1시간) (#180, #181)
+- 테스트 파일을 고치는 중에 돌린 `pnpm check` 결과는 근거로 쓰지 않는다. 커밋한 뒤 최종 head에서 다시 돌린다 (#180)

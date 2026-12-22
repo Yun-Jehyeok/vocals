@@ -14,6 +14,7 @@ import {
   visibleReviewCount,
 } from "@vocals/shared";
 import { must } from "../lib/useLoader";
+import { ticketTrainerName } from "./tickets";
 import type { FeedbackComment } from "./feedback";
 import { FEEDBACK_COLUMNS, orderedComments } from "./feedback";
 
@@ -408,7 +409,8 @@ export async function loadHome(
       return rows.map(({ enrollments, ...t }) => ({
         ...t,
         trainer_id: enrollments.trainer_id,
-        trainer_name: enrollments.trainer_profiles?.display_name ?? "",
+        // S-04 종료 카드(#63): 탈퇴한 트레이너는 "탈퇴한 사용자"(AUTH-08)
+        trainer_name: ticketTrainerName(enrollments.trainer_profiles),
       }));
     }),
     section(async () => {

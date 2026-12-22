@@ -1,13 +1,15 @@
 // 학생 홈(홈 탭): 수강 관계가 있으면 S-04, 없으면 S-05(AUTH-02, screens 1장, design 4장).
-// S-04: 인사말 → 재결제 배너(PAY-07) → 다가오는 레슨(SCH-09) → 해야 할 숙제(HW-11) → 새로 온 피드백(NOTI-02).
+// S-04: 인사말 → 1회 남음 배너(PAY-07, #180) → 다가오는 레슨(SCH-09) → 해야 할 숙제(HW-11) → 새로 온 피드백(NOTI-02).
 // 빈 화면 두 가지(design S-04, #63): 세 섹션이 모두 비었을 때 끝나지 않은 수강권이 있으면 '일정 대기',
 // 수강권이 모두 ended면 '수강권 모두 끝남'. 범위 밖 화면으로 가는 줄·버튼은 "준비 중" 안내만(이슈 #63).
 // #179: 다가오는 레슨 줄 → 그 회차 S-11(/lesson/<id>), "일정 전체 보기" → 레슨 탭 일정 보기(S-10).
+// #180: 1회 남음 배너·수강권 모두 끝남 카드 [수강권 보기] → 그 수강권 S-07. 파일럿에는 결제가 없어 결제 문구가 없다(결정 T3, P1 A).
 import {
   findTrainerLinkSlug,
   formatSeoulDate,
   formatSeoulTime12,
   isSameSeoulDay,
+  latestEndedTicketPerTrainer,
 } from "@vocals/shared";
 import type { Href } from "expo-router";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -38,10 +40,10 @@ import { findLinkTrainer } from "../data/trainerLink";
 import { linkEntryPath } from "../link/LinkJoin";
 import { dueLabel, lessonTypeLabel, relativeTime, ticketName } from "../lib/format";
 import { markUserRequest } from "../lib/loadingClock";
-import { showPreparing } from "../lib/preparing";
 import { useLoader, useSkeleton } from "../lib/useLoader";
 import { useGoToTab, useOpenLessons, useStudentData } from "../navigation/StudentShell";
 import { useAskPushPermission } from "../push/usePush";
+import { ticketPath } from "./tickets/paths";
 import { colors, radii, sizes, spacing, typography, withWeight } from "../theme";
 
 /** 홈에 보이는 줄 수 */
@@ -236,7 +238,11 @@ function HomeContent({
         : dueToday > 0
           ? `오늘은 마감인 숙제가 ${dueToday}개 있어요.`
           : null;
-  // PAY-07: 끝나지 않은 수강권 중 1회 남은 것
+  const openTicket = (ticketId: string) => {
+    markUserRequest();
+    router.push(ticketPath(ticketId) as Href);
+  };
+  // PAY-07: 끝나지 않은 수강권 중 1회 남은 것(여럿이면 첫 하나)
   const rebook = home.tickets.ok
     ? home.tickets.data.find((t) => t.status !== "ended" && t.remaining_sessions === 1)
     : undefined;
@@ -248,15 +254,14 @@ function HomeContent({
       {rebook ? (
         <Pressable
           accessibilityRole="button"
-          onPress={() => showPreparing("수강권 화면")}
+          accessibilityLabel={`${rebookTitle(rebook)}, 수강권 보기`}
+          onPress={() => openTicket(rebook.id)}
           style={({ pressed }) => [styles.banner, pressed && styles.pressed]}
         >
           <Icon name="alert-circle" color={colors.warningInk} />
           <View style={styles.bannerText}>
-            <Text style={styles.bannerTitle}>
-              {`${rebook.trainer_name} 트레이너 ${lessonTypeLabel(rebook.lesson_type)} 수강권이 1회 남았어요`}
-            </Text>
-            <Text style={styles.bannerAction}>다시 결제하기</Text>
+            <Text style={styles.bannerTitle}>{rebookTitle(rebook)}</Text>
+            <Text style={styles.bannerAction}>수강권 보기</Text>
           </View>
           <Icon name="chevron-right" color={colors.warningInk} />
         </Pressable>
@@ -281,7 +286,11 @@ function HomeContent({
             ))}
           </>
         ) : mode === "ended" && home.tickets.ok ? (
-          <EndedTickets tickets={home.tickets.data} onFindOther={() => goToTab("find")} />
+          <EndedTickets
+            tickets={home.tickets.data}
+            onOpen={openTicket}
+            onFindOther={() => goToTab("find")}
+          />
         ) : !home.upcoming.ok ? (
           <SectionError onRetry={onRetry} />
         ) : home.upcoming.data.length === 0 ? (
@@ -472,24 +481,19 @@ function WaitingEnrollmentCard({ enrollment }: { enrollment: HomeEnrollment }) {
   );
 }
 
-/** 트레이너마다 가장 최근에 끝난 수강권 카드 하나(design S-04 수강권 모두 끝남, #63) */
+/** 트레이너마다 가장 최근에 끝난 수강권 카드 하나(design S-04 수강권 모두 끝남, #63·#180) */
 function EndedTickets({
   tickets,
+  onOpen,
   onFindOther,
 }: {
   tickets: HomeTicket[];
+  onOpen: (ticketId: string) => void;
   onFindOther: () => void;
 }) {
-  const latest = new Map<string, HomeTicket>();
-  for (const t of tickets) {
-    const prev = latest.get(t.trainer_id);
-    if (!prev || new Date(t.created_at).getTime() > new Date(prev.created_at).getTime()) {
-      latest.set(t.trainer_id, t);
-    }
-  }
   return (
     <View style={styles.cards}>
-      {[...latest.values()].map((t) => (
+      {latestEndedTicketPerTrainer(tickets).map((t) => (
         <Card key={t.id}>
           <View style={styles.rowTitleLine}>
             <Text style={styles.rowTitle}>{`${t.trainer_name} · ${ticketName(t)}`}</Text>
@@ -498,15 +502,10 @@ function EndedTickets({
           <View style={styles.placeLine}>
             <Icon name="check" size={16} color={colors.inkMuted} />
             <Text style={[styles.meta, styles.flex]}>
-              수강권이 끝났어요. 다시 배우고 싶다면 수강권에서 다시 결제할 수 있어요.
+              수강권이 끝났어요. 트레이너가 새 수강권을 발급하면 이어서 배울 수 있어요.
             </Text>
           </View>
-          <Button
-            label="수강권 보기"
-            variant="secondary"
-            size="md"
-            onPress={() => showPreparing("수강권 화면")}
-          />
+          <Button label="수강권 보기" variant="secondary" size="md" onPress={() => onOpen(t.id)} />
         </Card>
       ))}
       <View style={styles.center}>
@@ -514,6 +513,11 @@ function EndedTickets({
       </View>
     </View>
   );
+}
+
+/** 1회 남음 배너 제목 “한소리 트레이너 1:1 수강권이 1회 남았어요” (PAY-07) */
+function rebookTitle(ticket: HomeTicket): string {
+  return `${ticket.trainer_name} 트레이너 ${lessonTypeLabel(ticket.lesson_type)} 수강권이 1회 남았어요`;
 }
 
 function HomeSkeleton() {
@@ -679,7 +683,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warningSoft,
     borderRadius: radii.radiusMd,
     padding: spacing.space4,
-    minHeight: sizes.touchMin,
+    minHeight: sizes.listItemMin,
   },
   bannerText: { flex: 1, gap: spacing.space1 },
   bannerTitle: { ...typography.bodyStrong, color: colors.warningInk },

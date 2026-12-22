@@ -32,3 +32,5 @@
 - Apple 맞춤 로그인 버튼(HIG): 공식 로고 파일 높이 = 버튼 높이, 자르거나 여백 추가 금지, 글자는 버튼 높이의 43%, 로고·글자는 흑/백만, 받은 PNG는 44pt 버튼 전용(#163).
 - 디자인 아티팩트 publish_files는 /tmp 아래 파일을 받지 않는다. /home/user 아래로 복사해 보낸다(#169).
 - 인수 테스트의 exactText 계약 때문에 시트·새 화면 제목에 버튼과 같은 글자를 쓰지 않는다("회차 일정 바꾸기"·"보강 회차 만들기"). 캔버스의 다른 사람 파일은 edit_version으로 일부만 바꾸고 새 파일만 publish_files로 보낸다. 학생 화면 끝 시각에도 오전/오후를 붙인다(#178·#179).
+- 화면 캔버스는 Design(canvas) 타입이라 파일 경로가 project/<ID>.dc.html이다. 새 아트보드는 publish_files(patch)로 올리고, 다른 사람 파일과 canvas.json은 edit_version으로 한 파일씩 일부만 고친다(canvas.json은 boards 끝·order 끝·notes 끝 세 곳) (#180)
+- 이슈 댓글은 `gh issue comment`(GraphQL)가 막히니 `gh api repos/Yun-Jehyeok/vocals/issues/<n>/comments -F body=@file`로 단다 (#180)
