@@ -60,7 +60,6 @@ const FLAG = "EXPO_PUBLIC_DEV_EMAIL_LOGIN";
 
 /** 가짜 값(실제 계정·비밀번호가 아니다). 비밀번호는 앞뒤 공백까지 그대로 보내야 한다 */
 const FAKE_EMAIL_RAW = "  qa163-dummy@example.test ";
-const FAKE_EMAIL = "qa163-dummy@example.test";
 const FAKE_PASSWORD = " qa163 Fake-pw!9 ";
 /** Supabase 오류 원문(화면에 보이면 안 된다) */
 const RAW_ERROR = "Invalid login credentials";
@@ -796,8 +795,6 @@ const CAPTION = "테스트 전용 로그인(개발 모드)";
 const EMAIL_LABEL = /^이메일$/;
 const PASSWORD_LABEL = /^비밀번호$/;
 const EMAIL_BUTTON = /^이메일로 로그인$/;
-const LOADING_TEXT = "로그인하는 중";
-const FAILURE = "이메일 로그인에 실패했어요. 이메일과 비밀번호를 확인해 주세요.";
 const KAKAO_LABEL = "카카오로 시작하기";
 const KAKAO_ERROR = "로그인하지 못했어요. 다시 시도해 주세요.";
 const C04_TRAINER = "트레이너로 가입 신청";
@@ -853,14 +850,6 @@ function kakaoButton(app: App): Node | null {
   const first = socialButtons(app)[0] ?? null;
   return first && /카카오로 시작하기|로그인하는 중/.test(nodeText(first)) ? first : null;
 }
-/** 테스트 영역이 하나도 없다(글자·칸·버튼) */
-function expectNoDevArea(app: App) {
-  expect(allText(app)).not.toContain("테스트 전용 로그인");
-  expect(inputNamed(app, EMAIL_LABEL)).toBeNull();
-  expect(inputNamed(app, PASSWORD_LABEL)).toBeNull();
-  expect(app.screen.queryAllByRole("button", { name: EMAIL_BUTTON })).toHaveLength(0);
-  expect(allText(app)).not.toContain("이메일로 로그인");
-}
 /** 카카오 버튼·약관 줄이 있다(#56 C-02) */
 function expectKakaoAndTerms(app: App) {
   expect(app.screen.queryAllByRole("button", { name: KAKAO_LABEL })).toHaveLength(1);
@@ -881,11 +870,6 @@ async function openLogin(
   d().userId = ME;
   const app = await startApp(options.url ?? "/");
   if (!options.url) await app.screen.findByRole("button", { name: KAKAO_LABEL }, { timeout: 3000 });
-  return app;
-}
-async function openDevLogin(options: { world?: World } = {}) {
-  const app = await openLogin("true", options);
-  await app.lib.waitFor(() => expect(boxOf(app)).not.toBeNull(), { timeout: 3000 });
   return app;
 }
 async function typeInto(app: App, label: RegExp, value: string) {
