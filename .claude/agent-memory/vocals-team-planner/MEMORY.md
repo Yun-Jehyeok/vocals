@@ -34,3 +34,4 @@
 - gh issue view는 GraphQL이라 403. 이슈는 `gh api repos/Yun-Jehyeok/vocals/issues/N`으로 읽고 PATCH는 `-F body=@파일`(#160).
 - 기획 범위 밖 파일(apps/mobile/README.md 등)에 들어갈 PM 순서는 docs/tech-stack.md 해당 절에 쓴다. 애플 로그인은 네이티브 signInWithIdToken만, Supabase Apple Secret Key 불필요(#162).
 - ERD 다이어그램의 enum 값은 마이그레이션보다 먼저 넣으면 check:erd-drift가 실패한다. 문서 PR은 본문만, 다이어그램 값은 코드 PR에서 기획이 더한다. 고친 뒤 grep으로 "결정 대기 #<이슈>"가 남지 않았는지 본다(#169).
+- 트레이너 취소는 사전 취소라 남은 횟수가 그대로다. 취소 기능을 범위에 넣을 때는 보강(T-14)도 함께 본다(#178). worktree에서 check 스크립트는 NODE_PATH=/home/claude/vocals/node_modules node --experimental-strip-types scripts/check-*.ts로 돌린다.

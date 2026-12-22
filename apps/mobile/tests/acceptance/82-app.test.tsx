@@ -4,7 +4,7 @@
 //
 // T-09는 디자인(아트보드)이 없다. 단정하는 글자는 문서·이슈에 있는 것뿐이다:
 //   "일정 입력이 필요한 학생"(T-06), '일정 대기'·"수강권 발급 전"·"수강 중 n명"·"1:1 · 남은 n회"(T-07),
-//   "아직 수강권이 없어요"·"1:1 정기권 n회"(T-08·S-04), "준비 중"(T-14·T-20·그룹·일회권 일정 자리),
+//   "아직 수강권이 없어요"·"1:1 정기권 n회"(T-08·S-04), "준비 중"(T-20·그룹·일회권 일정 자리, T-14는 #178부터 동작),
 //   "무료로 발급되고 유효기간은 발급일부터 1년"(T-09 발급 모드), "적용일 이후 아직 하지 않은 회차만 바뀌어요"(T-09 수정 모드),
 //   "유효기간 안에 회차를 다 만들 수 없어요"·"파일럿이 끝나 무료 수강권을 발급할 수 없어요"(T-09 오류), [다시 시도].
 //
@@ -1502,12 +1502,12 @@ describe("#82 완료 조건 17 T-06·T-08 [일정 입력]·[일정 수정]이 T-
     for (const node of single) await expectPreparing(app, node, "테스트한번");
   });
 
-  it("PAY-08 [보강 만들기]·[환불 처리]는 '준비 중' 그대로", async () => {
+  // [보강 만들기]는 #178에서 T-14로 연결된다(178-app.test.tsx).
+  it("PAY-08 [환불 처리]는 '준비 중' 그대로", async () => {
     const app = await loginToTrainerHome();
     await openStudent(app, S.S1);
     await app.lib.waitFor(() => expect(allText(app)).toContain("테스트민트"), { timeout: 3000 });
-    for (const label of [/보강 만들기/, /환불 처리/])
-      await expectPreparing(app, app.screen.getAllByText(label)[0], "테스트민트");
+    await expectPreparing(app, app.screen.getAllByText(/환불 처리/)[0], "테스트민트");
   });
 });
 

@@ -23,6 +23,7 @@ import { radii, spacing, typography, colors } from "../../theme";
 import {
   Badges,
   CANCELED_BADGE,
+  MAKEUP_SESSION_BADGE,
   Chevron,
   KindIcon,
   ListRow,
@@ -185,7 +186,9 @@ function SessionRow({
       leading={<KindIcon group={Boolean(s.group_class_id)} />}
       trailing={
         <View style={styles.trailing}>
-          <Badges badges={[sessionKindBadge(s)]} />
+          <Badges
+            badges={[sessionKindBadge(s), s.kind === "makeup" ? MAKEUP_SESSION_BADGE : null]}
+          />
           <Chevron />
         </View>
       }

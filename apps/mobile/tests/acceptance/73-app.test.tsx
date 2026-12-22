@@ -24,7 +24,7 @@
 //     기록할 수 없는 학생(사전 취소·이미 기록함)과 기록할 수 없는 회차에는 고를 값 요소가 없다(상태 글자·배지만).
 //   - T-13 저장 버튼: role "button", 이름에 "저장"·"기록"·"완료" 중 하나. 저장 중·못 누를 때 accessibilityState.disabled 또는 busy
 //   - T-07: 트레이너 하단 탭 "학생". 학생 줄의 닉네임을 누르면 T-08. T-08 주소도 테스트가 열어 본 주소에서 학생 id를 바꾼다
-//   - T-08 자리 버튼: "보강 만들기"·"환불 처리"가 든 글자(일정 입력·수정은 #82에서 T-09로 연결)
+//   - T-08 자리 버튼: "환불 처리"가 든 글자(일정 입력·수정은 #82에서 T-09로, 보강 만들기는 #178에서 T-14로 연결)
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import * as routerTesting from "expo-router/testing-library";
@@ -1488,13 +1488,12 @@ describe("#73 C3 T-08 학생 상세 — AUTH-09, PAY-08, ATT-05, HW-11 (screens 
   });
 
   // 1:1 정기권의 [일정 입력]/[일정 수정]은 #82에서 T-09로 잇는다(82-app.test.tsx 완료 조건 17).
-  it("PAY-08 보강 만들기(T-14)·환불 처리(T-20)는 '준비 중'만, 화면이 바뀌지 않고 쓰지 않는다", async () => {
+  // [보강 만들기](T-14)는 #178에서 동작한다(178-app.test.tsx 완료 조건 9·10).
+  it("PAY-08 환불 처리(T-20)는 '준비 중'만, 화면이 바뀌지 않고 쓰지 않는다", async () => {
     const app = await loginToTrainerHome();
     await openStudent(app, S.S1);
     await app.lib.waitFor(() => expect(allText(app)).toContain("테스트민트"), { timeout: 3000 });
-    for (const label of [/보강 만들기/, /환불 처리/]) {
-      await expectPreparing(app, app.screen.getAllByText(label)[0], "테스트민트");
-    }
+    await expectPreparing(app, app.screen.getAllByText(/환불 처리/)[0], "테스트민트");
     expect(d().invokes).toEqual([]);
   });
 });

@@ -278,17 +278,21 @@ describe("#38 회귀 방지: 권한 없는 update는 대상과 관계없이 0행
     ["차감 없는 다가오는 회차 LS.A2", LS.A2],
     ["차감된 지난 회차 LS.A1", LS.A1],
     ["취소된 회차 LS.A_CANCELED", LS.A_CANCELED],
-  ])("SCH-03: T2 × T1 %s 시간 변경 → 0행", async (_what, sessionId) => {
-    expect(
-      await outcome(
-        T2,
-        `update public.lesson_sessions
+  ])(
+    "SCH-03: T2 × T1 %s 시간 변경 → 0행(#178 뒤 컬럼 권한을 회수했으면 42501, 셋 모두 같은 결과)",
+    async (_what, sessionId) => {
+      // #178 결정 T1: 클라이언트 시간 수정 정책을 없앤다. 컬럼 권한까지 회수하면 대상과 관계없이 42501이라 관계가 드러나지 않는다.
+      expect(["0행", "42501"]).toContain(
+        await outcome(
+          T2,
+          `update public.lesson_sessions
            set starts_at = starts_at + interval '1 hour', ends_at = ends_at + interval '1 hour'
          where id = $1`,
-        [sessionId],
-      ),
-    ).toBe("0행");
-  });
+          [sessionId],
+        ),
+      );
+    },
+  );
 
   it.each<[string, string]>([
     ["예시 영상 EX1", V.EX1],

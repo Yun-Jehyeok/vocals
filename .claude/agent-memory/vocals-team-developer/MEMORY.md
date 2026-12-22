@@ -133,3 +133,4 @@
 - 새 private DB 함수가 public.users·enrollments를 직접 조회하면 #32·#35·#41·#45 인수 테스트에 걸린다. 여러 테이블 쓰기는 서버 함수 core.ts의 db.transaction으로 한다(#169).
 - 명령 글자에 함수 배포 명령이나 docs/ 경로가 들어가면(heredoc·주석 포함) 훅에 막힌다. 그런 파일은 Edit·Write 도구로 고친다(#169). worktree에서는 pnpm install·add가 그대로 된다(store 공유). devimages-cdn.apple.com은 프록시가 막는다(#163).
 - supabase/README.md 코드 블록에 set local 줄을 더할 때는 줄 끝에 -- 주석을 붙인다. 63·71·79·122·124 테스트가 첫 "주석 없는 set local 줄"을 입력으로 집는다. pglite 확장 프로토콜은 SQL이 쓰는 것보다 인자를 많이 주면 08P01로 실패한다(#172).
+- 팀장이 준 브랜치가 main보다 뒤면 먼저 origin/main을 merge한다(#178). README의 배포 줄은 Edit 도구로 고친다. expo-router testRouter.push는 자기 안에서 act를 돌리니 act(async () => { testRouter.push(x); })로 Promise를 돌려주지 않게 부른다(#179).
