@@ -35,7 +35,7 @@
 //     ITSAppUsesNonExemptEncryption false, CFBundleShortVersionString 0.1.0이 나오고,
 //     Android 권한에 RECORD_AUDIO가 들어간다(지금은 microphonePermission: false라 막혀 있음).
 // package.json: dependencies에 expo-updates ~58.x(npx expo install이 고르는 범위 안), pnpm-lock.yaml에도 같은 범위.
-// .github/workflows/: main과의 merge-base 대비 변경 없음(CI 변경은 범위 밖).
+// .github/workflows/: #164 작업 브랜치(`<접두>/164-...`)에서 main과의 merge-base 대비 변경 없음(CI 변경은 범위 밖).
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -357,18 +357,35 @@ describe("#164 Expo가 만드는 네이티브 설정(introspect) — HW-09, NFR-
 // 범위 밖: CI 변경 없음
 // ---------------------------------------------------------------------------
 
+// 이 판정은 #164 작업이 CI를 바꾸지 않았는지 보는 것이라 #164 작업 브랜치에서만 뜻이 있다(#190, QA).
+// #164 merge 뒤 다른 PR의 CI 변경은 CLAUDE.md 승인 항목(CI 설정 변경)이고 `.github/`가 하네스 경로라
+// harness 라벨 검사(scripts/check-harness-change.ts, CI "Harness change label" 단계)가 따로 지킨다.
+// 브랜치: CI(pull_request)는 GITHUB_HEAD_REF, 로컬은 현재 브랜치. 알 수 없으면(detached 등) 판정한다(모르면 강제).
+const headBranch = (): string | null => {
+  const ref = process.env.GITHUB_HEAD_REF?.trim();
+  if (ref) return ref;
+  const local = tryGit(["rev-parse", "--abbrev-ref", "HEAD"])?.trim();
+  return local && local !== "HEAD" ? local : null;
+};
+const ISSUE_BRANCH = /^[a-z]+\/164-/;
+const branch = headBranch();
+const onIssueBranch = branch === null || ISSUE_BRANCH.test(branch);
+
 describe("#164 GitHub Actions 변경 없음 — NFR-01 (만들지 않는 것)", () => {
-  it("NFR-01 .github/workflows/가 origin/main과의 merge-base 대비 바뀌지 않았다(작업 트리 포함)", () => {
-    const base = tryGit(["merge-base", "origin/main", "HEAD"])?.trim();
-    if (!base) {
-      console.warn("#164: origin/main이 없어 workflows 비교를 건너뜀");
-      return;
-    }
-    expect(git(["diff", "--name-only", base, "--", ".github/workflows"]).trim()).toBe("");
-    expect(git(["ls-files", "--others", "--exclude-standard", ".github/workflows"]).trim()).toBe(
-      "",
-    );
-  });
+  (onIssueBranch ? it : it.skip)(
+    "NFR-01 #164 작업 브랜치에서 .github/workflows/가 origin/main과의 merge-base 대비 바뀌지 않았다(작업 트리 포함)",
+    () => {
+      const base = tryGit(["merge-base", "origin/main", "HEAD"])?.trim();
+      if (!base) {
+        console.warn("#164: origin/main이 없어 workflows 비교를 건너뜀");
+        return;
+      }
+      expect(git(["diff", "--name-only", base, "--", ".github/workflows"]).trim()).toBe("");
+      expect(git(["ls-files", "--others", "--exclude-standard", ".github/workflows"]).trim()).toBe(
+        "",
+      );
+    },
+  );
 
   it("NFR-01 eas.json이 apps/mobile에 있다(루트 아님)", () => {
     expect(existsSync(EAS_PATH)).toBe(true);
