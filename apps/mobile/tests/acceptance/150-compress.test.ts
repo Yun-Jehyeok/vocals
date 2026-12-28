@@ -921,6 +921,8 @@ describe("#150 의존성·설정 — HW-08 (팀장 결정 2026-12-21 (2))", () =
     delete deps["expo-dev-client"];
     // #164 T1 A(EAS Update)로 더해지는 한 줄. 그 버전은 164-pilot-build.test.ts(QA)
     delete deps["expo-updates"];
+    // #192(2026-12-28, 이슈 #192 범위)으로 react-native-web 한 줄이 더해진다. 그 버전은 192-web-static.test.ts가 본다(QA)
+    delete deps["react-native-web"];
     expect({ dependencies: deps, devDependencies: p.devDependencies }).toEqual(BASELINE_DEPS);
   });
 

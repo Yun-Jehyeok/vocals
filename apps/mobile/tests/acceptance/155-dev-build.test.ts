@@ -129,7 +129,8 @@ describe("#155 app.json 기존 값 그대로 — NFR-01 (완료 조건 2)", () =
   // #164(파일럿 배포 빌드)가 version·expo-image-picker 문구·updates·runtimeVersion을 바꾼다. 그 값은 164-pilot-build.test.ts가 본다.
   it("NFR-01 ios·android·owner·extra와 #164가 바꾸는 version·plugins·updates·runtimeVersion을 뺀 expo 값이 main(b27305e)과 같다: name·slug·scheme 등, 새 키 없음", () => {
     const changedBy164 = ["version", "plugins", "updates", "runtimeVersion"];
-    expect(omit(appExpo(), ["ios", "android", "owner", "extra", ...changedBy164])).toEqual(
+    // #192(2026-12-28)가 expo.web 키 하나를 더한다. 그 값은 192-web-static.test.ts가 정확히 본다(QA)
+    expect(omit(appExpo(), ["ios", "android", "owner", "extra", "web", ...changedBy164])).toEqual(
       omit(BASELINE_EXPO, changedBy164),
     );
   });
@@ -268,6 +269,8 @@ describe("#155 expo-dev-client 의존성 — NFR-01 (완료 조건 7)", () => {
     delete deps["expo-dev-client"];
     // #164 T1 A(EAS Update)로 더해지는 한 줄. 그 버전은 164-pilot-build.test.ts(QA)
     delete deps["expo-updates"];
+    // #192(2026-12-28, 이슈 #192 범위)으로 react-native-web 한 줄이 더해진다. 그 버전은 192-web-static.test.ts가 본다(QA)
+    delete deps["react-native-web"];
     expect({ dependencies: deps, devDependencies: p.devDependencies }).toEqual(BASELINE_DEPS);
   });
 

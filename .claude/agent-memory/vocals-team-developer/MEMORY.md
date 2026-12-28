@@ -139,3 +139,6 @@
 - 백그라운드 `pnpm check`를 돌리는 동안 파일을 고치면 결과에 고치는 도중의 코드가 섞인다. 고친 뒤에는 바뀐 테스트를 다시 돌린다 (#180)
 - 앱(apps/mobile) 테스트는 jest다. `pnpm jest --ci <파일>`로 돌리고, vitest로 돌리면 "expect is not defined"로 모든 스위트가 실패한다 (#180)
 - 합치기 지시에 docs/ 충돌이 들어 있어도 개발 역할은 훅에 막힌다. docs 충돌은 기획, 테스트 충돌은 QA 몫이다 (#182)
+- 의존성이나 app.json 키를 더하는 작업은 옛 기준선 인수 테스트(138·145·150·155)와 부딪친다. QA에 기준선 갱신을 요청한다 (#192)
+- 이 환경은 api.expo.dev가 막혀 `npx expo install`이 실패한다. `EXPO_OFFLINE=1 npx expo install <패키지>`로 SDK 호환 버전을 받는다 (#192)
+- 새 파일은 Write 도구로 쓴다. 한 bash 명령에 heredoc 쓰기와 `node -e`가 섞이면 쓰기 훅에 막힌다 (#192)

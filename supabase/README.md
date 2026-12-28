@@ -169,6 +169,7 @@ Edge Function을 테스트 프로젝트 `vocals-test`(ref `lzymeasuarakudsbsvpt`
   - `mux-webhook`: `MUX_WEBHOOK_SECRET`, `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`(길이가 벗어난 자산 삭제)
   - `purge-expired`(#172): `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`(자산 삭제)과 `CRON_SECRET`. Storage·Auth 관리 API에는 Supabase가 넣어 주는 `SUPABASE_SERVICE_ROLE_KEY`를 쓴다(이 함수만, 앱에는 없다).
   - 비밀값이 없으면 그 함수는 `not_configured`(HTTP 503)를 돌려주고 행을 만들거나 바꾸지 않는다. 대역(mock)으로 대신하지 않는다.
+- 사용자가 부르는 열두 함수는 웹 앱 CORS 허용 출처 목록 `CORS_ALLOWED_ORIGINS`를 읽는다(#192, 아래 "웹 앱 CORS (#192)"). 없으면 브라우저에서만 막히고 앱은 그대로다.
 - 푸시(#85)는 Expo 접근 토큰 `EXPO_ACCESS_TOKEN` 하나를 쓴다(`docs/tech-stack.md` 3.6). `send-pending-pushes`, `check-attendance`, `set-fixed-schedule`, `manage-session`(#178), `send-message`가 읽는다. PM이 대시보드 Secrets 화면에 넣는다(아래 "Expo 푸시 연결 (#85)").
   - 없으면 `send-pending-pushes`는 `not_configured`(HTTP 503)를 돌려주고 아무것도 바꾸지 않는다. 다른 함수는 원래 작업만 하고 푸시를 건너뛴다(결과는 전과 같다).
   - 푸시가 실패해도(Expo 오류·네트워크) 원래 작업은 성공이다. Expo가 `DeviceNotRegistered`로 거절한 기기 토큰 줄은 지운다.
@@ -335,6 +336,21 @@ supabase functions list --project-ref lzymeasuarakudsbsvpt                     #
 7. 끄기: SQL Editor에서 `purge-expired-off.sql` 내용을 전부 붙여 넣고 Run 한다. 이 배치의 작업과 Vault 비밀 두 개만 지운다. 이미 없어도 오류 없이 끝난다. 확장·함수·비밀값·예약 푸시·이미 지운 데이터는 그대로다.
 
 - `purge-expired-backdate.sql`은 운영 DB에 쓰지 않는다. `supabase/ops/`에도 두지 않는다.
+
+### 웹 앱 CORS (#192)
+
+웹 앱(브라우저)이 서버 함수를 부르려면 함수가 사전 요청(OPTIONS)에 답하고 허용한 웹 주소에만 CORS 헤더를 붙여야 한다(`docs/tech-stack.md` 3.13, 팀장 결정 T2). 앱(iOS·Android)은 브라우저가 아니라 이 설정과 관계없이 그대로 동작한다.
+
+- 비밀값 이름: `CORS_ALLOWED_ORIGINS`. 값은 쉼표로 나눈 웹 주소(출처) 목록이다. 출처는 `https://`부터 호스트(포트가 있으면 포트)까지이고 끝에 `/`·경로를 붙이지 않는다.
+  - 테스트 프로젝트 예: `https://<웹 주소>,http://localhost:8081`(뒤의 것은 로컬 웹 개발 서버 `expo start --web`). 운영 프로젝트(생기면)에는 배포한 웹 주소만 넣는다.
+  - 요청의 출처가 목록의 한 항목과 글자 그대로 같을 때만 연다. `https://www.<주소>`와 `https://<주소>`는 다른 출처라 둘 다 쓰면 둘 다 적는다. `*`는 적어도 쓰지 않는다(누구에게나 열지 않는다).
+  - 비밀값이 없거나 비면 어떤 웹 주소에도 열지 않는다(웹 앱의 가입·영상·채팅 등 서버 함수 호출이 모두 실패한다).
+- 읽는 함수(사용자가 부르는 열두 개): `complete-signup`, `create-video-upload`, `video-playback`, `join-trainer-link`, `open-direct-chat`, `send-message`, `manage-session`, `set-fixed-schedule`, `check-attendance`, `delete-account`, `register-push-token`, `unregister-push-token`. 공통 코드는 `functions/_shared/cors.ts`다. 서버끼리 부르는 `mux-webhook`·`scheduled-pushes`·`purge-expired`·`send-pending-pushes`에는 CORS를 붙이지 않는다.
+
+1. 위 "순서"대로 열두 함수를 다시 배포한다. JWT 검사는 켜진 채로 둔다.
+2. Supabase 대시보드 → 테스트 프로젝트(`/project/lzymeasuarakudsbsvpt`) → Edge Functions → Secrets에 이름 `CORS_ALLOWED_ORIGINS`, 값은 위 목록을 넣는다. 함수가 요청마다 읽으므로 다시 배포하지 않아도 된다. 웹 주소가 바뀌면 이 값만 고친다.
+3. Authentication → URL Configuration → Redirect URLs에 `https://<웹 주소>/auth/callback`과 `http://localhost:8081/auth/callback`을 더한다(웹 카카오 로그인이 돌아올 주소, `docs/tech-stack.md` 3.13). 기존 `vocals://auth/callback`·Expo Go 주소는 그대로 둔다. 카카오 디벨로퍼스의 Redirect URI는 바꾸지 않는다.
+4. 확인: 웹 앱에서 로그인한 뒤 가입(C-05)을 마치거나, 브라우저 개발자 도구 → Network에서 함수 호출의 OPTIONS가 204이고 응답 헤더에 `Access-Control-Allow-Origin: <웹 주소>`가 있는지 본다. CORS 오류가 나면 비밀값의 출처가 주소창의 출처와 글자 그대로 같은지(끝 `/`, `www`, 포트) 본다.
 
 ### 실패하면
 
