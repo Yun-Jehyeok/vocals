@@ -43,6 +43,28 @@ describe("#192 웹 번들 설정 — NFR-01 (완료 조건 1)", () => {
     if (web && "bundler" in web) expect(web.bundler).toBe("metro");
   });
 
+  // 옛 기준선(138·145·150·155)이 react-native-web 줄과 expo.web 키를 빼고 보는 대신 여기서 정확히 고정한다(QA, 2026-12-28)
+  it("NFR-01 react-native-web 범위는 Expo SDK가 고르는 값(expo/bundledNativeModules.json)과 같고 pnpm-lock 항목도 같다", () => {
+    const deps = (readJson("package.json").dependencies ?? {}) as Record<string, string>;
+    const bundled = JSON.parse(
+      readFileSync(require.resolve("expo/bundledNativeModules.json", { paths: [APP_DIR] }), "utf8"),
+    ) as Record<string, string>;
+    expect(deps["react-native-web"]).toBe(bundled["react-native-web"]);
+    const lock = readFileSync(join(APP_DIR, "..", "..", "pnpm-lock.yaml"), "utf8");
+    const at = lock.indexOf("\n  apps/mobile:");
+    const block = lock.slice(at, lock.indexOf("\n\n", at + 1));
+    expect(block).toMatch(
+      new RegExp(
+        `react-native-web:\\n\\s+specifier: ${deps["react-native-web"]?.replace(/[.~^]/g, "\\$&")}\\n`,
+      ),
+    );
+  });
+
+  it("NFR-01 app.json expo.web에는 #192가 더한 bundler·output·lang·name 네 값만 있다", () => {
+    const expo = readJson("app.json").expo as Record<string, unknown>;
+    expect(expo.web).toEqual({ bundler: "metro", output: "single", lang: "ko", name: "vocals" });
+  });
+
   it("NFR-02 app/+html.tsx: lang ko, viewport width=device-width·initial-scale=1·viewport-fit=cover", () => {
     const file = join(APP_DIR, "app", "+html.tsx");
     expect(existsSync(file)).toBe(true);
