@@ -201,3 +201,8 @@
 - `textOf`는 접근성 이름과 글을 이어 붙이므로 `^…$` 정규식 필터가 빠진다. `rowButtons(/./)`처럼 넓게 고를 때는 포함 검사로 거른다 (#182)
 - 루트 pnpm check는 mobile jest만 약 400초 걸린다. 백그라운드로 돌릴 때 제한 시간을 30분 이상 잡는다 (#182)
 - "다른 파일(예: `.github/workflows`)이 바뀌지 않았다"는 판정은 merge 뒤 다른 PR까지 막는다. 쓸 때부터 그 이슈 작업 브랜치(`GITHUB_HEAD_REF` 또는 현재 브랜치가 `<접두>/<이슈>-`, 모르면 판정)로 한정한다 (#190, 155·164 테스트 참고)
+- 옛 의존성·app.json 기준선 테스트(138·145·150·155)는 새 이슈가 의존성이나 expo 키를 더할 때마다 부딪친다. 해당 줄만 빼고, 새 이슈 테스트에서 정확한 값으로 고정한다 (#192)
+- jsdom으로 Expo 웹 번들을 돌릴 때는 `CSSFontFaceRule`·fetch·crypto·matchMedia 대역이 필요하다. 이 환경에서는 Playwright 브라우저를 받을 수 없다 (#192)
+- 웹 렌더 테스트: renderRouter가 가짜 타이머를 걸므로 setTimeout으로 기다리지 말고 act 안에서 flush한다 (#192)
+- supabase 대역은 세션 읽기·교환·로그아웃을 한 잠금으로 줄 세워야 실제 supabase-js 순서와 같아진다(아니면 INITIAL_SESSION null이 SIGNED_IN 뒤에 온다) (#192)
+- 서버 함수 진입점(index.ts)은 vitest에서 `vi.mock("npm:postgres@3.4.7", factory)`와 globalThis.Deno 대역으로 그대로 불러 Deno.serve 처리 함수를 붙잡을 수 있다(192-fixture.ts) (#192)
