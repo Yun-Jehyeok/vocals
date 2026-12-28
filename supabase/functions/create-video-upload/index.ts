@@ -11,6 +11,7 @@
 // 응답: 200 { ok: true, video_id, upload_url } / 4xx·502·503 { ok: false, error: <core.ts 오류 코드> }
 //       / 500 { ok: false, error: "internal" }
 import postgres from "npm:postgres@3.4.7";
+import { CORS_ALLOWED_ORIGINS_ENV, withCors } from "../_shared/cors.ts";
 import { createVideoUpload } from "./core.ts";
 import type { CreateVideoUploadErrorCode, MuxEnv, VideoDb, VideoSql } from "./core.ts";
 
@@ -73,30 +74,36 @@ const muxEnv = (): MuxEnv => ({
   MUX_TOKEN_SECRET: Deno.env.get("MUX_TOKEN_SECRET"),
 });
 
-Deno.serve(async (req) => {
-  if (req.method !== "POST") return json(405, { ok: false, error: "method_not_allowed" });
-  try {
-    const callerId = await callerIdFrom(req);
-    let payload: unknown = null;
-    try {
-      payload = await req.json();
-    } catch {
-      payload = null;
-    }
-    const result = await createVideoUpload(
-      { db, env: muxEnv(), fetch: globalThis.fetch },
-      { callerId, body: payload },
-    );
-    if (result.ok) return json(200, result);
-    return json(STATUS[result.error], result);
-  } catch (error) {
-    // 개인정보가 섞일 수 있는 메시지·요청 내용은 남기지 않는다
-    const name = error instanceof Error ? error.name : "unknown";
-    const code = (error as { code?: unknown } | null)?.code;
-    console.error("create-video-upload failed", {
-      name,
-      code: typeof code === "string" ? code : null,
-    });
-    return json(500, { ok: false, error: "internal" });
-  }
-});
+// 브라우저(웹 앱)에서도 부른다: OPTIONS·허용 출처 CORS는 _shared/cors.ts(#192)
+Deno.serve(
+  withCors(
+    () => Deno.env.get(CORS_ALLOWED_ORIGINS_ENV),
+    async (req) => {
+      if (req.method !== "POST") return json(405, { ok: false, error: "method_not_allowed" });
+      try {
+        const callerId = await callerIdFrom(req);
+        let payload: unknown = null;
+        try {
+          payload = await req.json();
+        } catch {
+          payload = null;
+        }
+        const result = await createVideoUpload(
+          { db, env: muxEnv(), fetch: globalThis.fetch },
+          { callerId, body: payload },
+        );
+        if (result.ok) return json(200, result);
+        return json(STATUS[result.error], result);
+      } catch (error) {
+        // 개인정보가 섞일 수 있는 메시지·요청 내용은 남기지 않는다
+        const name = error instanceof Error ? error.name : "unknown";
+        const code = (error as { code?: unknown } | null)?.code;
+        console.error("create-video-upload failed", {
+          name,
+          code: typeof code === "string" ? code : null,
+        });
+        return json(500, { ok: false, error: "internal" });
+      }
+    },
+  ),
+);

@@ -1,0 +1,33 @@
+<!doctype html>
+<!--
+  웹 앱 HTML 틀(#192, tech-stack 3.13). app.json web.output "single"(SPA)은 이 파일을 index.html로 쓴다.
+  app/+html.tsx와 같은 lang·viewport를 둔다(+html.tsx는 output "static"에서만 쓰인다). 둘을 함께 고친다.
+-->
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <!-- react-native-web 권장 루트 스타일: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>이 앱을 쓰려면 JavaScript를 켜 주세요.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

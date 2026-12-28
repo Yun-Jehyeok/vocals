@@ -8,6 +8,7 @@
 // 앱은 알림 권한이 허용된 상태에서 앱을 켤 때 supabase.functions.invoke("register-push-token", { body: { token, platform } })로 부른다.
 // 응답: 200 { ok: true } / 4xx { ok: false, error: <core.ts 오류 코드> } / 500 { ok: false, error: "internal" }
 import postgres from "npm:postgres@3.4.7";
+import { CORS_ALLOWED_ORIGINS_ENV, withCors } from "../_shared/cors.ts";
 import { registerPushToken } from "./core.ts";
 import type { PushTokenDb, PushTokenSql, RegisterPushTokenErrorCode } from "./core.ts";
 
@@ -61,27 +62,33 @@ async function callerIdFrom(req: Request): Promise<string | null> {
   return typeof user.id === "string" ? user.id : null;
 }
 
-Deno.serve(async (req) => {
-  if (req.method !== "POST") return json(405, { ok: false, error: "method_not_allowed" });
-  try {
-    const callerId = await callerIdFrom(req);
-    let payload: unknown = null;
-    try {
-      payload = await req.json();
-    } catch {
-      payload = null;
-    }
-    const result = await registerPushToken({ db }, { callerId, body: payload });
-    if (result.ok) return json(200, result);
-    return json(STATUS[result.error], result);
-  } catch (error) {
-    // 기기 토큰·요청 내용은 남기지 않는다
-    const name = error instanceof Error ? error.name : "unknown";
-    const code = (error as { code?: unknown } | null)?.code;
-    console.error("register-push-token failed", {
-      name,
-      code: typeof code === "string" ? code : null,
-    });
-    return json(500, { ok: false, error: "internal" });
-  }
-});
+// 브라우저(웹 앱)에서도 부른다: OPTIONS·허용 출처 CORS는 _shared/cors.ts(#192)
+Deno.serve(
+  withCors(
+    () => Deno.env.get(CORS_ALLOWED_ORIGINS_ENV),
+    async (req) => {
+      if (req.method !== "POST") return json(405, { ok: false, error: "method_not_allowed" });
+      try {
+        const callerId = await callerIdFrom(req);
+        let payload: unknown = null;
+        try {
+          payload = await req.json();
+        } catch {
+          payload = null;
+        }
+        const result = await registerPushToken({ db }, { callerId, body: payload });
+        if (result.ok) return json(200, result);
+        return json(STATUS[result.error], result);
+      } catch (error) {
+        // 기기 토큰·요청 내용은 남기지 않는다
+        const name = error instanceof Error ? error.name : "unknown";
+        const code = (error as { code?: unknown } | null)?.code;
+        console.error("register-push-token failed", {
+          name,
+          code: typeof code === "string" ? code : null,
+        });
+        return json(500, { ok: false, error: "internal" });
+      }
+    },
+  ),
+);

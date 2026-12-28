@@ -32,6 +32,12 @@
       "package": "com.bbak.vocals",
       "googleServicesFile": "./google-services.json"
     },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "lang": "ko",
+      "name": "vocals"
+    },
     "updates": {
       "url": "https://u.expo.dev/ddd1311a-7777-42d1-bfbc-0abb9f2cdf2d"
     },
