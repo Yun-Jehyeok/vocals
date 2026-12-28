@@ -39,7 +39,7 @@ import { useLoader, useSkeleton } from "../../lib/useLoader";
 import { useGoToTrainerTab, useTrainerData } from "../../navigation/TrainerShell";
 import { requestPendingPushes } from "../../push/push";
 import { colors, radii, shadows, spacing, typography, withWeight } from "../../theme";
-import { durationIs, pickVideo } from "../../video/pick";
+import { cameraDeniedText, durationIs, pickVideo } from "../../video/pick";
 import type { AttachSource } from "../../video/useVideoUploads";
 import { isInProgress, useVideoUploads } from "../../video/useVideoUploads";
 import { attendanceBadge, Badges, trainerStyles as ts } from "./common";
@@ -393,9 +393,7 @@ function RegisterForm({
                 text={`5분이 넘는 영상은 붙일 수 없어요. 고른 영상은 ${durationIs(duration(notice.seconds))}. 5분 안의 영상을 골라 주세요.`}
               />
             ) : null}
-            {notice?.kind === "denied" ? (
-              <InlineAlert text="카메라를 쓸 수 없어요. 설정에서 카메라 접근을 허용해 주세요." />
-            ) : null}
+            {notice?.kind === "denied" ? <InlineAlert text={cameraDeniedText()} /> : null}
             {notice?.kind === "error" ? (
               <InlineAlert text="영상을 가져오지 못했어요. 다시 골라 주세요." />
             ) : null}

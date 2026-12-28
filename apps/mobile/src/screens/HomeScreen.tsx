@@ -38,6 +38,7 @@ import type { HomeData, HomeEnrollment, HomeTicket, MyHomework } from "../data/s
 import { loadHome } from "../data/student";
 import { findLinkTrainer } from "../data/trainerLink";
 import { linkEntryPath } from "../link/LinkJoin";
+import { trainerLinkWebBase } from "../link/webBase";
 import { dueLabel, lessonTypeLabel, relativeTime, ticketName } from "../lib/format";
 import { markUserRequest } from "../lib/loadingClock";
 import { useLoader, useSkeleton } from "../lib/useLoader";
@@ -556,7 +557,7 @@ function FirstHome({ nickname }: { nickname: string }) {
   // [링크 열기](MKT-01, TRN-02, #81 완료 조건 21·22): 글 안의 처음 링크 → 트레이너를 볼 수 있으면 S-01 링크 진입, 아니면 링크 오류
   const onOpen = async () => {
     if (checking) return;
-    const slug = findTrainerLinkSlug(link);
+    const slug = findTrainerLinkSlug(link, [trainerLinkWebBase()]);
     if (!slug) {
       setError(LINK_ERROR);
       return;

@@ -9,10 +9,15 @@
 // 0) #150(HW-08, 팀장 결정 2026-12-21, docs/tech-stack.md 3.3 "앱에서 영상 줄이기"): 1)보다 먼저, 고른 영상이 720p보다 크면
 //    react-native-compressor로 줄이고 줄인 파일을 올린다. 모듈이 없거나(Expo Go) 줄이기가 실패하면 안내 없이 원본을 올린다.
 //    줄인 임시 파일은 끝날 때(ready·failed·멈춤) 지우고, 원본은 지우지 않는다.
+// 웹(#193, tech-stack 3.13): expo-file-system·react-native-compressor는 웹에서 동작하지 않는다.
+//    줄이지 않고 원본을 올린다("compressing" 없음, 3.3 "모듈이 없으면 원본"). 고른 파일은 Blob(PickedVideo.file, 없으면
+//    fetch(uri).blob())으로 얻어 조각마다 Blob.slice(start, end)로 그 범위만 읽는다(전체를 한 번에 메모리에 올리지 않는다).
+//    Content-Range·조각 크기·이어 올리기는 네이티브와 같다(NFR-03).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { video720pTarget } from "@vocals/shared";
 import type { FileMode } from "expo-file-system";
 import { File } from "expo-file-system";
+import { Platform } from "react-native";
 
 /** 한 번에 보내는 조각 크기. 32 MiB 이하이고 업로드 서버가 요구하는 256 KiB의 배수다 */
 export const CHUNK_BYTES = 16 * 1024 * 1024;
@@ -99,6 +104,25 @@ function openLocalFile(uri: string): LocalFile | null {
     } catch {
       // 닫기 실패는 무시한다
     }
+    return null;
+  }
+}
+
+/**
+ * 웹에서 고른 영상을 연다(#193, NFR-03). blob이 없으면 uri(blob:)를 fetch해 Blob을 얻는다(응답 본문 전체를 읽지 않는다).
+ * 0바이트거나 얻지 못하면 null(올리지 않는다). 조각마다 slice한 범위만 읽는다.
+ */
+async function openWebFile(uri: string, blob: Blob | null | undefined): Promise<LocalFile | null> {
+  try {
+    const source = blob ?? (await (await fetch(uri)).blob());
+    const size = source.size;
+    if (!(size > 0)) return null;
+    return {
+      size,
+      read: async (start, end) => new Uint8Array(await source.slice(start, end).arrayBuffer()),
+      close: () => undefined,
+    };
+  } catch {
     return null;
   }
 }
@@ -444,6 +468,8 @@ export async function runVideoUpload(input: {
   uri: string;
   width?: number | null;
   height?: number | null;
+  /** 웹에서 고른 파일(#193, PickedVideo.file). 웹에서만 쓴다 */
+  file?: Blob | null;
   token: CancelToken;
   onPhase: (phase: UploadPhase) => void;
   onCreated: (videoId: string) => void;
@@ -452,6 +478,19 @@ export async function runVideoUpload(input: {
   const onPhase = (phase: UploadPhase) => {
     if (!token.cancelled) input.onPhase(phase);
   };
+  if (Platform.OS === "web") {
+    // 웹은 줄이지 않고 원본(#193, HW-08). 지울 임시 파일도 없다
+    await uploadFile(
+      client,
+      request,
+      () => openWebFile(input.uri, input.file),
+      token,
+      onPhase,
+      input.onCreated,
+      () => undefined,
+    );
+    return;
+  }
   const prepared = await prepareFile(
     input.uri,
     input.width ?? null,
@@ -468,7 +507,16 @@ export async function runVideoUpload(input: {
   };
   try {
     if (token.cancelled) return;
-    await uploadFile(client, request, prepared.uri, token, onPhase, input.onCreated, cleanup);
+    const uri = prepared.uri;
+    await uploadFile(
+      client,
+      request,
+      async () => openLocalFile(uri),
+      token,
+      onPhase,
+      input.onCreated,
+      cleanup,
+    );
   } finally {
     cleanup();
   }
@@ -477,7 +525,8 @@ export async function runVideoUpload(input: {
 async function uploadFile(
   client: SupabaseClient,
   request: UploadRequest,
-  uri: string,
+  /** 올릴 파일 열기. 없거나 0바이트거나 열지 못하면 null */
+  open: () => Promise<LocalFile | null>,
   token: CancelToken,
   onPhase: (phase: UploadPhase) => void,
   onCreated: (videoId: string) => void,
@@ -493,7 +542,11 @@ async function uploadFile(
   }
   onCreated(upload.videoId);
 
-  const file = openLocalFile(uri);
+  const file = await open();
+  if (token.cancelled) {
+    file?.close();
+    return;
+  }
   if (!file) {
     onPhase({ kind: "failed", reason: "upload" });
     return;

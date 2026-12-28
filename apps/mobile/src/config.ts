@@ -2,6 +2,8 @@
 // + 이용약관·개인정보 처리방침 주소 #182)만 읽는다. 없으면 대체 값 없이 null(CLAUDE.md: mock 금지).
 // Expo는 `process.env.EXPO_PUBLIC_…`를 점 표기로 직접 쓴 곳만 빌드 때 값으로 바꾸므로 구조 분해하지 않는다.
 
+import { normalizeWebBase } from "@vocals/shared";
+
 export interface SupabaseConfig {
   url: string;
   publishableKey: string;
@@ -57,3 +59,11 @@ export function readDevEmailLogin(): boolean {
 /** 앱 scheme과 로그인 뒤 돌아오는 경로(결정 5: vocals://auth/callback) */
 export const APP_SCHEME = "vocals";
 export const AUTH_CALLBACK_PATH = "auth/callback";
+
+/**
+ * 웹 주소(#193 팀장 결정 T7, TRN-02, 예 `https://vocals.example`). T-05 트레이너 링크 `<웹 주소>/t/<link_slug>`와 S-05 붙여 넣기에
+ * 쓴다. 앞뒤 공백·끝 `/`는 지운다. 없으면 null(값은 PM이 #195 뒤 넣는다). 읽을 때마다 env를 본다(구조 분해하지 않는다).
+ */
+export function readWebUrl(): string | null {
+  return normalizeWebBase(process.env.EXPO_PUBLIC_WEB_URL);
+}
