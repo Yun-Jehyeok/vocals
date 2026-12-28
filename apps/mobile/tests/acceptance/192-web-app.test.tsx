@@ -141,14 +141,27 @@ function mockApplySignup(t: Tables, body: unknown): string | null {
   const b = body as Record<string, unknown> | null;
   if (!b || typeof b !== "object") return "invalid_request";
   if ((t.users ?? []).some((u) => u.id === ME)) return "already_registered";
-  if (b.role !== "student") return "invalid_role";
+  // 트레이너(T-01)는 QA 판정 때 더함(2026-12-28): users 행과 승인 대기 trainer_profiles 행을 만든다
+  if (b.role !== "student" && b.role !== "trainer") return "invalid_role";
   const nick = typeof b.nickname === "string" ? b.nickname.trim() : "";
   if ([...nick].length < 2 || [...nick].length > 12) return "invalid_nickname";
+  if (b.role === "trainer") {
+    if (typeof b.business_type !== "string") return "invalid_business";
+    t.trainer_profiles = [
+      ...(t.trainer_profiles ?? []),
+      {
+        user_id: ME,
+        approval_status: "pending",
+        display_name: nick,
+        created_at: new Date().toISOString(),
+      },
+    ];
+  }
   t.users = [
     ...(t.users ?? []),
     {
       id: ME,
-      role: "student",
+      role: b.role,
       nickname: nick,
       profile_image_url: null,
       status: "active",
@@ -981,6 +994,26 @@ describe("#192 웹 가입 — AUTH-01 (완료 조건 8)", () => {
     const signups = d().invokes.filter((c) => c.name === "complete-signup");
     expect(signups).toHaveLength(1);
     expect(signups[0]?.body).toMatchObject({ role: "student", nickname: "웹학생" });
+  });
+
+  // QA 판정 때 더함(2026-12-28): 완료 조건 8의 트레이너(T-01) 쪽
+  it("AUTH-01 웹: C-04 트레이너 → C-05 닉네임 → T-01 개인 → [신청하기]에 complete-signup 한 번(role trainer) → 가입 신청 받음", async () => {
+    const app = await webLogin({ me: null });
+    await expectC04(app);
+    await pressText(app, C04.trainer);
+    await pressButton(app, NEXT);
+    await type(app, NICK, "웹트레이너");
+    await pressButton(app, NEXT);
+    await pressText(app, "개인");
+    await pressButton(app, /^신청하기$/);
+    await app.screen.findByText("가입 신청을 받았어요", {}, { timeout: 3000 });
+    const signups = d().invokes.filter((c) => c.name === "complete-signup");
+    expect(signups).toHaveLength(1);
+    expect(signups[0]?.body).toMatchObject({
+      role: "trainer",
+      nickname: "웹트레이너",
+      business_type: "individual",
+    });
   });
 });
 
