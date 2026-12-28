@@ -335,11 +335,14 @@ docs/
   - 기본 `--tunnel`은 Expo 계정 권한이 없으면 "Couldn't create a signed tunnel URL"로 실패하므로 `ngrok`을 붙인다. `@expo/ngrok`은 전역 설치로는 Expo가 찾지 못해 `apps/mobile`의 devDependency로 둔다.
 - **소셜 로그인 공급자 콘솔**: 카카오 디벨로퍼스의 Redirect URI는 Supabase 콜백(`https://<프로젝트 ref>.supabase.co/auth/v1/callback`)이다. 앱 scheme이 아니다.
 - **세션 저장**: 기기에 평문으로 두지 않는다. 암호화 키는 `expo-secure-store`(기기 보안 저장소), 암호화한 세션은 AsyncStorage에 둔다(SecureStore 값 크기 한도 때문). 세션 자동 갱신은 앱이 앞에 있을 때만 돈다. 토큰·사용자 정보는 로그에 남기지 않는다.
-  - 웹 앱의 세션 저장은 3.13(결정 대기 #192 P4).
+  - 웹 앱은 예외로 브라우저 localStorage에 둔다(PM 결정 2026-12-28, #192 P4, 3.13).
 
-### 3.13 웹 앱 (PM 요청 2026-12-28, #192~#195, 초안)
+### 3.13 웹 앱 (PM 결정 2026-12-28, #192~#195)
 
-파일럿 사용자 대부분이 아이폰이고 앱 심사가 오래 걸려, 같은 Expo 앱(`apps/mobile`)을 react-native-web으로 웹에도 내보내 주소만으로 쓰게 한다. 화면과 흐름은 앱과 같고 모바일 한 단 배치를 넓은 화면에서도 쓴다(#194). 아래는 2026-12-28 origin/main 기준 조사 결과이고, "결정 대기"는 #192의 PM 질문(P1~P6)·팀장 결정 후보(T1~T8)가 정해지면 채운다.
+파일럿 사용자 대부분이 아이폰이고 앱 심사가 오래 걸려, 같은 Expo 앱(`apps/mobile`)을 react-native-web으로 웹에도 내보내 주소만으로 쓰게 한다. 화면과 흐름은 앱과 같고 모바일 한 단 배치를 넓은 화면에서도 쓴다(#194). 아래는 2026-12-28 origin/main 기준 조사 결과와 결정(PM P1~P6, 팀장 T1~T8, `docs/decisions.md` 2026-12-28)이다.
+
+- **앱 배포와의 관계**: 웹을 더하고 TestFlight·Android APK(#164)는 그대로 둔다(P1 A).
+- **반응형**: 모바일 한 단 배치를 최대 폭(480~560, 값은 `docs/design.md`)으로 가운데 정렬한다. 데스크톱 전용 배치는 만들지 않는다(T1).
 
 - **작업 순서**: #192 웹 번들·카카오 로그인·서버 함수 CORS → #193 웹에서 안 되는 기능 대체 → #194 반응형 레이아웃 → #195 배포 설정(배포는 PM).
 - **지금 막히는 것**: `react-native-web`이 의존성에 없어 웹 export가 되지 않는다. 사용자가 부르는 서버 함수는 OPTIONS에 405를 주고 CORS 헤더가 없어 브라우저에서 모두 실패한다(#192).
@@ -347,24 +350,24 @@ docs/
 
   | 기능 | 웹에서 | 대체(이슈) |
   |---|---|---|
-  | 세션 저장 | `expo-secure-store` 웹 미지원 | 웹 저장소, 결정 대기 P4(#192) |
+  | 세션 저장 | `expo-secure-store` 웹 미지원 | 브라우저 localStorage(Supabase 기본, 암호화 없음). 3.12 "기기에 평문으로 두지 않는다"의 웹 예외(P4 A, #192) |
   | 카카오 로그인 | 앱 scheme으로 돌아올 수 없음, 인증 팝업은 아이폰 사파리에서 막힐 수 있음 | 같은 창 이동 + `https://<웹 주소>/auth/callback`에서 코드 교환(#192) |
-  | 애플 로그인 | `expo-apple-authentication` 웹 미지원 | 결정 대기 P6(#192) |
-  | 서버 함수 호출 | CORS 없음 | OPTIONS 응답 + 허용 출처, 결정 대기 T2(#192) |
+  | 애플 로그인 | `expo-apple-authentication` 웹 미지원 | 웹은 카카오만, 애플 버튼을 그리지 않는다(P6 A, #192) |
+  | 서버 함수 호출 | CORS 없음 | OPTIONS 응답 + 허용 출처. 허용 출처는 함수 비밀값의 목록만, `*` 금지, 테스트 프로젝트는 `http://localhost:8081` 포함(T2, #192) |
   | 영상 업로드 | `expo-file-system` 웹 미지원 | 고른 파일을 조각내 같은 Mux 주소에 PUT, 이어 올리기 유지(#193). Mux `cors_origin`은 이미 `*` |
   | 720p 줄이기 | `react-native-compressor` 웹 미지원 | 원본을 올린다(3.3 "모듈이 없으면 원본")(#193) |
-  | 촬영·고르기 | 파일 선택 창. 촬영 5분 멈춤 없음, 길이를 주지 않을 수 있음 | 고른 뒤 판정, 모르면 서버 웹훅, 결정 대기 T6(#193) |
+  | 촬영·고르기 | 파일 선택 창. 촬영 5분 멈춤 없음, 길이를 주지 않을 수 있음 | 고른 뒤 판정, 길이를 모르면 서버 웹훅이 판정(T6, #193) |
   | 영상 재생 | `<video>`. 사파리는 HLS 기본 재생, 다른 브라우저는 확인 필요 | 필요하면 hls.js(#193) |
   | 프로필·채팅 사진 | 고르기·줄이기 지원, 파일 읽기 미지원 | blob으로 읽어 올린다(#193) |
   | 날짜·시간 고르기 | datetimepicker가 웹에서 열리지 않음 | 웹 입력(#193) |
-  | 확인 창 `Alert.alert` | react-native-web에서 아무것도 하지 않음 | 앱 안 확인 대화상자, 결정 대기 T3(#193) |
-  | 기기 설정 열기 | `Linking.openSettings` 웹 미지원 | 웹에서 숨김, 결정 대기 T4(#193) |
-  | 푸시 | Expo 푸시 토큰 없음. 아이폰 웹 푸시는 iOS 16.4 이상 + 홈 화면 추가 + 서비스 워커·VAPID 필요 | 결정 대기 P5(#193) |
-  | 트레이너 링크 | `vocals://t/…`는 웹에서 열 수 없음. `https://<웹 주소>/t/<link_slug>`는 기존 경로로 열림 | 결정 대기 P2·T7(#193) |
+  | 확인 창 `Alert.alert` | react-native-web에서 아무것도 하지 않음 | 앱 안 확인 대화상자, `window.confirm` 안 씀(T3, #193) |
+  | 기기 설정 열기 | `Linking.openSettings` 웹 미지원 | 웹에서 버튼을 숨기고 안내 한 줄(T4, #193) |
+  | 푸시 | Expo 푸시 토큰 없음. 아이폰 웹 푸시는 iOS 16.4 이상 + 홈 화면 추가 + 서비스 워커·VAPID 필요 | 파일럿 웹은 푸시 없음. C-06 알림 목록을 쓰고 웹에서는 푸시가 오지 않는다고 안내, 권한 묻기·토큰 등록 안 함(P5 A, #193) |
+  | 트레이너 링크 | `vocals://t/…`는 웹에서 열 수 없음. `https://<웹 주소>/t/<link_slug>`는 기존 경로로 열림 | T-05는 `https://<웹 주소>/t/<link_slug>`, S-05는 `vocals://t/…`와 https 둘 다 받음(T7, #193) |
   | 클립보드·메일·공유·문서 열기 | 지원(공유는 `navigator.share`가 있을 때) | 공유 실패 시 복사(#193) |
 
-- **배포**: 호스팅 후보는 EAS Hosting(무료 플랜, 이미 Expo 프로젝트 있음), Netlify·Cloudflare Pages(무료, 상업 사용 가능), Vercel(Hobby는 상업 사용 불가, Pro 월 20달러). 결정 대기 P3. 웹 주소는 결정 대기 P2(트레이너 링크가 이 주소에 묶인다, TRN-02). PM 작업 순서는 #195와 `apps/mobile/README.md`(#195가 쓴다).
-- **Supabase Auth Redirect URLs**: 웹 주소가 정해지면 3.12 표에 `https://<웹 주소>/auth/callback`(테스트·운영), `http://localhost:8081/auth/callback`(테스트만)을 더한다. 카카오 디벨로퍼스 Redirect URI는 Supabase 콜백 그대로다.
+- **배포**: 호스팅은 EAS Hosting 무료 플랜(P3 A, `eas deploy`). 웹 주소는 PM이 직접 산 도메인(P2 B, 트레이너 링크가 이 주소에 묶인다, TRN-02). EAS Hosting 무료 플랜은 사용자 도메인 연결이 없어(expo.dev/pricing, 2026-12-28 확인) P2 B와 P3 A를 함께 쓰는 방법은 PM 재질문(#195 P7)이다. 웹 출력 방식(`web.output` `single`·`static`)은 개발이 정한다(T8). 웹 export CI 단계는 CI 변경이라 #192 merge 뒤 PM 승인으로 따로 제안한다. PM 작업 순서는 #195와 `apps/mobile/README.md`(#195가 쓴다).
+- **Supabase Auth Redirect URLs**: 도메인이 정해지면 3.12 표에 `https://<웹 주소>/auth/callback`(테스트·운영), `http://localhost:8081/auth/callback`(테스트만)을 더한다. 카카오 디벨로퍼스 Redirect URI는 Supabase 콜백 그대로다.
 - **웹 환경 변수**: 3.12의 공개 값만 export할 때 넣는다. `EXPO_PUBLIC_DEV_EMAIL_LOGIN`은 넣지 않는다.
 
 ## 4. 검토한 대안: Express 직접 구축
