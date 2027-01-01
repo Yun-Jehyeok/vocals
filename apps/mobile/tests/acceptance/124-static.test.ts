@@ -16,6 +16,7 @@ const TABLE_NAMES = [
   "EXPO_PUBLIC_SUPABASE_URL",
   "EXPO_PUBLIC_SUPPORT_EMAIL",
   "EXPO_PUBLIC_TERMS_URL",
+  "EXPO_PUBLIC_WEB_URL",
 ];
 const SKIP = new Set(["node_modules", ".expo", "tests", "ios", "android"]);
 const read = (path: string) => readFileSync(path, "utf8");

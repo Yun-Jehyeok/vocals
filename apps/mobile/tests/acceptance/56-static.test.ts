@@ -54,6 +54,8 @@ const PUBLIC_ENV_NAMES = [
   "EXPO_PUBLIC_SUPABASE_URL",
   "EXPO_PUBLIC_SUPPORT_EMAIL",
   "EXPO_PUBLIC_TERMS_URL",
+  // #193 웹 주소(T-05 공유 링크 기준, tech-stack 3.12 a327be6)
+  "EXPO_PUBLIC_WEB_URL",
 ];
 const rel = (path: string) => relative(REPO_DIR, path);
 
