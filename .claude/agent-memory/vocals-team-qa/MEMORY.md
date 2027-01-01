@@ -208,3 +208,5 @@
 - 서버 함수 진입점(index.ts)은 vitest에서 `vi.mock("npm:postgres@3.4.7", factory)`와 globalThis.Deno 대역으로 그대로 불러 Deno.serve 처리 함수를 붙잡을 수 있다(192-fixture.ts) (#192)
 - design.md 토큰 표에 행이 늘면 56-static.test.ts의 토큰 사본(COLORS·SIZES 등)도 같이 고친다. (#194)
 - 앱 전체를 띄우는 apps/mobile 인수 테스트에는 jest.setTimeout(30_000~60_000)을 둔다. 없으면 전체 check(병렬)에서 첫 테스트가 5초 초과로 실패한다. (#194)
+- EXPO_PUBLIC_ 새 값 → 56-static PUBLIC_ENV_NAMES와 124-static TABLE_NAMES 둘 다 고친다. 테스트 이름에는 목록 개수 대신 상수 이름을 쓴다. (#193)
+- RN Modal(BottomSheet·ConfirmDialog)은 웹에서 body에 그려져 한 단 밖이지만, design.md 2.7에 따라 scrim은 창 전체, 판은 한 단 안이나 가운데면 통과. (#193)
