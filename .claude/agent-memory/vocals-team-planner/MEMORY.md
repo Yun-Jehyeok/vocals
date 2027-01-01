@@ -37,3 +37,4 @@
 - 트레이너 취소는 사전 취소라 남은 횟수가 그대로다. 취소 기능을 범위에 넣을 때는 보강(T-14)도 함께 본다(#178). worktree에서 check 스크립트는 NODE_PATH=/home/claude/vocals/node_modules node --experimental-strip-types scripts/check-*.ts로 돌린다.
 - EAS Hosting 무료 플랜에는 사용자 도메인 연결이 없다(Starter 이상). 출처: expo.dev/pricing (#195)
 - 이 세션에서 `gh issue view`(GraphQL)는 403이다. 이슈 읽기·쓰기는 `gh api repos/...` REST로 한다
+- 웹 호스팅은 Cloudflare Pages 무료, dist 직접 업로드(wrangler), EXPO_PUBLIC 값은 PM 로컬 .env. Netlify 무료는 월 300 크레딧을 넘으면 사이트가 멈춤(2027-01-01 공식 문서). (#195, docs PR #200)
