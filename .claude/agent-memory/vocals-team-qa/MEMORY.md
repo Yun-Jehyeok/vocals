@@ -210,3 +210,5 @@
 - 앱 전체를 띄우는 apps/mobile 인수 테스트에는 jest.setTimeout(30_000~60_000)을 둔다. 없으면 전체 check(병렬)에서 첫 테스트가 5초 초과로 실패한다. (#194)
 - EXPO_PUBLIC_ 새 값 → 56-static PUBLIC_ENV_NAMES와 124-static TABLE_NAMES 둘 다 고친다. 테스트 이름에는 목록 개수 대신 상수 이름을 쓴다. (#193)
 - RN Modal(BottomSheet·ConfirmDialog)은 웹에서 body에 그려져 한 단 밖이지만, design.md 2.7에 따라 scrim은 창 전체, 판은 한 단 안이나 가운데면 통과. (#193)
+- 웹 export 비밀값 판정은 값 모양(sb_secret_ 뒤 키 본문·service_role·JWT)으로 본다. `EXPO_PUBLIC_DEV_EMAIL_LOGIN`은 `__DEV__` 가드로 export 번들에 남지 않으니, 번들 포함 여부 표지는 EAS_PROJECT_ID처럼 그대로 들어가는 값을 쓴다. (#195)
+- 옛 기준선 138·145·150-compress·155는 devDependencies까지 비교한다. devDependency를 더하는 이슈는 네 곳 모두에 면제 줄을 넣는다. (#195)
