@@ -7,7 +7,7 @@ import { formatSeoulDate, formatSeoulTime24 } from "@vocals/shared";
 import { usePreventRemove, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Alert, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStudent } from "../account/AccountProvider";
 import { useAuth } from "../auth/AuthProvider";
@@ -27,7 +27,7 @@ import { useLoader, useSkeleton } from "../lib/useLoader";
 import { useGoToTab } from "../navigation/StudentShell";
 import { colors, radii, shadows, spacing, typography, withWeight } from "../theme";
 import type { VideoSource } from "../video/pick";
-import { durationIs, pickVideo } from "../video/pick";
+import { cameraDeniedText, durationIs, pickVideo } from "../video/pick";
 import { isInProgress, useVideoUploads } from "../video/useVideoUploads";
 
 const QUESTION_MAX = 500;
@@ -206,13 +206,16 @@ function SubmitForm({ form }: { form: SubmitFormData }) {
               ) : null}
               {notice?.kind === "denied" ? (
                 <View style={styles.noticeBlock}>
-                  <InlineAlert text="카메라를 쓸 수 없어요. 설정에서 카메라 접근을 허용해 주세요." />
-                  <Button
-                    label="설정 열기"
-                    variant="secondary"
-                    size="md"
-                    onPress={() => void Linking.openSettings()}
-                  />
+                  <InlineAlert text={cameraDeniedText()} />
+                  {/* 웹은 기기 설정을 열 수 없다(#193, T4) */}
+                  {Platform.OS !== "web" ? (
+                    <Button
+                      label="설정 열기"
+                      variant="secondary"
+                      size="md"
+                      onPress={() => void Linking.openSettings()}
+                    />
+                  ) : null}
                 </View>
               ) : null}
               {notice?.kind === "error" ? (

@@ -3,7 +3,7 @@
 // - 사진: 기기에서 고르기 → 긴 변 1024px JPEG로 줄이기 → profile-images/<내 id>/<무작위 32자>.jpg로 올리기 → 공개 주소.
 // 오류 메시지·코드는 화면에 쓰지 않고 로그에도 남기지 않는다(닉네임·사업자등록번호·사진 주소는 개인정보).
 // 사진 올리기가 실패하면 실패 단계와 오류 종류만 한 줄 남긴다(#138).
-// 로컬 파일은 expo-file-system File로 읽는다(#145). fetch(file://)는 쓰지 않는다.
+// 로컬 파일은 expo-file-system File로 읽는다(#145). fetch(file://)는 쓰지 않는다. 웹은 저장한 blob: 주소를 fetch로 읽는다(#193).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BusinessType } from "@vocals/shared";
 import {
@@ -16,6 +16,7 @@ import * as Crypto from "expo-crypto";
 import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { Platform } from "react-native";
 
 export type SignupBody =
   | { role: "student"; nickname: string; profile_image_url?: string }
@@ -127,6 +128,20 @@ async function readLocalFile(uri: string): Promise<ArrayBuffer> {
   return exactBuffer(data);
 }
 
+/**
+ * 웹(#193, NFR-01): expo-file-system은 웹에서 동작하지 않는다. 줄여 저장한 이미지 주소(saveAsync의 blob:·data:)를
+ * fetch로 읽는다. 읽지 못하면 read 실패, 0바이트·최대 초과는 size 실패(네이티브와 같은 단계·종류).
+ */
+async function readWebFile(uri: string): Promise<ArrayBuffer> {
+  const data = await stage("read", async () => {
+    const res = await fetch(uri);
+    if (!res.ok) throw new PhotoUploadError("read", "not_found");
+    return new Uint8Array(await res.arrayBuffer());
+  });
+  checkSize(data.byteLength);
+  return exactBuffer(data);
+}
+
 /** Uint8Array가 가리키는 범위만 담은 ArrayBuffer(뒤에 남는 바이트가 함께 올라가지 않게) */
 function exactBuffer(data: Uint8Array): ArrayBuffer {
   if (data.byteOffset === 0 && data.byteLength === data.buffer.byteLength)
@@ -175,7 +190,8 @@ export async function pickAndUploadProfilePhoto(
       rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 }),
     );
 
-    const bytes = await readLocalFile(saved.uri);
+    const bytes =
+      Platform.OS === "web" ? await readWebFile(saved.uri) : await readLocalFile(saved.uri);
 
     const path = profileImagePath(userId, randomFileId());
     const bucket = client.storage.from(PROFILE_IMAGE_BUCKET);

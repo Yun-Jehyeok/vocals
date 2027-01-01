@@ -68,6 +68,7 @@ export function useVideoUploads(client: SupabaseClient | null) {
         uri: picked.uri,
         width: picked.width,
         height: picked.height,
+        file: picked.file ?? null,
         token,
         onCreated: (videoId) => patch(key, { videoId }),
         onPhase: (phase) =>

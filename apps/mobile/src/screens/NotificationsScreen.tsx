@@ -2,6 +2,7 @@
 // 앱바(뒤로 가기 → S-04) “알림”, 탭바 없음. 내 알림 최신순 30개씩, 아래 끝 가까이(한 화면 높이 안)에서 다음 30개.
 // 줄을 누르면 읽음 표시 뒤 이동(S-14·S-16·S-07), 볼 수 없거나 모르는 알림은 “볼 수 없는 알림이에요”.
 // 섹션 머리·날짜 구분·지우기·모두 읽음 없음.
+// 웹(#193, P5 A): 웹은 푸시가 없다. 목록 위(앱바 아래)에 InfoNote로 알린다(빈 화면·오류·로딩에도 둔다).
 import type { Href } from "expo-router";
 import { useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -9,6 +10,7 @@ import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -22,6 +24,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { AppBar } from "../components/AppBar";
 import { Button } from "../components/Button";
 import { Icon } from "../components/Icon";
+import { InfoNote } from "../components/Notice";
 import { NotificationRow } from "../components/NotificationRow";
 import { Skeleton, SkeletonBlock } from "../components/Skeleton";
 import { StateView } from "../components/StateView";
@@ -119,7 +122,16 @@ export function NotificationsScreen() {
     }
   };
 
-  const appBar = <AppBar title="알림" onBack={back} />;
+  const appBar = (
+    <>
+      <AppBar title="알림" onBack={back} />
+      {Platform.OS === "web" ? (
+        <View style={styles.webNote}>
+          <InfoNote text="웹에서는 푸시 알림이 오지 않아요. 새 소식은 여기에서 확인해 주세요." />
+        </View>
+      ) : null}
+    </>
+  );
 
   if (loader.state.status === "loading") {
     return (
@@ -256,6 +268,7 @@ function ListSkeleton() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surfaceSunken },
+  webNote: { paddingHorizontal: spacing.screenX, paddingVertical: spacing.space3 },
   list: { flex: 1 },
   listContent: {
     backgroundColor: colors.surface,

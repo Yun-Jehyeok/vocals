@@ -6,6 +6,8 @@
 //   [기기 알림 설정 열기] → Linking.openSettings(). 아래 InfoNote로 채팅 알림은 방 메뉴에서 끈다고 알린다(종류별 스위치 없음, P2 A).
 // - 문의: EXPO_PUBLIC_SUPPORT_EMAIL이 있을 때만. 누르면 mailto:<이메일>. 메일 앱을 열 수 없으면 Alert [닫기][복사],
 //   [복사] → 클립보드 + Toast.
+// - 웹(#193, P5 A·T4): 웹은 푸시가 없다. 알림 카드에 "웹에서는 푸시 알림이 오지 않아요" 줄 하나(누르지 않음)만 두고
+//   권한을 읽지 않으며 [기기 알림 설정 열기]·채팅 알림 InfoNote를 그리지 않는다(Linking.openSettings 웹 미지원).
 // - 약관: EXPO_PUBLIC_TERMS_URL·EXPO_PUBLIC_PRIVACY_URL 중 값이 있는 줄만. 앱 안 브라우저 시트로 연다(openDocument).
 // - 앱 정보: 버전(Constants.expoConfig.version)만(T3). 로그아웃·탈퇴는 S-19·T-23에 그대로 둔다(T1).
 import Constants from "expo-constants";
@@ -18,6 +20,7 @@ import {
   Alert,
   AppState,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -42,13 +45,16 @@ export const SETTINGS_PATH = "/settings";
 
 export const CHAT_MUTE_NOTE = "채팅 알림은 채팅방 메뉴에서 방마다 끌 수 있어요.";
 const COPIED_TOAST = "이메일 주소를 복사했어요";
+/** 웹 푸시 없음 안내(#193, C-07·C-06) */
+export const WEB_NO_PUSH = "웹에서는 푸시 알림이 오지 않아요";
 
 type Permission = "on" | "off" | null;
 
 /** 기기 푸시 권한을 읽는다: 열 때 + 앱이 다시 앞으로 올 때. 읽기 전에는 null */
-function useNotificationPermission(): Permission {
+function useNotificationPermission(enabled: boolean): Permission {
   const [permission, setPermission] = useState<Permission>(null);
   useEffect(() => {
+    if (!enabled) return undefined;
     let active = true;
     const read = () => {
       Notifications.getPermissionsAsync()
@@ -68,7 +74,7 @@ function useNotificationPermission(): Permission {
       active = false;
       sub.remove();
     };
-  }, []);
+  }, [enabled]);
   return permission;
 }
 
@@ -76,7 +82,8 @@ export function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
-  const permission = useNotificationPermission();
+  const web = Platform.OS === "web";
+  const permission = useNotificationPermission(!web);
   // 앱 설정 값은 빌드 때 정해진다. 화면을 여는 동안 바뀌지 않으므로 한 번만 읽는다
   const [email] = useState(readSupportEmail);
   const [termsUrl] = useState(readTermsUrl);
@@ -119,42 +126,58 @@ export function SettingsScreen() {
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.space8 }]}
       >
-        <Group title="알림">
-          <View style={styles.card}>
-            <View style={styles.row}>
-              <IconCircle name={permission === "on" ? "bell" : "bell-off"} />
-              <View style={styles.rowMain}>
-                <Text style={styles.rowLabel}>이 기기 알림</Text>
-                {permission ? (
+        {web ? (
+          <Group title="알림">
+            <View style={styles.card}>
+              <View style={styles.row}>
+                <IconCircle name="bell-off" />
+                <View style={styles.rowMain}>
+                  <Text style={styles.rowLabel}>{WEB_NO_PUSH}</Text>
                   <Text style={styles.meta}>
-                    {permission === "on"
-                      ? "이 기기로 알림을 받아요."
-                      : "기기 설정에서 켜면 알림을 받을 수 있어요."}
+                    새 소식은 앱 안 알림 목록과 채팅 목록에서 확인해 주세요.
                   </Text>
-                ) : null}
+                </View>
               </View>
-              {permission ? (
-                <StatusBadge
-                  label={permission === "on" ? "켜짐" : "꺼짐"}
-                  tone={permission === "on" ? "success" : "neutral"}
-                />
-              ) : (
-                <Skeleton label="확인하는 중">
-                  <SkeletonBlock width={56} height={24} />
-                </Skeleton>
-              )}
             </View>
-            <LinkRow
-              label="기기 알림 설정 열기"
-              icon="settings"
-              divider
-              onPress={() => void Linking.openSettings().catch(() => undefined)}
-            />
-          </View>
-          <View style={styles.noteGap}>
-            <InfoNote text={CHAT_MUTE_NOTE} />
-          </View>
-        </Group>
+          </Group>
+        ) : (
+          <Group title="알림">
+            <View style={styles.card}>
+              <View style={styles.row}>
+                <IconCircle name={permission === "on" ? "bell" : "bell-off"} />
+                <View style={styles.rowMain}>
+                  <Text style={styles.rowLabel}>이 기기 알림</Text>
+                  {permission ? (
+                    <Text style={styles.meta}>
+                      {permission === "on"
+                        ? "이 기기로 알림을 받아요."
+                        : "기기 설정에서 켜면 알림을 받을 수 있어요."}
+                    </Text>
+                  ) : null}
+                </View>
+                {permission ? (
+                  <StatusBadge
+                    label={permission === "on" ? "켜짐" : "꺼짐"}
+                    tone={permission === "on" ? "success" : "neutral"}
+                  />
+                ) : (
+                  <Skeleton label="확인하는 중">
+                    <SkeletonBlock width={56} height={24} />
+                  </Skeleton>
+                )}
+              </View>
+              <LinkRow
+                label="기기 알림 설정 열기"
+                icon="settings"
+                divider
+                onPress={() => void Linking.openSettings().catch(() => undefined)}
+              />
+            </View>
+            <View style={styles.noteGap}>
+              <InfoNote text={CHAT_MUTE_NOTE} />
+            </View>
+          </Group>
+        )}
 
         {email ? (
           <Group title="문의">

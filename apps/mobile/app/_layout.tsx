@@ -12,6 +12,7 @@ import { AccountProvider, useAccount } from "../src/account/AccountProvider";
 import { WithdrawalNoticeProvider } from "../src/account/WithdrawalNotice";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
 import { AppFrame } from "../src/components/AppFrame";
+import { ConfirmDialogHost } from "../src/components/ConfirmDialog";
 import { ToastProvider } from "../src/components/Toast";
 import { LinkJoinProvider } from "../src/link/LinkJoin";
 import { PushSetup } from "../src/push/usePush";
@@ -50,6 +51,7 @@ export default function RootLayout() {
                 <ToastProvider>
                   <HideSplashWhenReady />
                   <PushSetup />
+                  <ConfirmDialogHost />
                   <StatusBar style="dark" />
                   <Stack
                     screenOptions={{
