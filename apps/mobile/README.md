@@ -164,6 +164,77 @@ pnpm --filter @vocals/mobile start:tunnel
 2. 트레이너 계정으로 숙제 등록·피드백 등으로 알림을 만들어 휴대폰에 푸시가 오는지 본다.
 3. 영상을 고르면 "영상 줄이는 중"이 보이고, 올라간 영상이 720p 이하인지 본다(`docs/tech-stack.md` 3.3).
 
+## 웹으로 실행·배포 (Cloudflare Pages, #195)
+
+같은 앱을 브라우저용으로 내보내(웹 export) Cloudflare Pages 무료 플랜에 `dist` 폴더만 직접 올린다(Direct Upload). 호스팅에서 빌드하지 않고 PM 컴퓨터에서 export한다. 결정과 근거는 이슈 #195, `docs/tech-stack.md` 3.13, `docs/decisions.md` 2026-12-28. 실제 배포(계정·도메인·대시보드 설정)는 PM이 한다.
+
+### 내 컴퓨터에서 웹으로 보기
+
+레포 루트에서:
+
+```sh
+pnpm --filter @vocals/mobile start --go --web
+```
+
+- 브라우저에서 `http://localhost:8081`이 열린다. 값은 `apps/mobile/.env`에서 들어간다(위 "내 컴퓨터에서 실행하기" 3단계).
+- 로컬 웹에서 카카오 로그인까지 보려면 Redirect URLs에 `http://localhost:8081/auth/callback`이 있어야 한다. 이 주소는 테스트 프로젝트에만 넣는다(`supabase/README.md` "웹 앱 CORS (#192)").
+
+### 환경 변수
+
+export할 때 `apps/mobile/.env`의 값이 번들(JS)에 그대로 들어간다. 호스팅에서 빌드하지 않으므로 Cloudflare 대시보드에는 환경 변수를 넣지 않는다.
+
+| 이름                                   | 넣을 값                                                                                         |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_SUPABASE_URL`             | 테스트 프로젝트 URL                                                                             |
+| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | 테스트 프로젝트 publishable key(`sb_publishable_…`)                                             |
+| `EXPO_PUBLIC_SUPPORT_EMAIL`            | 문의처 이메일                                                                                   |
+| `EXPO_PUBLIC_TERMS_URL`                | 이용약관 주소                                                                                   |
+| `EXPO_PUBLIC_PRIVACY_URL`              | 개인정보 처리방침 주소                                                                          |
+| `EXPO_PUBLIC_WEB_URL`                  | `https://<도메인>`(끝에 `/` 없이). T-05 트레이너 링크가 `https://<도메인>/t/<link_slug>`가 된다 |
+
+- 웹 export에는 이 여섯 개만 넣는다.
+- `.env`는 고치지 않고 그대로 둔다. 아래 export 명령이 `EXPO_PUBLIC_EAS_PROJECT_ID`를 비워서 export한다(웹은 푸시 토큰을 등록하지 않는다). 이미 정해진 환경 변수는 빈 값이어도 `.env` 값으로 덮이지 않는다.
+- `EXPO_PUBLIC_DEV_EMAIL_LOGIN`은 `.env`에 있어도 웹 번들에 들어가지 않는다(`__DEV__`일 때만 읽고, export 번들은 `__DEV__`가 아니다).
+- 값은 테스트 프로젝트 것을 넣는다. 운영 프로젝트에 연결한 웹은 승인 항목이라 PM 승인 없이 하지 않는다(#164 T3).
+- 비밀값(`sb_secret_…`, service role key, Cloudflare API 토큰)은 `.env`·레포·이슈·채팅에 쓰지 않는다. `EXPO_PUBLIC_` 값은 누구나 볼 수 있는 JS에 들어간다.
+
+### export와 배포 명령
+
+main을 받은 뒤 `apps/mobile`에서:
+
+```sh
+cd apps/mobile
+EXPO_PUBLIC_EAS_PROJECT_ID= pnpm exec expo export -p web  # EAS_PROJECT_ID는 비워서 export
+npx wrangler pages deploy dist --branch=main
+```
+
+- `expo export -p web`이 `apps/mobile/dist/`를 만든다(`index.html`, `_expo/static/…`, `public/`에서 복사된 `_headers`). `dist/`는 커밋하지 않는다(`.gitignore`).
+- 명령 앞의 `EXPO_PUBLIC_EAS_PROJECT_ID=`는 그 명령 한 번에만 값을 비워 둔다. 개발용 빌드로 돌아갈 때 `.env`를 다시 채울 일이 없다.
+- wrangler는 레포 의존성에 넣지 않았다. `npx wrangler`가 그때그때 받아 실행한다(처음에 설치를 물으면 `y`). 처음 한 번 `npx wrangler login`으로 Cloudflare 계정에 로그인한다(브라우저가 열린다). API 토큰을 만들어 붙이지 않는다.
+- 처음 배포할 때 새 Pages 프로젝트를 만들지 묻는다. 이름(예: `vocals`)을 넣고 production branch는 `main`으로 둔다. 끝나면 `https://<프로젝트>.pages.dev`에서 열린다.
+- `--branch=main`: 이것을 빼면 wrangler는 지금 git 브랜치 이름으로 배포해서, production branch(`main`)가 아닌 브랜치에서는 미리보기 배포가 되어 도메인에 나가지 않는다. 그래서 늘 `--branch=main`으로 production에 올린다. 올리는 코드는 main을 받은 것이어야 한다.
+- 캐시: `public/_headers`가 `/_expo/static/*`(이름에 해시가 붙은 번들)은 1년 캐시, `/`·`/index.html`은 매번 확인(`max-age=0`)으로 보낸다.
+- 주소창에 직접 친 경로: `public/` 아래에 `404.html`을 두지 않는다. 없으면 Cloudflare가 없는 경로에 `index.html`을 주고 앱이 그 경로의 화면을 연다. `_redirects`는 두지 않는다.
+- 이후 배포: JS·화면을 고칠 때마다 main을 받고 위 두 명령으로 다시 export → 배포한다. `index.html`을 매번 확인하므로 새로고침하면 새 번들이 열린다.
+- 웹 export CI 단계는 CI 변경이라 승인 항목이다(#195에서는 제안만).
+
+### PM 배포 순서 (처음 한 번)
+
+돈 드는 것은 (유료) 표시. 비밀값은 레포·이슈·채팅에 쓰지 않는다.
+
+1. **도메인 사기** (유료, 연 단위): 어느 등록 업체든 된다. Cloudflare Registrar에서 사면 DNS 연결이 가장 짧다.
+2. **호스팅 연결** (무료): Cloudflare 계정을 만든다 → `apps/mobile/.env`(테스트 프로젝트 값, `EXPO_PUBLIC_WEB_URL=https://<도메인>` 포함)를 확인한다 → 위 두 명령으로 웹 export → `npx wrangler pages deploy dist --branch=main`(처음 한 번 프로젝트 만들기). 기본 주소 `https://<프로젝트>.pages.dev`에서 열리는지 본다.
+3. **DNS**: Cloudflare 대시보드 → Pages 프로젝트 → Custom domains → 도메인 추가. 도메인을 Cloudflare DNS에 두면 레코드가 자동으로 생기고, 다른 곳이면 안내된 CNAME을 그 업체 DNS에 넣는다.
+4. **HTTPS**: 인증서는 Cloudflare가 자동으로 만든다. `https://<도메인>`이 열릴 때까지 기다린다.
+5. **Supabase Auth**(테스트 프로젝트): Authentication → URL Configuration → Redirect URLs에 `https://<도메인>/auth/callback`을 더한다(로컬 확인용 `http://localhost:8081/auth/callback`도 테스트 프로젝트에만). Site URL은 `https://<도메인>`. 기존 `vocals://auth/callback`·Expo Go 주소는 그대로 둔다.
+6. **함수 비밀값**(테스트 프로젝트): Edge Functions → Secrets의 `CORS_ALLOWED_ORIGINS`에 `https://<도메인>`을 쉼표로 더한다(`*` 금지, 기존 `http://localhost:8081` 유지, #192 T2).
+7. **함수 열두 개 다시 올리기**(#192): `supabase/README.md` "서버 함수 배포"의 "순서"대로 다시 올린다(이미 CORS가 들어간 코드로 올렸다면 건너뛴다).
+8. **`EXPO_PUBLIC_WEB_URL`**: 2에서 넣지 않았다면 `https://<도메인>`을 넣고 다시 export → 배포한다(T-05 링크 주소, #193 T7).
+9. **확인**: 아이폰 사파리(LTE·Wi-Fi)에서 `https://<도메인>` → 카카오 로그인 → 역할 홈, 트레이너 링크 `https://<도메인>/t/<link_slug>`와 `https://<도메인>/auth/callback` 직접 열기·새로고침(404가 아니라 앱 화면). 결과는 이슈 #195 확인 목록에 남긴다.
+10. **카카오 디벨로퍼스**: 바꿀 것 없음(Redirect URI는 Supabase 콜백 그대로, `docs/tech-stack.md` 3.12). 웹 로그인이 KOE 오류로 실패하면 그때 플랫폼 → Web 사이트 도메인에 `https://<도메인>`을 등록한다.
+
+운영 프로젝트(생기면)에 연결한 웹 배포는 승인 항목이라 이 순서에 없다(#164 T3). 이후 배포는 위 "이후 배포"처럼 main을 받고 위 두 명령(export → `npx wrangler pages deploy dist --branch=main`)만 다시 한다.
+
 ## 코드 구조
 
 | 위치             | 내용                                                                                          |

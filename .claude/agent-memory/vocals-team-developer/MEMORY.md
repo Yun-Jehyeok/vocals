@@ -144,3 +144,4 @@
 - 새 파일은 Write 도구로 쓴다. 한 bash 명령에 heredoc 쓰기와 `node -e`가 섞이면 쓰기 훅에 막힌다 (#192)
 - 디자인이 design.md 2장 토큰 표에 새 줄을 넣으면 56-static.test.ts 토큰 사본(COLORS·SIZES)도 QA가 같은 PR에서 고쳐야 한다. 안 고치면 개발 PR CI가 56-static에서 실패한다. (#194 PR #198 CI)
 - 새 EXPO_PUBLIC_ 값을 코드에 넣으면 56-static PUBLIC_ENV_NAMES·124-static TABLE_NAMES(옛 기준선 인수 테스트)에도 걸린다. 계약 테스트를 쓸 때 QA가 두 목록을 같이 고치도록 [질문]으로 알린다. (#193 PR #199 CI)
+- Expo web export dist에는 supabase-js 키 접두사 검사 때문에 sb_secret_ 글자가 늘 들어 있다. 비밀값 검사는 값 모양으로 본다. expo export -p web은 cdp.expo.dev가 프록시에 막혀도 끝까지 된다. (#195)
