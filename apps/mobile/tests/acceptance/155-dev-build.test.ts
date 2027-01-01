@@ -271,7 +271,10 @@ describe("#155 expo-dev-client 의존성 — NFR-01 (완료 조건 7)", () => {
     delete deps["expo-updates"];
     // #192(2026-12-28, 이슈 #192 범위)으로 react-native-web 한 줄이 더해진다. 그 버전은 192-web-static.test.ts가 본다(QA)
     delete deps["react-native-web"];
-    expect({ dependencies: deps, devDependencies: p.devDependencies }).toEqual(BASELINE_DEPS);
+    // #195(2027-01-01, 이슈 #195 범위: wrangler는 의존성이든 npx든 개발 판단)으로 devDependencies에 wrangler 한 줄이 더해질 수 있다. 그 줄은 195-web-deploy.test.ts가 본다(QA)
+    const devDeps = { ...(p.devDependencies ?? {}) };
+    delete devDeps["wrangler"];
+    expect({ dependencies: deps, devDependencies: devDeps }).toEqual(BASELINE_DEPS);
   });
 
   it("NFR-01 pnpm-lock.yaml의 apps/mobile 항목에 같은 범위의 expo-dev-client가 있고, 설치된 패키지가 58.x다", () => {
