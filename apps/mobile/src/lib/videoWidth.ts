@@ -7,7 +7,7 @@ export const EXAMPLE_CARD_WIDTH_MANY = 300;
 
 /**
  * HW-02 예시 영상 카드·인라인 플레이어 너비.
- * @param windowWidth 창 너비(useWindowDimensions().width)
+ * @param windowWidth 화면 너비(창 너비. 웹은 한 단 폭 — lib/webColumn useColumnWidth, #194)
  * @param screenX 화면 좌우 여백(theme spacing.screenX)
  * @param count 예시 영상 개수
  */

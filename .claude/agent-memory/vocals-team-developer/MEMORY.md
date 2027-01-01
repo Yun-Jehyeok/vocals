@@ -142,3 +142,4 @@
 - 의존성이나 app.json 키를 더하는 작업은 옛 기준선 인수 테스트(138·145·150·155)와 부딪친다. QA에 기준선 갱신을 요청한다 (#192)
 - 이 환경은 api.expo.dev가 막혀 `npx expo install`이 실패한다. `EXPO_OFFLINE=1 npx expo install <패키지>`로 SDK 호환 버전을 받는다 (#192)
 - 새 파일은 Write 도구로 쓴다. 한 bash 명령에 heredoc 쓰기와 `node -e`가 섞이면 쓰기 훅에 막힌다 (#192)
+- 디자인이 design.md 2장 토큰 표에 새 줄을 넣으면 56-static.test.ts 토큰 사본(COLORS·SIZES)도 QA가 같은 PR에서 고쳐야 한다. 안 고치면 개발 PR CI가 56-static에서 실패한다. (#194 PR #198 CI)

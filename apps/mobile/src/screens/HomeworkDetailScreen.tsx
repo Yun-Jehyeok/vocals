@@ -7,7 +7,7 @@ import { formatSeoulDate, formatSeoulTime12, formatSeoulTime24 } from "@vocals/s
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useStudent } from "../account/AccountProvider";
 import { useAuth } from "../auth/AuthProvider";
 import { AppBar } from "../components/AppBar";
@@ -23,6 +23,7 @@ import { loadHomeworkDetail } from "../data/student";
 import { duration } from "../lib/format";
 import { useLoader, useSkeleton } from "../lib/useLoader";
 import { exampleVideoWidth } from "../lib/videoWidth";
+import { useColumnWidth } from "../lib/webColumn";
 import { useGoToTab } from "../navigation/StudentShell";
 import { colors, radii, shadows, sizes, spacing, typography } from "../theme";
 
@@ -103,8 +104,9 @@ function Detail({
   const [playing, setPlaying] = useState<string | null>(null);
   const many = homework.examples.length > 1;
   // #160: 1개는 화면 안 너비 꽉 채움, 2개 이상은 min(300, 화면 안 너비). 고정 350은 좁은 화면에서 오른쪽이 잘렸다
-  const { width: windowWidth } = useWindowDimensions();
-  const cardWidth = exampleVideoWidth(windowWidth, spacing.screenX, homework.examples.length);
+  // #194 HW-09: 웹에서 "화면 너비"는 창 폭이 아니라 한 단 폭 min(창 폭, web-max-width)
+  const screenWidth = useColumnWidth();
+  const cardWidth = exampleVideoWidth(screenWidth, spacing.screenX, homework.examples.length);
   const sessionLabel = homework.session_starts_at
     ? `${formatSeoulDate(homework.session_starts_at)} 레슨`
     : null;

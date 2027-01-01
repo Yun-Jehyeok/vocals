@@ -329,6 +329,7 @@ const COLORS: Record<string, string> = {
   "apple-bg": "#000000",
   "google-line": "#747775",
   "google-ink": "#1F1F1F",
+  "web-backdrop": "#E4E1EA",
 };
 const TYPOGRAPHY: Record<string, [number, number, number]> = {
   display: [26, 34, 700],
@@ -361,6 +362,7 @@ const SIZES: Record<string, number> = {
   "avatar-lg": 80,
   icon: 24,
   "play-button": 56,
+  "web-max-width": 480,
 };
 const RADII: Record<string, number> = {
   "radius-sm": 6,
