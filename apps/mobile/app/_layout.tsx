@@ -8,10 +8,10 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AccountProvider, useAccount } from "../src/account/AccountProvider";
 import { WithdrawalNoticeProvider } from "../src/account/WithdrawalNotice";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
+import { AppFrame } from "../src/components/AppFrame";
 import { ConfirmDialogHost } from "../src/components/ConfirmDialog";
 import { ToastProvider } from "../src/components/Toast";
 import { LinkJoinProvider } from "../src/link/LinkJoin";
@@ -42,7 +42,7 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   return (
-    <SafeAreaProvider>
+    <AppFrame>
       <AuthProvider>
         <AccountProvider>
           <WithdrawalNoticeProvider>
@@ -65,6 +65,6 @@ export default function RootLayout() {
           </WithdrawalNoticeProvider>
         </AccountProvider>
       </AuthProvider>
-    </SafeAreaProvider>
+    </AppFrame>
   );
 }

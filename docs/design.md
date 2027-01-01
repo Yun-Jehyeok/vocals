@@ -1,10 +1,10 @@
 # 디자인 규칙과 화면
 
-- 상태: 초안 (이슈 #49, #54, #71, #73, #79, #81, #82, #76, #83, #84, #85, #134, #142, #169, #178, #179, #180, #181, #182, #193)
+- 상태: 초안 (이슈 #49, #54, #71, #73, #79, #81, #82, #76, #83, #84, #85, #134, #142, #169, #178, #179, #180, #181, #182, #193, #194)
 - 기준: `docs/screens.md`의 화면 목록과 각 화면 요소. 이 문서는 디자인 규칙(토큰·컴포넌트)과 화면 디자인 링크를 모은다. 화면 목록·흐름은 `docs/screens.md`가 기준이다.
 - 디자인 파일(Claude 디자인 아티팩트, PM 결정 2026-11-22: Figma 대신 사용)
   - 디자인 시스템 **vocals 디자인 시스템**: https://claude.ai/artifact/5MGMPfBoWvA48XwPhS5XiQ
-  - 화면 캔버스 **vocals 핵심 화면 (#49)**: https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8 (#54·#71·#73·#79·#81·#82·#76·#83 화면도 같은 캔버스, 아래쪽 행. T-09 세 행 아래에 #76의 S-15·S-16·T-15 예시 영상·T-16 행, #76의 S-14 추가 상태는 S-14 행 오른쪽. #83의 T-18은 T-16 행 아래, S-16 피드백 없음은 S-16 행 오른쪽. #84의 채팅은 맨 아래 다섯 행: S-17·T-22 목록, S-18 두 행, T-22 방, S-21. #84의 S-03 안내 한 줄은 S-03 아트보드를 고쳤다. #85의 C-06 알림 목록과 푸시 문구는 맨 아래 행, S-04 종 버튼은 S-04 행의 모든 아트보드를 고쳤고 알림 권한 창은 S-04 행 오른쪽 끝. #134의 S-19 내 정보는 맨 아래 행(C-06 행 아래), T-23 행은 [로그아웃]을 더하고 확인 창·로그아웃하는 중·실패 아트보드를 오른쪽에 붙였다. #142의 S-19 프로필 수정은 맨 아래 행(S-19 행 아래). #169의 C-08·탈퇴한 계정·C-02 “탈퇴했어요”는 맨 아래 행(S-19 프로필 수정 행 아래)이고, [탈퇴하기]는 S-19·T-23 행의 모든 아트보드와 T-02 기본·거절 아트보드를 고쳐 더했다. #178의 T-12 일정 변경·회차 취소는 맨 아래에서 두 번째 행, T-14 보강 만들기와 T-08 [보강 만들기] 상태는 맨 아래 행이고, T-12 기본·빈 화면·진행 중 아트보드(모두 시작한 회차)에서는 “회차 관리” 카드를 뺐다. #179의 S-10 행·S-11 행은 T-14·T-08 보강 행 아래 두 행. #180의 S-06 행·S-07 행은 맨 아래 두 행(S-11 행 아래)이고, S-04 기본 아트보드의 재결제 배너(행동 줄 “수강권 보기”)·S-04 수강권 모두 끝남 카드 문구를 고쳤고, S-19 행의 모든 아트보드에서 [결제 내역] 줄을 뺐다. #181의 T-11 주간 캘린더는 맨 아래 행(#180 S-07 행 아래). #182의 C-07 설정은 맨 아래 행(#181 T-11 주간 캘린더 행 아래). S-19·T-23의 [설정] 줄은 모양이 같아 아트보드를 고치지 않았다. #193의 웹 대체(확인 대화상자·T-15 마감일 입력 시트·C-07·C-06·S-15 카메라·T-05 공유 대신 복사)는 맨 아래 행)
+  - 화면 캔버스 **vocals 핵심 화면 (#49)**: https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8 (#54·#71·#73·#79·#81·#82·#76·#83 화면도 같은 캔버스, 아래쪽 행. T-09 세 행 아래에 #76의 S-15·S-16·T-15 예시 영상·T-16 행, #76의 S-14 추가 상태는 S-14 행 오른쪽. #83의 T-18은 T-16 행 아래, S-16 피드백 없음은 S-16 행 오른쪽. #84의 채팅은 맨 아래 다섯 행: S-17·T-22 목록, S-18 두 행, T-22 방, S-21. #84의 S-03 안내 한 줄은 S-03 아트보드를 고쳤다. #85의 C-06 알림 목록과 푸시 문구는 맨 아래 행, S-04 종 버튼은 S-04 행의 모든 아트보드를 고쳤고 알림 권한 창은 S-04 행 오른쪽 끝. #134의 S-19 내 정보는 맨 아래 행(C-06 행 아래), T-23 행은 [로그아웃]을 더하고 확인 창·로그아웃하는 중·실패 아트보드를 오른쪽에 붙였다. #142의 S-19 프로필 수정은 맨 아래 행(S-19 행 아래). #169의 C-08·탈퇴한 계정·C-02 “탈퇴했어요”는 맨 아래 행(S-19 프로필 수정 행 아래)이고, [탈퇴하기]는 S-19·T-23 행의 모든 아트보드와 T-02 기본·거절 아트보드를 고쳐 더했다. #178의 T-12 일정 변경·회차 취소는 맨 아래에서 두 번째 행, T-14 보강 만들기와 T-08 [보강 만들기] 상태는 맨 아래 행이고, T-12 기본·빈 화면·진행 중 아트보드(모두 시작한 회차)에서는 “회차 관리” 카드를 뺐다. #179의 S-10 행·S-11 행은 T-14·T-08 보강 행 아래 두 행. #180의 S-06 행·S-07 행은 맨 아래 두 행(S-11 행 아래)이고, S-04 기본 아트보드의 재결제 배너(행동 줄 “수강권 보기”)·S-04 수강권 모두 끝남 카드 문구를 고쳤고, S-19 행의 모든 아트보드에서 [결제 내역] 줄을 뺐다. #181의 T-11 주간 캘린더는 맨 아래 행(#180 S-07 행 아래). #182의 C-07 설정은 맨 아래 행(#181 T-11 주간 캘린더 행 아래). S-19·T-23의 [설정] 줄은 모양이 같아 아트보드를 고치지 않았다. #194의 웹 넓은 화면 예시(창 폭 1280·390)는 맨 아래에서 두 번째 행(#182 C-07 행 아래). #193의 웹 대체(확인 대화상자·T-15 마감일 입력 시트·C-07·C-06·S-15 카메라·T-05 공유 대신 복사)는 맨 아래 행(#194 웹 넓은 화면 행 아래))
 - 앱(Expo / React Native)에는 아래 값을 그대로 옮긴다. px로 적은 값은 dp(React Native 기본 단위)로 같은 숫자다.
 
 ## 1. 원칙
@@ -51,6 +51,7 @@
 | `apple-bg` | `#000000` | Apple 로그인 버튼 바탕(Apple 가이드 검정 스타일). 글자는 on-primary. |
 | `google-line` | `#747775` | Google 로그인 버튼 테두리(Google 가이드 값). 바탕은 surface. |
 | `google-ink` | `#1F1F1F` | Google 버튼 글자. surface 위 16.5:1. |
+| `web-backdrop` | `#E4E1EA` | 웹에서 창이 한 단(`web-max-width`)보다 넓을 때 한 단 바깥 바탕(#194). 장식용이라 대비 기준 없음(바깥에는 글자·컨트롤을 두지 않는다). 한 단 안 화면 바탕 `surface-sunken`과 구분된다. |
 
 ### 2.2 글자
 
@@ -97,6 +98,7 @@
 | `avatar-lg` | 80 | 트레이너 프로필 상단 사진. |
 | `icon` | 24 | 기본 아이콘. 선 굵기 2px. |
 | `play-button` | 56 | 영상 썸네일 가운데 재생 버튼. |
+| `web-max-width` | `480` | 웹 한 단(column) 최대 폭(#194, 팀장 결정 T1). 창이 이보다 좁으면 창 폭을 꽉 채우고(모바일 390 아트보드와 같은 배치), 넓으면 이 폭으로 가운데 둔다. iOS·Android 앱에는 쓰지 않는다. |
 
 ### 2.5 모서리
 
@@ -115,6 +117,20 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 |---|---|---|
 | `shadow-bottom-bar` | `0 -4px 16px rgba(24,22,29,0.06)` | 하단 고정 버튼 영역·탭바 위쪽 그림자. |
 | `shadow-play` | `0 2px 8px rgba(24,22,29,0.24)` | 썸네일 위 재생 버튼. |
+
+### 2.7 웹·넓은 화면 (#194)
+
+웹(react-native-web)에서만 적용한다. iOS·Android 앱의 배치는 바꾸지 않는다. 데스크톱 전용 배치(사이드바, 여러 단)는 만들지 않는다(팀장 결정 T1).
+
+- **한 단**: 모든 화면을 폭 `min(창 폭, web-max-width)`인 한 단 안에 그리고 창 가운데에 둔다. 한 단 안의 배치·간격·글자는 모바일 390 아트보드 그대로다.
+- **바깥 바탕**: 창이 한 단보다 넓으면 한 단 양옆은 `web-backdrop`으로 채운다. 한 단 양옆에 1 `line` 선을 그어 경계를 보인다(창이 한 단보다 좁거나 같으면 선 없음). 바깥에는 글자·버튼·그림을 두지 않는다.
+- **한 단 안에 두는 것**: 하단 탭바, 하단 고정 버튼(BottomActions), 토스트, 채팅·피드백 입력(ChatComposer·FeedbackComposer). 모두 한 단 폭으로 그리고, 한 단 바깥으로 넘치지 않는다. 토스트의 가로 위치도 한 단 가운데다.
+- **바텀 시트·확인 대화상자**: 뒤를 덮는 `sheet-scrim`은 창 전체를 덮어도 된다. 시트 판은 한 단과 같은 폭·위치(가운데)에 붙는다. 앱 안 확인 대화상자(#193)는 창 가운데.
+- **높이**: 한 단 높이는 브라우저가 지금 보이는 높이(키보드·주소창을 뺀 높이)다. 탭바·하단 고정 버튼·입력은 그 높이의 아래 끝에 붙고, 그 아래에 안전 영역(홈 표시줄)만큼 여백을 더한다(앱과 같음).
+- **영상**: 영상 폭 계산의 “화면 너비”는 창 폭이 아니라 한 단 폭이다(S-14 예시 영상 1개는 한 단 안 너비 꽉, 2개 이상은 min(300, 한 단 안 너비)). S-16·T-18 플레이어도 한 단 폭을 넘지 않는다.
+- **입력 글자**: 웹 입력칸 글자는 16 이상(body). 아이폰 사파리가 입력할 때 화면을 확대하지 않게 한다. 사용자가 손가락으로 확대하는 것은 막지 않는다(원칙 3).
+- **마우스·키보드**: 누를 수 있는 곳에 마우스를 올리면 손가락 커서. Tab 키로 버튼·탭·입력에 차례로 가고 Enter·Space로 누른다. 포커스 테두리는 2 `primary`, 요소 바깥 2 띄움(브라우저 기본 테두리를 지우지 않는다).
+- **예시 아트보드**: [창 폭 1280](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-WEB-wide-1280) · [창 폭 390](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-WEB-wide-390) (S-04로 보였다. 다른 화면도 같은 규칙).
 
 ## 3. 컴포넌트
 
@@ -253,6 +269,7 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 | S-19 내 정보 (#134 최소) | [기본(사진 없음 기본 모양)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-default) · [줄을 누름(준비 중이에요)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-preparing) · [[로그아웃] → 확인 창](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-confirm) · [로그아웃하는 중](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-logging-out) · [로그아웃 실패](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-logout-error) · [로딩(머리만 스켈레톤)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-loading) · [오류(내 정보 불러오기 실패, 로그아웃은 동작)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-error) · 모든 상태에 [로그아웃] 아래 [탈퇴하기](#169, danger-text, 로그아웃하는 중에는 disabled) | AUTH-07, NOTI-01, 팀장 결정 2026-12-15, #169 |
 | S-19 › 프로필 수정 (#142, 화면 ID 없음) | [채워진 상태(저장된 닉네임·사진)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-edit-default) · [닉네임 오류(C-05와 같음)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-edit-nickname-error) · [사진 올리기 실패(지금 사진 그대로)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-edit-upload-error) · [저장 중](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-edit-saving) · [저장했어요(토스트, 화면에 남음)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-edit-saved) · [저장 실패(입력값 유지)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-S19-edit-save-error) | AUTH-06, AUTH-07, 팀장 결정 2026-12-15 (#142) |
 | C-07 설정 (#182, 학생·트레이너 같은 화면) | [기본(모든 항목 있음, 알림 켜짐)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C07-default) · [알림 꺼짐](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C07-off) · [문의처·약관 주소 없음(묶음 숨김)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C07-empty) · [메일 앱 없음(복사 안내 창)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C07-no-mail) · [이메일 복사함(토스트)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C07-copied) · 로딩·오류·권한 없음은 없다(서버 호출 없음, 본인 기기 값만 읽음) | NOTI-01, CHAT-07, CHAT-08, DM-06, NFR-02, 팀장 결정 #182 T1~T3 |
+| 웹 넓은 화면 (#194, 웹만, S-04 예시) | [창 폭 1280(한 단 480 가운데·바깥 `web-backdrop`)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-WEB-wide-1280) · [창 폭 390(한 단 = 창 폭)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-WEB-wide-390) · 빈 화면·로딩·오류·권한 없음은 각 화면 아트보드와 같다(한 단 안에 그대로) | NFR-01, CHAT-05, HW-09, 팀장 결정 T1 |
 | C-08 탈퇴 확인 (#169) | [기본(학생, S-19에서)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C08-student) · [기본(트레이너, T-23·T-02에서, 수강권 줄만 다름)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C08-trainer) · [애플로 로그인한 계정](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C08-apple) · [탈퇴하는 중(누르는 중)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C08-withdrawing) · [실패](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C08-error) · [애플 확인 창 취소 뒤](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-C08-apple-canceled) · 빈 화면·로딩·권한 없음은 없다(서버에서 읽는 것 없음, 본인만 열 수 있는 진입) | AUTH-07, AUTH-08, HW-14, CHAT-04 |
 | 탈퇴한 계정이에요 (#169, 화면 ID 없음, “이 역할 화면은 준비 중”의 탈퇴 계정 부분을 바꿈) | [기본(삭제 예정일·문의처·[로그아웃])](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-WITHDRAWN-default) · 로딩·오류는 [T-02 로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T02-loading)·[T-02 오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T02-error)와 같다(로그인 직후 가입 상태 확인), 삭제 예정일만 못 읽으면 그 줄 자리 안내(아래) | AUTH-07, AUTH-08, 팀장 결정 2026-11-30 (1)·#169 T6 |
 | T-05 프로필 링크 공유 (#81) | [기본(approved)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T05-default) · [링크를 복사함(토스트)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T05-copied) · [[공유하기] → 기기 공유 시트](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T05-share) · [정지(suspended)](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T05-suspended) · [로딩](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T05-loading) · [오류](https://claude.ai/artifact/PUswzb8Yft4ytPKsd5DKv8#artboard-T05-error) | TRN-02, ADM-02, 팀장 결정 2026-12-11 (1)(2)(7) |
@@ -542,6 +559,7 @@ React Native에서는 iOS `shadowColor/Offset/Opacity/Radius`, Android `elevatio
 - **#181 그리기**: 한 주 카드는 스크롤 요소 안에 모두 바로 그린다(가상 목록 아님). 날짜는 그 회차 `starts_at`의 Asia/Seoul 날짜(일요일 23:30은 그 주 일요일, 월요일 00:30은 다음 주). 시간 글은 T-11 목록과 같은 “오후 2:00 – 2:50”(끝은 시작과 같은 오전/오후면 뺌). 카드 접근성 라벨은 “11월 25일 (수) 오후 2:00 – 2:50, 민트초코, 1:1” + [“, 보강”] + [“, 취소됨”] + [“, 미체크”](그룹은 “저녁 그룹반 · 3명, 그룹”). WeekStrip은 스크린 리더에서 숨긴다.
 - **#180 진입·전환**: S-19 [수강권] → S-06 push, S-06 줄·S-04 1회 남음 배너·S-04 종료 카드 [수강권 보기]·C-06/푸시 `ticket_one_left`·`schedule_set`·`schedule_changed` → S-07 push(`/ticket/<id>` 또는 `/tickets/<id>`), S-07 출결 줄 → S-11 push. 모두 기본 화면 전환, 애니메이션 추가 없음. S-06·S-07은 돌아올 때마다(포커스) 다시 읽어 출결·남은 횟수가 바로 맞는다. S-06 칩 전환은 즉시(스크롤 맨 위). 줄은 스크롤 요소 안에 바로 그린다(가상 목록 아님). 쓰기·rpc·서버 함수 호출 없음.
 - **#182 C-07 흐름**: S-19·T-23 [설정] → C-07 push(기본 화면 전환, “준비 중이에요” Alert 없음). 뒤로 가기는 연 화면. C-07은 서버를 부르지 않는다(supabase·rpc·functions 없음). 알림 상태는 화면에 들어올 때와 `AppState`가 `active`로 바뀔 때(기기 설정에서 돌아올 때) `getPermissionsAsync`로 다시 읽고, 값이 바뀌면 배지·아이콘·caption만 바꾼다(전환 애니메이션 없음, 스크린 리더에는 따로 알리지 않는다). [기기 알림 설정 열기]는 `Linking.openSettings()` 한 번, 권한 창(`requestPermissionsAsync`)은 띄우지 않는다. 문의·약관 줄을 보일지는 앱 설정 값만으로 정하고(열 때 한 번), 주소 형식은 검사하지 않는다. 이메일 복사 토스트는 2초, 150ms 페이드(동작 줄이기면 없음).
+- **#194 웹 한 단 전환**: 창 크기가 바뀌면(브라우저 창 줄이기·가로로 돌리기) 한 단 폭과 영상 폭을 바로 다시 계산한다(애니메이션 없음). 키보드가 열리고 닫히거나 주소창이 보이고 숨을 때 한 단 높이를 바로 바꾼다(애니메이션 없음, 탭바·입력이 아래 끝을 따라간다). 채팅(S-18·T-22)은 키보드가 열려도 마지막 메시지가 입력 바로 위에 보이게 아래 끝을 유지한다(#84 키보드 규칙과 같음).
 - **이름**: 학생은 닉네임만, 트레이너는 프로필 이름. 아트보드의 이름·가격·장소·날짜는 모두 예시(더미)다.
 
 ## 6. 결정 필요

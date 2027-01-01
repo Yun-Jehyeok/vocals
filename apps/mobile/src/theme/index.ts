@@ -31,6 +31,8 @@ export const colors = {
   appleBg: "#000000",
   googleLine: "#747775",
   googleInk: "#1F1F1F",
+  /** 웹에서 창이 한 단보다 넓을 때 한 단 바깥 바탕(#194, 2.7) */
+  webBackdrop: "#E4E1EA",
 } as const;
 
 /**
@@ -95,6 +97,8 @@ export const sizes = {
   avatarLg: 80,
   icon: 24,
   playButton: 56,
+  /** 웹 한 단 최대 폭(#194, 2.7). iOS·Android 앱에는 쓰지 않는다 */
+  webMaxWidth: 480,
 } as const;
 
 /** 2.5 모서리 */

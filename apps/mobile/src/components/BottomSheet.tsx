@@ -1,8 +1,8 @@
 // BottomSheet(docs/design.md 3장·5장): 뒤 sheet-scrim, 시트 surface·위 모서리 16·손잡이 40×4,
 // 제목 title-2 + 닫기 48, 최대 높이 80%. 여러 값 시트는 [초기화][적용], 한 값 시트는 고르면 바로 닫힌다.
-// 바탕 누르기·뒤로 가기로 닫는다.
+// 바탕 누르기·뒤로 가기로 닫는다. 웹에서는 시트 판이 한 단(web-max-width) 폭·가운데(#194).
 import type { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radii, sizes, spacing, typography } from "../theme";
 import { Button } from "./Button";
@@ -29,7 +29,13 @@ export function BottomSheet({ visible, title, onClose, children, footer }: Botto
           onPress={onClose}
           style={styles.scrim}
         />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.space4 }]}>
+        <View
+          style={[
+            styles.sheet,
+            Platform.OS === "web" && styles.sheetWeb,
+            { paddingBottom: insets.bottom + spacing.space4 },
+          ]}
+        >
           <View style={styles.handle} />
           <View style={styles.header}>
             {title ? (
@@ -100,6 +106,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radii.radiusLg,
     paddingTop: spacing.space2,
   },
+  // #194 웹: Modal은 한 단 밖(body)에 그려지므로 시트 판을 한 단과 같은 폭·가운데에 둔다(design.md 2.7). 뒤 scrim은 창 전체
+  sheetWeb: { width: "100%", maxWidth: sizes.webMaxWidth, alignSelf: "center" },
   handle: {
     alignSelf: "center",
     width: 40,

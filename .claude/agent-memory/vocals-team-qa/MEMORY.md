@@ -206,3 +206,5 @@
 - 웹 렌더 테스트: renderRouter가 가짜 타이머를 걸므로 setTimeout으로 기다리지 말고 act 안에서 flush한다 (#192)
 - supabase 대역은 세션 읽기·교환·로그아웃을 한 잠금으로 줄 세워야 실제 supabase-js 순서와 같아진다(아니면 INITIAL_SESSION null이 SIGNED_IN 뒤에 온다) (#192)
 - 서버 함수 진입점(index.ts)은 vitest에서 `vi.mock("npm:postgres@3.4.7", factory)`와 globalThis.Deno 대역으로 그대로 불러 Deno.serve 처리 함수를 붙잡을 수 있다(192-fixture.ts) (#192)
+- design.md 토큰 표에 행이 늘면 56-static.test.ts의 토큰 사본(COLORS·SIZES 등)도 같이 고친다. (#194)
+- 앱 전체를 띄우는 apps/mobile 인수 테스트에는 jest.setTimeout(30_000~60_000)을 둔다. 없으면 전체 check(병렬)에서 첫 테스트가 5초 초과로 실패한다. (#194)
