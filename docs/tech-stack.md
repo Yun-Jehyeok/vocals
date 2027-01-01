@@ -366,9 +366,14 @@ docs/
   | 트레이너 링크 | `vocals://t/…`는 웹에서 열 수 없음. `https://<웹 주소>/t/<link_slug>`는 기존 경로로 열림 | T-05는 `https://<웹 주소>/t/<link_slug>`, S-05는 `vocals://t/…`와 https 둘 다 받음(T7, #193) |
   | 클립보드·메일·공유·문서 열기 | 지원(공유는 `navigator.share`가 있을 때) | 공유 실패 시 복사(#193) |
 
-- **배포**: 호스팅은 EAS Hosting 무료 플랜(P3 A, `eas deploy`). 웹 주소는 PM이 직접 산 도메인(P2 B, 트레이너 링크가 이 주소에 묶인다, TRN-02). EAS Hosting 무료 플랜은 사용자 도메인 연결이 없어(expo.dev/pricing, 2026-12-28 확인) P2 B와 P3 A를 함께 쓰는 방법은 PM 재질문(#195 P7)이다. 웹 출력 방식(`web.output` `single`·`static`)은 개발이 정한다(T8). 웹 export CI 단계는 CI 변경이라 #192 merge 뒤 PM 승인으로 따로 제안한다. PM 작업 순서는 #195와 `apps/mobile/README.md`(#195가 쓴다).
+- **배포** (PM 결정 #195 P7, 팀장 결정 2026-12-28): 호스팅은 Cloudflare Pages 무료. 웹 주소는 PM이 직접 산 도메인(P2 B, 트레이너 링크가 이 주소에 묶인다, TRN-02). 처음 고른 EAS Hosting 무료(P3 A)는 사용자 도메인 연결이 없어 P7로 바꿨다.
+  - **올리는 방법**: PM 컴퓨터의 `apps/mobile`에서 웹 export → `dist`를 `wrangler pages deploy dist`로 직접 업로드(Direct Upload). 호스팅에서 빌드하지 않는다. 직접 업로드 프로젝트는 나중에 Git 연결로 바꿀 수 없다(바꾸려면 새 프로젝트를 만들고 도메인을 옮긴다).
+  - **고른 이유**(공식 문서, 2027-01-01 확인): Pages는 정적 파일 요청이 무료·무제한이고 상업 사용을 막는 조건이 없다. 무료 한도는 빌드 월 500회, 사이트당 파일 2만 개, 파일당 25MiB, 프로젝트당 사용자 도메인 100개(HTTPS 자동). Netlify 무료는 월 300 크레딧(대역폭 1GB = 20크레딧, 운영 배포 1회 = 15크레딧)을 넘으면 다음 주기까지 사이트가 멈춘다. 한국 접속 속도는 공식 문서로 확인하지 못해 첫 배포 뒤 아이폰으로 확인한다.
+  - **SPA 경로**: 웹 출력은 `single`(T8, `app.json`). Pages는 맨 위 `404.html`이 없으면 없는 경로에 `index.html`을 돌려주므로 `/auth/callback`·`/t/<link_slug>`를 직접 열어도 앱이 뜬다. `dist`에 `404.html`이 생기지 않게 한다.
+  - **캐시**: `apps/mobile/public/_headers`(export 때 `dist`로 복사)에서 해시가 붙은 `/_expo/static/*`은 오래 캐시(`immutable`), `index.html`은 Pages 기본값(`max-age=0, must-revalidate`).
+  - 웹 export CI 단계는 CI 변경이라 #192 merge 뒤 PM 승인으로 따로 제안한다. PM 작업 순서(도메인 → 호스팅 연결 → DNS → HTTPS → Redirect URL → CORS 허용 출처 → 함수 다시 올리기 → `EXPO_PUBLIC_WEB_URL`)는 #195와 `apps/mobile/README.md`(#195가 쓴다).
 - **Supabase Auth Redirect URLs**: 도메인이 정해지면 3.12 표에 `https://<웹 주소>/auth/callback`(테스트·운영), `http://localhost:8081/auth/callback`(테스트만)을 더한다. 카카오 디벨로퍼스 Redirect URI는 Supabase 콜백 그대로다.
-- **웹 환경 변수**: 3.12의 공개 값만 export할 때 넣는다. `EXPO_PUBLIC_DEV_EMAIL_LOGIN`은 넣지 않는다.
+- **웹 환경 변수**: 3.12의 공개 값만 export할 때 넣는다: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_WEB_URL`(`https://<도메인>`, T-05 링크, #193 T7). 값은 export할 때 번들에 들어가므로 PM의 로컬 `apps/mobile/.env`(테스트 프로젝트 값)에서 들어가고 Cloudflare 대시보드에는 넣지 않는다. `EXPO_PUBLIC_DEV_EMAIL_LOGIN`은 넣지 않는다. 운영 프로젝트에 연결한 웹은 승인 항목이다(#164 T3).
 
 ## 4. 검토한 대안: Express 직접 구축
 
