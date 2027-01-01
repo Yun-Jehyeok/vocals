@@ -241,7 +241,7 @@
   | `production` | 파일럿 사용자 배포 | iOS 스토어 배포 → `eas submit` → TestFlight. Android는 internal APK(#164 P1) | `production` → 운영 프로젝트 값 | `autoIncrement: true` |
 
   - `node`·`pnpm`은 세 프로필이 같다. 어느 프로필에도 `env`를 두지 않는다.
-- **EAS 환경 변수**: 클라우드 빌드에는 PM의 `.env`가 올라가지 않으므로(`.gitignore`), `EXPO_PUBLIC_` 값은 expo.dev 프로젝트 → Environment variables에 환경(`preview`·`production`)별로 넣는다. 넣는 이름은 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_EAS_PROJECT_ID`(모두 공개 값, 3.12). `EXPO_PUBLIC_DEV_EMAIL_LOGIN`은 넣지 않는다. 비밀값(service role key 등)은 `EXPO_PUBLIC_` 이름으로 어디에도 두지 않는다.
+- **EAS 환경 변수**: 클라우드 빌드에는 PM의 `.env`가 올라가지 않으므로(`.gitignore`), `EXPO_PUBLIC_` 값은 expo.dev 프로젝트 → Environment variables에 환경(`preview`·`production`)별로 넣는다. 넣는 이름은 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_EAS_PROJECT_ID`, `EXPO_PUBLIC_WEB_URL`(모두 공개 값, 3.12). `EXPO_PUBLIC_DEV_EMAIL_LOGIN`은 넣지 않는다. 비밀값(service role key 등)은 `EXPO_PUBLIC_` 이름으로 어디에도 두지 않는다.
 - **`apps/mobile/app.json`**
   - `version`: `0.1.0`(팀장 결정 #164 T2). 빌드 번호는 EAS 원격(`appVersionSource: remote`)이 올린다.
   - `ios.config.usesNonExemptEncryption: false`: HTTPS 말고 암호화를 쓰지 않으므로 수출 규정 문서 없이 제출한다.
@@ -299,6 +299,7 @@ docs/
   | `EXPO_PUBLIC_SUPPORT_EMAIL` | 앱 안 문의처 이메일. 값은 PM이 정한다(PM 결정 2026-12-09, #77, `docs/idea.md` 파일럿). 처음 쓰는 이슈가 `.env.example`에 키 이름을 더한다 |
   | `EXPO_PUBLIC_EAS_PROJECT_ID` | EAS 프로젝트 ID(푸시 토큰 받기, 3.6). 값은 PM이 EAS 프로젝트를 만든 뒤 넣는다. 비어 있으면 앱은 기기 토큰을 등록하지 않는다. #85가 `.env.example`에 키 이름을 더한다 |
   | `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL` | 이용약관·개인정보 처리방침 공개 웹 주소(C-07, C-02 약관 낱말, #182 P1 A 추천, 결정 대기). 값은 PM이 문서를 올린 뒤 넣는다. 비어 있으면 앱은 그 줄을 보이지 않는다. #182가 `.env.example`에 키 이름을 더한다 |
+  | `EXPO_PUBLIC_WEB_URL` | 웹 앱 주소(`https://<웹 주소>`). T-05 https 트레이너 링크와 S-05 https 링크 받기에 쓴다(T7, #193, `docs/decisions.md` 2026-12-28). 앞뒤 공백을 지우고 끝의 `/`를 뗀다. 비어 있으면 웹은 `location.origin`, 네이티브는 `vocals://`를 쓴다. 값은 PM이 웹 배포(#195) 뒤 넣는다. #193이 `.env.example`에 키 이름을 더한다 |
   | `EXPO_PUBLIC_DEV_EMAIL_LOGIN` | 테스트 전용 이메일 로그인 켜기(C-02, #124). 앞뒤 공백을 지우고 정확히 `true`이고 개발 모드(`__DEV__`)일 때만 C-02에 이메일·비밀번호 입력이 보인다. 테스트 프로젝트로 Expo Go를 쓰는 PM의 `.env`에만 `true`로 둔다. 비밀번호·이메일 값은 앱 설정 값으로 두지 않는다. #124가 `.env.example`에 키 이름을 더한다 |
 
 - **테스트 전용 이메일 로그인이 출시 앱에 나오지 않는 근거** (팀장 결정 2026-12-14, #124)
