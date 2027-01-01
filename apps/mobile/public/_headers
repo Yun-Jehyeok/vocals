@@ -1,0 +1,14 @@
+# Cloudflare Pages 응답 헤더(#195, NFR-01). expo export가 public/ 아래 파일을 dist/로 그대로 복사한다.
+# 들여쓰지 않은 줄은 경로 규칙, 들여쓴 줄은 헤더. 한 경로에 규칙이 여럿 걸리면 같은 헤더 값이 이어 붙으므로
+# 모든 경로에 걸리는 넓은 규칙(/*)에 Cache-Control을 두지 않는다(/t/<link_slug>·/auth/callback은 index.html을 받는다).
+
+# 이름에 해시가 붙은 번들·정적 파일: 내용이 바뀌면 이름이 바뀌므로 오래 캐시한다
+/_expo/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 첫 화면 HTML: 매번 확인해 새로 배포한 번들을 받는다
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
