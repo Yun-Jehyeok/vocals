@@ -2249,3 +2249,27 @@ async function pasteLink(app: App, text: string) {
   await flush(app);
   await press(app, buttons(app, /^링크 열기$/)[0]);
 }
+
+// QA 최종 판정에서 더함: 완료 조건 5의 "T-16 보관함에서 고르기"는 웹 렌더 테스트가 없었다.
+describe("#193 완료 조건 5 웹 T-16: T-15에서 영상 보관함을 열어 예시 영상을 고르면 T-15에 붙는다 — HW-04", () => {
+  it("HW-04 웹 T-15 [영상 보관함] → T-16 목록 → [영상 고르기] → T-15에 '영상 보관함에서 고름'", async () => {
+    const tables = viewOf(TRAINER);
+    tables.videos = [
+      ...(tables.videos ?? []),
+      {
+        ...videoRow(id(399), TRAINER, TK.S1, "2026-11-20T12:00:00"),
+        purpose: "example",
+        ticket_id: null,
+      },
+    ];
+    const app = await openWeb("trainer", `/session/${SS.PAST_S1}/new-homework`, tables);
+    await press(
+      app,
+      await app.screen.findByRole("button", { name: /영상 보관함/ }, { timeout: 3000 }),
+    );
+    const pick = await app.screen.findByRole("button", { name: /영상 고르기$/ }, { timeout: 3000 });
+    expect(app.screen.queryByText(/영상 보관함에서 고름/)).toBeNull();
+    await press(app, pick);
+    await app.screen.findByText(/영상 보관함에서 고름/, {}, { timeout: 3000 });
+  });
+});
