@@ -53,7 +53,7 @@ describe("#124 AUTH-01 설정 값 — .env.example·앱 코드·eas.json (tech-s
     expect((entries[0]?.[2] ?? "x").trim()).toBe("");
   });
 
-  it("AUTH-01 앱 코드(apps/mobile/src·app)가 읽는 EXPO_PUBLIC_ 이름은 tech-stack 3.12 표의 다섯 개뿐이다(이메일·비밀번호용 설정 값 없음)", () => {
+  it("AUTH-01 앱 코드(apps/mobile/src·app)가 읽는 EXPO_PUBLIC_ 이름은 tech-stack 3.12 표의 여덟 개(TABLE_NAMES)뿐이다(이메일·비밀번호용 설정 값 없음)", () => {
     const names = new Set<string>();
     for (const file of appCodeFiles())
       for (const m of stripComments(read(file)).matchAll(/EXPO_PUBLIC_[A-Z0-9_]+/g))

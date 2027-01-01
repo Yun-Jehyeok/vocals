@@ -109,7 +109,7 @@ describe("#56 비밀 키·범위 — tech-stack 3.11, 이슈 범위", () => {
   // tech-stack 3.12 표의 이름만 읽는다. EXPO_PUBLIC_SUPPORT_EMAIL은 #79(T-02 거절 상태, 팀장 결정 5)부터,
   // EXPO_PUBLIC_EAS_PROJECT_ID는 #85(푸시 토큰 받기, 팀장 결정 2026-12-11 #85 (5), tech-stack 3.6)부터,
   // EXPO_PUBLIC_DEV_EMAIL_LOGIN은 #124(C-02 테스트 전용 이메일 로그인, 팀장 결정 2026-12-14)부터.
-  it("tech-stack 3.12 앱이 읽는 EXPO_PUBLIC_ 환경 변수는 3.12 표의 SUPABASE_URL·SUPABASE_PUBLISHABLE_KEY·SUPPORT_EMAIL·EAS_PROJECT_ID·DEV_EMAIL_LOGIN뿐이다(ANON_KEY 등 다른 키 없음, #85 NOTI-01, #124 AUTH-01)", () => {
+  it("tech-stack 3.12 앱이 읽는 EXPO_PUBLIC_ 환경 변수는 3.12 표의 SUPABASE_URL·SUPABASE_PUBLISHABLE_KEY·SUPPORT_EMAIL·EAS_PROJECT_ID·DEV_EMAIL_LOGIN·TERMS_URL·PRIVACY_URL·WEB_URL뿐이다(ANON_KEY 등 다른 키 없음, #85 NOTI-01, #124 AUTH-01, #193 TRN-02)", () => {
     const names = new Set<string>();
     for (const file of appSourceFiles()) {
       for (const m of stripComments(read(file)).matchAll(/EXPO_PUBLIC_[A-Z0-9_]+/g))
